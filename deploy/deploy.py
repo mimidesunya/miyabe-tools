@@ -1153,7 +1153,7 @@ services:
       retries: 30
 
   opensearch:
-    image: opensearchproject/opensearch:2.19.6
+    image: opensearchproject/opensearch:2.19.8
     restart: unless-stopped
     cpus: "4.0"
     environment:
