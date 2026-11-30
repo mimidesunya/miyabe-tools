@@ -70,11 +70,76 @@ function gyosei_cases(): array
     return $cases;
 }
 
+/** 地域の鍵（URL の area=）。国は kuni、都道府県は団体コードの上 2 桁（01〜47）、ほかは sonota。 */
+function gyosei_area_key(array $case): string
+{
+    $group = (string)($case['group'] ?? '');
+    if ($group === '国') {
+        return 'kuni';
+    }
+    if ($group !== '' && $group !== 'その他' && preg_match('/^(\d{2})\d{3}$/', (string)($case['agency_code'] ?? ''), $m) === 1) {
+        return $m[1];
+    }
+    return 'sonota';
+}
+
+/** 案件の年（請求した日。ウェブは保存した日、ほかは手に入れた日）。分からなければ空。 */
+function gyosei_case_year(array $case): string
+{
+    $year = substr((string)($case['requested_on'] ?? ''), 0, 4);
+    return preg_match('/^\d{4}$/', $year) === 1 && $year !== '0000' ? $year : '';
+}
+
 /**
- * 一覧を国・都道府県（団体コードの順）・その他に分ける。中は府省・団体ごと、その中は請求日の新しい順。
+ * 年ごとの件数。新しい年から。年の分からない物は数えない。
  *
  * @param list<array<string,mixed>> $cases
- * @return list<array{name:string,cases:list<array<string,mixed>>}>
+ * @return array<string,int>
+ */
+function gyosei_year_counts(array $cases): array
+{
+    $counts = [];
+    foreach ($cases as $case) {
+        $year = gyosei_case_year($case);
+        if ($year !== '') {
+            $counts[$year] = ($counts[$year] ?? 0) + 1;
+        }
+    }
+    krsort($counts, SORT_STRING);
+    return $counts;
+}
+
+/**
+ * 地域の中を団体（府省・自治体）ごとに分け、団体の中を年ごとに分ける。順は gyosei_case_groups() の並びのまま
+ * （県を先に、市町村はコードの順、年は新しい順）。
+ *
+ * @param list<array<string,mixed>> $cases gyosei_case_groups() の 1 地域の cases
+ * @return list<array{name:string,count:int,years:list<array{year:string,cases:list<array<string,mixed>>}>}>
+ */
+function gyosei_agency_years(array $cases): array
+{
+    $agencies = [];
+    foreach ($cases as $case) {
+        $name = (string)(($case['subgroup'] ?? '') !== '' ? $case['subgroup'] : ($case['agency'] ?? ''));
+        $agencies[$name][gyosei_case_year($case)][] = $case;
+    }
+    $result = [];
+    foreach ($agencies as $name => $years) {
+        $items = [];
+        foreach ($years as $year => $yearCases) {
+            $items[] = ['year' => (string)$year, 'cases' => $yearCases];
+        }
+        $result[] = ['name' => (string)$name, 'count' => array_sum(array_map('count', $years)), 'years' => $items];
+    }
+    return $result;
+}
+
+/**
+ * 一覧を国・都道府県（団体コードの順）・その他に分ける。中は府省・団体ごと、その中は請求日の新しい順。
+ * key は URL の area=（gyosei_area_key()）。
+ *
+ * @param list<array<string,mixed>> $cases
+ * @return list<array{key:string,name:string,cases:list<array<string,mixed>>}>
  */
 function gyosei_case_groups(array $cases): array
 {
@@ -91,13 +156,16 @@ function gyosei_case_groups(array $cases): array
     $result = [];
     foreach ($groups as $name => $items) {
         usort($items, static function (array $a, array $b): int {
+            // 都道府県そのもの → 同じコードのほかの団体（県の法人など）→ 市町村（コードの順）
+            $self = static fn(array $case): int => (string)($case['subgroup'] ?? '') === (string)($case['group'] ?? '') ? 0 : 1;
             $prefecture = static fn(array $case): int => str_ends_with((string)($case['agency_code'] ?? ''), '000') ? 0 : 1;
             return $prefecture($a) <=> $prefecture($b)
+                ?: $self($a) <=> $self($b)
                 ?: strcmp((string)($a['agency_code'] ?? ''), (string)($b['agency_code'] ?? ''))
                 ?: strcmp((string)($a['subgroup'] ?? ''), (string)($b['subgroup'] ?? ''))
                 ?: strcmp((string)($b['requested_on'] ?? ''), (string)($a['requested_on'] ?? ''));
         });
-        $result[] = ['name' => $name, 'cases' => $items];
+        $result[] = ['key' => gyosei_area_key($items[0]), 'name' => $name, 'cases' => $items];
     }
     return $result;
 }

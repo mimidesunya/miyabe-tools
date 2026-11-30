@@ -2,13 +2,20 @@
 declare(strict_types=1);
 
 // 行政文書（情報公開請求などで得た文書）の置き場。
-//   /gyosei/                     案件の一覧
+//   /gyosei/                     入口（地域・年の目次と、日付の新しい物）
+//   /gyosei/?area=<kuni|01〜47|sonota>  地域の一覧（団体ごと。件数の多い団体は年ごと）
+//   /gyosei/?year=<YYYY>         年の一覧（地域ごと）
 //   /gyosei/?case=<id>           案件（請求の中身・決定・文書の一覧）
 //   /gyosei/?case=<id>&doc=<nn>  文書の文字起こし（頁ごと）と PDF
 // 決まりは doc/gyosei.md。ナビの「行政文書」から入る。
 
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei.php';
+
+// 地域の頁で、この件数以上の団体は年の見出しで区切る。
+const GYOSEI_YEAR_HEADINGS_FROM = 6;
+// 一覧のトップに出す、日付の新しい物の数。
+const GYOSEI_LATEST_COUNT = 10;
 
 function gyosei_h(?string $value): string
 {
@@ -62,11 +69,89 @@ function gyosei_case_description(array $case): string
     return $case['agency'] . 'の「' . $case['title'] . '」の文書（' . ($route === 'ウェブ' ? 'ウェブで公開されていたものを保存' : $route) . '）。';
 }
 
+function gyosei_area_url(string $key): string
+{
+    return '/gyosei/?area=' . rawurlencode($key);
+}
+
+function gyosei_year_url(string $year): string
+{
+    return '/gyosei/?year=' . rawurlencode($year);
+}
+
+/** 地域の名前を見出しの言葉にする（「国」「その他の団体」）。 */
+function gyosei_area_title(array $area): string
+{
+    return $area['key'] === 'sonota' ? 'その他の団体' : (string)$area['name'];
+}
+
+/** 案件の地域（地域の頁へのリンクに使う）。 */
+function gyosei_case_area(array $case): array
+{
+    $key = gyosei_area_key($case);
+    $name = $key === 'kuni' ? '国' : ($key === 'sonota' ? 'その他' : (string)($case['group'] ?? ''));
+    return ['key' => $key, 'name' => $name];
+}
+
+/** 一覧の 1 件。$agency が真なら団体の名前を先に出す。 */
+function gyosei_render_case_item(array $item, bool $agency): string
+{
+    $html = '            <li>' . "\n";
+    if ($agency) {
+        $label = (string)(($item['subgroup'] ?? '') !== '' ? $item['subgroup'] : $item['agency']);
+        if ((string)$item['agency'] !== $label) {
+            $label .= '（' . (string)$item['agency'] . '）';
+        }
+        $html .= '                <span class="gyosei-case-agency">' . gyosei_h($label) . '</span>' . "\n";
+    }
+    // 団体の節の中では、府省の下の機関（中小企業庁など）だけ日付の前に添える。
+    $prefix = !$agency && (string)($item['subgroup'] ?? '') !== '' && (string)$item['agency'] !== (string)$item['subgroup']
+        ? gyosei_h((string)$item['agency']) . ' ／ ' : '';
+    $html .= '                <a class="gyosei-case-title" href="' . gyosei_h(gyosei_case_url($item)) . '">' . gyosei_h((string)$item['title']) . '</a>' . "\n";
+    $html .= '                <span class="gyosei-meta">' . $prefix . gyosei_h(gyosei_date_label((string)($item['requested_on'] ?? ''))) . ' ／ '
+        . (int)($item['documents'] ?? 0) . '件・' . number_format((int)($item['pages'] ?? 0)) . '頁</span>' . "\n";
+    if ((string)($item['summary'] ?? '') !== '') {
+        $html .= '                <p class="gyosei-case-summary">' . gyosei_h((string)$item['summary']) . '</p>' . "\n";
+    }
+    return $html . '            </li>' . "\n";
+}
+
+/** 件数・文書・頁の行。 */
+function gyosei_count_label(array $cases): string
+{
+    $documents = array_sum(array_map(static fn(array $item): int => (int)($item['documents'] ?? 0), $cases));
+    $pages = array_sum(array_map(static fn(array $item): int => (int)($item['pages'] ?? 0), $cases));
+    return number_format(count($cases)) . '件の請求など・文書' . number_format($documents) . '件・' . number_format($pages) . '頁';
+}
+
 $caseId = trim((string)($_GET['case'] ?? ''));
 $docId = trim((string)($_GET['doc'] ?? ''));
+$areaKey = trim((string)($_GET['area'] ?? ''));
+$yearKey = trim((string)($_GET['year'] ?? ''));
 $case = $caseId !== '' ? gyosei_case($caseId) : null;
 $document = $case !== null && $docId !== '' ? gyosei_document($case, $docId) : null;
-$notFound = ($caseId !== '' && $case === null) || ($docId !== '' && $document === null);
+
+// 一覧（トップ・地域・年）は案件の索引から組む。
+$cases = [];
+$areas = [];
+$area = null;
+$yearCases = [];
+if ($case === null && $caseId === '') {
+    $cases = gyosei_cases();
+    $areas = gyosei_case_groups($cases);
+    if ($areaKey !== '') {
+        foreach ($areas as $item) {
+            if ($item['key'] === $areaKey) {
+                $area = $item;
+            }
+        }
+    }
+    if ($yearKey !== '' && preg_match('/^\d{4}$/', $yearKey) === 1) {
+        $yearCases = array_values(array_filter($cases, static fn(array $item): bool => gyosei_case_year($item) === $yearKey));
+    }
+}
+$notFound = ($caseId !== '' && $case === null) || ($docId !== '' && $document === null)
+    || ($areaKey !== '' && $area === null) || ($yearKey !== '' && $yearCases === []);
 if ($notFound) {
     http_response_code(404);
 }
@@ -83,6 +168,18 @@ if ($notFound) {
     $title = $case['agency'] . ' ' . $case['title'] . '｜行政文書｜自治体マップ';
     $description = gyosei_case_description($case);
     $canonical = gyosei_case_url($case);
+} elseif ($area !== null) {
+    $title = gyosei_area_title($area) . 'の行政文書｜自治体マップ';
+    $description = match ($area['key']) {
+        'kuni' => '国の府省などについて',
+        'sonota' => '自治体の協議会などについて',
+        default => $area['name'] . 'と' . mb_substr((string)$area['name'], -1) . '内の市町村について',
+    } . '、情報公開請求などで手に入れた行政文書（' . count($area['cases']) . '件）を、団体と年ごとに並べています。';
+    $canonical = gyosei_area_url($area['key']);
+} elseif ($yearCases !== []) {
+    $title = $yearKey . '年の行政文書｜自治体マップ';
+    $description = $yearKey . '年に請求した（ウェブは保存した、ほかは手に入れた）行政文書（' . count($yearCases) . '件）を、地域ごとに並べています。';
+    $canonical = gyosei_year_url($yearKey);
 } else {
     $title = '行政文書｜自治体マップ';
     $description = '情報公開請求などで手に入れた国と自治体の行政文書を、PDF と文字で読めるようにしています。';
@@ -121,6 +218,8 @@ if ($notFound) {
 ?>
     <nav class="gyosei-trail" aria-label="現在地">
         <a href="/gyosei/">行政文書</a>
+        <span aria-hidden="true">›</span>
+        <a href="<?php echo gyosei_h(gyosei_area_url(gyosei_case_area($case)['key'])); ?>"><?php echo gyosei_h(gyosei_case_area($case)['name']); ?></a>
         <span aria-hidden="true">›</span>
         <a href="<?php echo gyosei_h(gyosei_case_url($case)); ?>"><?php echo gyosei_h($case['agency'] . ' ' . $case['title']); ?></a>
     </nav>
@@ -176,7 +275,11 @@ if ($notFound) {
     $totalPages = array_sum(array_map(static fn(array $item): int => (int)$item['pages'], (array)$case['documents']));
     $droppedPages = array_sum(array_map(static fn(array $item): int => (int)($item['dropped_pages'] ?? 0), (array)$case['documents']));
 ?>
-    <nav class="gyosei-trail" aria-label="現在地"><a href="/gyosei/">行政文書</a></nav>
+    <nav class="gyosei-trail" aria-label="現在地">
+        <a href="/gyosei/">行政文書</a>
+        <span aria-hidden="true">›</span>
+        <a href="<?php echo gyosei_h(gyosei_area_url(gyosei_case_area($case)['key'])); ?>"><?php echo gyosei_h(gyosei_case_area($case)['name']); ?></a>
+    </nav>
     <header class="gyosei-head">
         <p class="gyosei-kind"><?php echo gyosei_h($case['agency']); ?></p>
         <h1><?php echo gyosei_h($case['title']); ?></h1>
@@ -264,49 +367,109 @@ if ($notFound) {
         </ul>
     </section>
 
-<?php else: ?>
+<?php elseif ($area !== null): ?>
+<?php $agencies = gyosei_agency_years($area['cases']); ?>
+    <nav class="gyosei-trail" aria-label="現在地"><a href="/gyosei/">行政文書</a></nav>
+    <header class="gyosei-head">
+        <h1><?php echo gyosei_h(gyosei_area_title($area)); ?></h1>
+        <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($area['cases'])); ?></p>
+    </header>
+<?php if (count($agencies) > 1): ?>
+    <nav class="gyosei-jump" aria-label="団体">
+        <ul>
+<?php foreach ($agencies as $index => $agency): ?>
+            <li><a href="#a<?php echo $index; ?>"><?php echo gyosei_h($agency['name']); ?><span><?php echo $agency['count']; ?></span></a></li>
+<?php endforeach; ?>
+        </ul>
+    </nav>
+<?php endif; ?>
+<?php foreach ($agencies as $index => $agency): ?>
+    <section class="gyosei-section gyosei-group" id="a<?php echo $index; ?>">
+        <h2><?php echo gyosei_h($agency['name']); ?></h2>
 <?php
-    $cases = gyosei_cases();
-    $caseGroups = gyosei_case_groups($cases);
-    $allDocuments = array_sum(array_map(static fn(array $item): int => (int)($item['documents'] ?? 0), $cases));
-    $allPages = array_sum(array_map(static fn(array $item): int => (int)($item['pages'] ?? 0), $cases));
+    // 件数の多い団体だけ年で区切る（1〜2 件の団体に年の見出しを付けても読みにくいだけ）。
+    $byYear = $agency['count'] >= GYOSEI_YEAR_HEADINGS_FROM && count($agency['years']) > 1;
+    $blocks = $byYear ? $agency['years'] : [['year' => '', 'cases' => array_merge(...array_column($agency['years'], 'cases'))]];
 ?>
+<?php foreach ($blocks as $block): ?>
+<?php if ($byYear): ?>
+        <h3><?php echo $block['year'] !== '' ? gyosei_h($block['year']) . '年' : '年の分からない物'; ?></h3>
+<?php endif; ?>
+        <ul class="gyosei-cases gyosei-cases-plain">
+<?php foreach ($block['cases'] as $item): ?>
+<?php echo gyosei_render_case_item($item, false); ?>
+<?php endforeach; ?>
+        </ul>
+<?php endforeach; ?>
+    </section>
+<?php endforeach; ?>
+
+<?php elseif ($yearCases !== []): ?>
+<?php $yearAreas = gyosei_case_groups($yearCases); ?>
+    <nav class="gyosei-trail" aria-label="現在地"><a href="/gyosei/">行政文書</a></nav>
+    <header class="gyosei-head">
+        <h1><?php echo gyosei_h($yearKey); ?>年</h1>
+        <p class="gyosei-summary">請求した日（ウェブで保存した物は保存した日、ほかは手に入れた日）が<?php echo gyosei_h($yearKey); ?>年の物です。</p>
+        <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($yearCases)); ?></p>
+    </header>
+    <nav class="gyosei-jump" aria-label="年">
+        <ul>
+<?php foreach (gyosei_year_counts($cases) as $year => $count): ?>
+            <li><a href="<?php echo gyosei_h(gyosei_year_url((string)$year)); ?>"<?php echo (string)$year === $yearKey ? ' aria-current="page"' : ''; ?>><?php echo gyosei_h((string)$year); ?><span><?php echo $count; ?></span></a></li>
+<?php endforeach; ?>
+        </ul>
+    </nav>
+<?php foreach ($yearAreas as $yearArea): ?>
+    <section class="gyosei-section gyosei-group">
+        <h2><a href="<?php echo gyosei_h(gyosei_area_url($yearArea['key'])); ?>"><?php echo gyosei_h(gyosei_area_title($yearArea)); ?></a></h2>
+        <ul class="gyosei-cases">
+<?php foreach ($yearArea['cases'] as $item): ?>
+<?php echo gyosei_render_case_item($item, true); ?>
+<?php endforeach; ?>
+        </ul>
+    </section>
+<?php endforeach; ?>
+
+<?php else: ?>
     <header class="gyosei-head">
         <h1>行政文書</h1>
         <p class="gyosei-summary">情報公開請求などで手に入れた国と自治体の行政文書を置いています。PDF の画像と、頁ごとに読み取った文字で読めます。</p>
 <?php if ($cases !== []): ?>
-        <p class="gyosei-meta"><?php echo number_format(count($cases)); ?>件の請求など・文書<?php echo number_format($allDocuments); ?>件・<?php echo number_format($allPages); ?>頁</p>
+        <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($cases)); ?></p>
 <?php endif; ?>
     </header>
 <?php if ($cases === []): ?>
     <p class="gyosei-empty">まだ文書を置いていません。</p>
 <?php else: ?>
-<?php if (count($caseGroups) > 1): ?>
-    <nav class="gyosei-jump" aria-label="国・都道府県">
-        <ul>
-<?php foreach ($caseGroups as $index => $group): ?>
-            <li><a href="#g<?php echo $index; ?>"><?php echo gyosei_h($group['name']); ?><span><?php echo count($group['cases']); ?></span></a></li>
+    <section class="gyosei-section">
+        <h2>地域から</h2>
+        <nav class="gyosei-jump" aria-label="国・都道府県">
+            <ul>
+<?php foreach ($areas as $item): ?>
+                <li><a href="<?php echo gyosei_h(gyosei_area_url($item['key'])); ?>"><?php echo gyosei_h($item['name']); ?><span><?php echo count($item['cases']); ?></span></a></li>
 <?php endforeach; ?>
-        </ul>
-    </nav>
-<?php endif; ?>
-<?php foreach ($caseGroups as $index => $group): ?>
-    <section class="gyosei-section gyosei-group" id="g<?php echo $index; ?>">
-        <h2><?php echo gyosei_h($group['name']); ?></h2>
+            </ul>
+        </nav>
+    </section>
+    <section class="gyosei-section">
+        <h2>年から</h2>
+        <p class="note">請求した日（ウェブで保存した物は保存した日、ほかは手に入れた日）の年です。</p>
+        <nav class="gyosei-jump" aria-label="年">
+            <ul>
+<?php foreach (gyosei_year_counts($cases) as $year => $count): ?>
+                <li><a href="<?php echo gyosei_h(gyosei_year_url((string)$year)); ?>"><?php echo gyosei_h((string)$year); ?><span><?php echo $count; ?></span></a></li>
+<?php endforeach; ?>
+            </ul>
+        </nav>
+    </section>
+    <section class="gyosei-section">
+        <h2>日付の新しい物</h2>
         <ul class="gyosei-cases">
-<?php foreach ($group['cases'] as $item): ?>
-            <li>
-                <span class="gyosei-case-agency"><?php echo gyosei_h((string)(($item['subgroup'] ?? '') !== '' ? $item['subgroup'] : $item['agency'])); ?></span>
-                <a class="gyosei-case-title" href="<?php echo gyosei_h(gyosei_case_url($item)); ?>"><?php echo gyosei_h((string)$item['title']); ?></a>
-                <span class="gyosei-meta"><?php echo gyosei_h(gyosei_date_label((string)($item['requested_on'] ?? ''))); ?> ／ <?php echo (int)($item['documents'] ?? 0); ?>件・<?php echo (int)($item['pages'] ?? 0); ?>頁</span>
-<?php if ((string)($item['summary'] ?? '') !== ''): ?>
-                <p class="gyosei-case-summary"><?php echo gyosei_h((string)$item['summary']); ?></p>
-<?php endif; ?>
-            </li>
+<?php foreach (array_slice($cases, 0, GYOSEI_LATEST_COUNT) as $item): ?>
+<?php echo gyosei_render_case_item($item, true); ?>
 <?php endforeach; ?>
         </ul>
     </section>
-<?php endforeach; ?>
 <?php endif; ?>
 <?php endif; ?>
 </main>

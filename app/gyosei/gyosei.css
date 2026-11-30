@@ -188,6 +188,19 @@
     font-size: 0.8125rem;
 }
 
+/* 年の一覧で、今見ている年 */
+.gyosei-jump a[aria-current="page"] {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.gyosei-section > .gyosei-jump ul {
+    padding-top: 4px;
+    border-bottom: 0;
+}
+
 .gyosei-group {
     scroll-margin-top: 12px;
 }
@@ -203,6 +216,15 @@
     gap: 2px 14px;
     padding: 9px 0;
     border-bottom: 1px solid var(--line);
+}
+
+/* 団体の節の中の一覧は、団体の欄が無い（件名と、日付と量） */
+.gyosei-cases-plain li {
+    grid-template-columns: 1fr auto;
+}
+
+.gyosei-cases-plain .gyosei-case-summary {
+    grid-column: 1 / -1;
 }
 
 .gyosei-case-agency {

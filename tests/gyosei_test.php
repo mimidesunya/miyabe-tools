@@ -42,6 +42,20 @@ $grouped = gyosei_case_groups([
 ]);
 check('国・都道府県（コードの順）・その他', array_column($grouped, 'name') === ['国', '北海道', '神奈川県', 'その他']);
 check('都道府県の中は県を先に、市町村はコードの順', array_column($grouped[2]['cases'], 'id') === ['e', 'a']);
+check('地域の鍵（国・コードの上 2 桁・その他）', array_column($grouped, 'key') === ['kuni', '01', '14', 'sonota']);
+check('年', gyosei_case_year(['requested_on' => '2025-00-00']) === '2025' && gyosei_case_year(['requested_on' => '0000-00-00']) === '' && gyosei_case_year([]) === '');
+check('年ごとの件数は新しい年から', gyosei_year_counts([
+    ['requested_on' => '2020-01-01'], ['requested_on' => '2026-10-15'], ['requested_on' => '2020-05-01'], ['requested_on' => ''],
+]) === [2026 => 1, 2020 => 2]);
+$agencies = gyosei_agency_years([
+    ['id' => 'k1', 'subgroup' => '川崎市', 'agency' => '川崎市', 'requested_on' => '2026-10-15'],
+    ['id' => 'k2', 'subgroup' => '川崎市', 'agency' => '川崎市', 'requested_on' => '2026-01-01'],
+    ['id' => 'k3', 'subgroup' => '川崎市', 'agency' => '川崎市', 'requested_on' => '2024-03-01'],
+    ['id' => 'y1', 'subgroup' => '横浜市', 'agency' => '横浜市', 'requested_on' => '2025-02-01'],
+]);
+check('団体ごと、その中は年ごと（並びはそのまま）', array_column($agencies, 'name') === ['川崎市', '横浜市']
+    && $agencies[0]['count'] === 3 && array_column($agencies[0]['years'], 'year') === ['2026', '2024']
+    && array_column($agencies[0]['years'][0]['cases'], 'id') === ['k1', 'k2']);
 check('日付の見出し', gyosei_date_heading(['route' => '公開請求']) === '請求した日' && gyosei_date_heading(['route' => 'ウェブ']) === '保存した日' && gyosei_date_heading(['route' => '窓口']) === '手に入れた日');
 
 // 名前と日付
