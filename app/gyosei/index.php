@@ -498,6 +498,7 @@ if ($notFound) {
 <?php if ($cases !== []): ?>
         <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($cases)); ?></p>
 <?php endif; ?>
+        <p class="gyosei-head-actions"><a class="button-quiet" href="/gyosei/submit/">行政文書を送る</a></p>
     </header>
 <?php if ($cases === []): ?>
     <p class="gyosei-empty">まだ文書を置いていません。</p>

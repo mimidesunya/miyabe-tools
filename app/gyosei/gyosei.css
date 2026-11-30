@@ -388,3 +388,134 @@
         grid-row: 1 / span 2;
     }
 }
+
+/* 行政文書を送る（/gyosei/submit/） */
+.gyosei-head-actions {
+    margin: 10px 0 0;
+}
+
+.gyosei-form {
+    display: grid;
+    gap: 20px;
+    max-width: 44em;
+    margin-top: 24px;
+}
+
+.gyosei-form input[type="email"],
+.gyosei-form textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 2px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    background: var(--paper);
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.gyosei-form textarea {
+    resize: vertical;
+}
+
+.gyosei-form input[type="email"]:focus-visible,
+.gyosei-form textarea:focus-visible {
+    border-color: var(--accent);
+    outline-offset: 0;
+}
+
+.gyosei-form > * {
+    min-width: 0;
+}
+
+.gyosei-form input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 10px;
+    border: 2px dashed var(--line-strong);
+    border-radius: var(--radius-small);
+    background: var(--ground);
+    font-size: 1rem;
+}
+
+.gyosei-form .note {
+    margin: 0;
+}
+
+.gyosei-form-picked:empty {
+    display: none;
+}
+
+.gyosei-form-over {
+    color: var(--bad);
+    font-weight: 700;
+}
+
+.gyosei-form-choices {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.gyosei-form-choices label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+}
+
+.gyosei-form-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+@media (max-width: 620px) {
+    .gyosei-form-pair {
+        grid-template-columns: 1fr;
+    }
+}
+
+.gyosei-form-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    line-height: 1.7;
+}
+
+.gyosei-form-consent input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 4px;
+}
+
+.gyosei-form-errors {
+    margin-top: 20px;
+    padding: 12px 16px;
+    border-left: 4px solid var(--bad);
+    background: var(--bad-tint);
+    color: var(--ink);
+}
+
+.gyosei-form-errors p,
+.gyosei-form-errors ul {
+    margin: 0;
+}
+
+.gyosei-form-errors ul {
+    padding-left: 1.4em;
+}
+
+/* 人には見せない罠の欄（機械だけが埋める） */
+.gyosei-trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}

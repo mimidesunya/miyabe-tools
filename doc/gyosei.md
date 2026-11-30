@@ -151,6 +151,56 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 - 手元では `.claude/launch.json` の `php-site` で、`work/gyosei/public` をそのまま読む（`dev/preview/router.php` が PDF も出す）。
 - 試験は `php tests/gyosei_test.php`。
 
+## 受け付ける仕組み（`/gyosei/submit/`）
+
+2026-11-30 ユーザー「行政文書をアップロードで受け付けるフォームも追加 / メールで tatsuhiko@miya.be に通知 /
+私が確認して承認して公開する」。決めたこと（同じ日の問い）: 承認は手元の道具で（ウェブに管理画面を作らない）、
+送る人の名前・連絡先は任意（匿名で送れる。公開しない）、ファイルは PDF・JPEG・PNG を 1 回に 20 個・合計 100MB まで。
+
+```
+送る人 ── /gyosei/submit/（app/gyosei/submit/index.php ＋ lib/gyosei_submit.php）
+            │  本番の非公開の置き場 {shared_data_dir}/work/gyosei-inbox/<受付番号>/（nginx は work/ を出さない）
+            │  知らせ _outbox/<受付番号>.eml
+            ▼
+本番のホストの cron ── tools/gyosei/send_inbox_mail.sh ── mailserver の容器の sendmail → tatsuhiko@miya.be
+            ▼
+手元 ── python tools/gyosei/inbox.py pull → sheet（work/gyosei/inbox/index.html で中身を見る）
+            │  approve <受付番号> --case-dir "自治体/14130_川崎市/2026-11-30_件名"  → I:\行政文書 の案件・publish.json
+            │  reject <受付番号> --reason "…"
+            ▼
+今までどおり build_public.py --only <id> → sync_gyosei.py。済んだら inbox.py purge --yes で本番の置き場から消す
+```
+
+- **置き場**: `data/` の下に置かない（nginx は `/data/` の下の PDF・画像をすべて出す）。`work/gyosei-inbox/` は deploy.py の
+  同期の外なので、配備で消えない。PHP（www-data）が組に書ける形（ディレクトリ 2770・ファイル 660）で作るので、
+  ホストの台本と `inbox.py pull`（miyabe）は www-data の組に入っている必要がある。
+  中身: `.secret`（鍵。初回に作る、600）、`.lock`、`<受付番号>/submission.json`・`01.pdf`…・`notify.eml`、`_outbox/`。
+  受付番号は `YYYYMMDD-HHMMSS-<6 桁の 16 進>`。いったん `<受付番号>.part` に作り、そろってから名前を変える。
+- **守り**: ファイルは中身の先頭の印（`%PDF-`・JPEG・PNG）で決め、名前は `01.pdf` のように振り直す（元の名前は記録だけ）。
+  人に見えない罠の欄（埋まっていたら受け付けたように見せて捨てる）、鍵つきの時刻の印（5 秒より早い送信と 6 時間より古い画面は断る）。
+  1 日（24 時間）に IP ごと 5 件・全体 50 件、置き場の合計 5GB まで。IP は鍵つきハッシュ（16 桁）だけを残す。
+  前の Traefik が接続元を X-Forwarded-For の最後に足すので、IP はその最後の値（`gyosei_submit_client_ip()`）。
+  nginx は受付の口（`= /gyosei/submit/`・`= /gyosei/submit/index.php`）だけ本文を 110MB まで受け、POST を送った人ごとに
+  毎分 3 件・まとめて 3 件まで（本文を読む前に 429）。ほかの口は既定の 1MB のまま。PHP の上限は 100M／110M。
+- **知らせのメール**: 件名 `[行政文書の受付] <受付番号> <機関> <件名>`、本文に欄・ファイルの一覧と大きさ・説明・確かめ方。
+  ファイルは付けない。連絡先があれば Reply-To。差出人 `noreply@miya.be`。PHP は置き場に書くだけで、送るのはホストの
+  `send_inbox_mail.sh`（送れた物は `_outbox/sent/` へ、送れなければ次の回にもう一度）。
+- **承認**: `inbox.py approve` が文書を `{日付}_{種類}[_{補足}].pdf`（写真は `_写真01.jpg` …、まとめて 1 つの文書になる）として
+  `I:\行政文書\<case-dir>\` に入れ、case.json（route は「情報提供」、`submission` に受付番号）を書き、publish.json に足す。
+  種類は経路が情報公開請求なら「開示文書」、ほかは「資料」。日付は書いてもらった入手の日（無ければ受け付けた日）。
+  送った人の名前・連絡先・説明・元のファイル名は case.json に書かず、`I:\行政文書_取扱注意\案件メモ\<case-dir>\受付_<受付番号>.json`
+  に置く。build_public.py はそこの名前を「他人の請求者の名前」と同じに扱い、文書の中にあれば取り分ける（送った人が分からないように）。
+- **確かめの頁**（`inbox.py sheet`）: 欄、ファイルごとの頁数と先頭 3 頁の縮小画像、文字の層がある PDF なら
+  送った人の名前・連絡先・携帯の番号・宛名（様・殿・御中）・住所らしい行の場所、承認の案（機関の名前から団体コードを引いた
+  フォルダの候補）。スキャンの PDF は文字の層が無いので画像で見る（作り直しの OCR のあとで取り分けも見る）。
+- **プライバシーポリシー**（`/privacy/#gyosei-submit`）に、預かる物・使い道・IP のハッシュ・消し方を書いた。
+- 手元: プレビュー（`.claude/launch.json` の `php-site`）で送ると `work/gyosei-inbox/` に入り、メールは `_outbox/` に書くだけ。
+  `python tools/gyosei/inbox.py pull --from work/gyosei-inbox` で取り込める。試験は `php tests/gyosei_submit_test.php` と
+  `python -m pytest tools/gyosei/test_inbox.py`（PyMuPDF が要る。CI では飛ぶ）。
+- **本番で始める前に要ること（ユーザーの指示のあと）**: deploy.py での配備（コード・nginx・PHP の上限。PHP と nginx の作り直し）、
+  risu のホストの cron に `send_inbox_mail.sh` を足す（例は台本の頭）、mailserver の容器の名前と、miyabe が www-data の組に
+  入っているかを確かめる、試しに 1 件送って知らせが届くか・`inbox.py pull` で取れるかを見る。
+
 ## 残り
 
 1. **取り分けた物を見る**: `work/gyosei/review.json` の `held`（`python tools/gyosei/review_sheet.py` で
@@ -161,5 +211,4 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
    PDF そのものには `X-Robots-Tag` を付けていない（文字の層の無い画像の PDF なので、検索エンジンに載っても文字はほぼ拾われない）。
 3. **検索**: 文字を OpenSearch の索引に入れ、`/api/` と MCP の道具を作る（MCP を先に。`doc/mcp.md`）。
 4. **形が違う中身の文書**: Word・Excel・DocuWorks・zip。PDF にしてから出す。
-5. **受け付ける仕組み**: ほかの人が文書を送れるようにする。送られた物は公開の前に人が見る
-   （住所・墨消し漏れ・提供者が特定されないか）。置き場・受付の画面・確認の手順を決める。
+5. **受け付ける仕組み**: 11-30 に作った（上の「受け付ける仕組み」）。本番で始めるには、配備と cron が要る（ユーザーが決める）。

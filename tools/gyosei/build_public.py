@@ -51,6 +51,8 @@ from PIL import Image, ImageOps
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path(__file__).resolve().parent / "publish.json"
 DEFAULT_SOURCE = Path("I:/行政文書")
+# 共有しない物の置き場。受付（/gyosei/submit/）で送ってくれた人のことは 案件メモ\<案件>\受付_<受付番号>.json にある。
+SENSITIVE_ROOT = Path("I:/行政文書_取扱注意")
 WORK_DIR = WORKSPACE_ROOT / "work" / "gyosei"
 DEFAULT_OUTPUT = WORK_DIR / "public"
 BUILD_DIR = WORK_DIR / "build"  # 作り直した PDF の置き場（取り分けた物も含む）。公開するものだけ public へ写す
@@ -388,6 +390,19 @@ def requester_names(value: str) -> list[str]:
     return names
 
 
+def submitter_names(case_rel: str, sensitive_root: Path | None = None) -> list[str]:
+    """受付で文書を送ってくれた人の名前（tools/gyosei/inbox.py が取扱注意の案件メモに置く）。文書の中にあれば取り分ける。"""
+    names = []
+    for path in sorted(((sensitive_root or SENSITIVE_ROOT) / "案件メモ" / case_rel).glob("受付_*.json")):
+        try:
+            memo = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        # 文書の文字は空白を落として比べるので、名前も空白を落とす。
+        names.extend(requester_names(re.sub(r"\s", "", str(memo.get("name") or ""))))
+    return names
+
+
 def snippet(text: str, start: int, end: int, width: int = 40) -> str:
     return text[max(0, start - width):min(len(text), end + width)].replace("\n", " ")
 
@@ -659,7 +674,7 @@ class Builder:
                 ready.remove(item)
 
         # 確かめが要る文書は出さない（publish.json の allow にあれば出す）。
-        others = requester_names(str(meta.get("requester", "")))
+        others = requester_names(str(meta.get("requester", ""))) + submitter_names(entry["case_dir"])
         allow = entry.get("allow", {})
         case_text = json.dumps({key: meta.get(key) for key in ("title", "request_text", "decisions")}, ensure_ascii=False)
         case_flags = [name for name in others if name in re.sub(r"\s", "", case_text)]
