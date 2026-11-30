@@ -7,7 +7,7 @@
  * - 色は 3 種類の資料の見分けに使う。会議録 = 藍、例規集 = 緑、事務事業評価 = 柿。
  *   タブ・結果の札・地図の点で同じ色にする。飾りには色を使わない。
  * - 紙は白、文字は墨。検索で当たった語は蛍光ペンの黄色。
- * - 行き先は 5 つ（site_nav_items）。スマホは画面の下に固定のタブ、PC はヘッダーの右。
+ * - 行き先は 6 つ（site_nav_items）。スマホは画面の下に固定のタブ、PC はヘッダーの右。
  */
 
 *,
@@ -224,7 +224,7 @@ svg {
     bottom: 0;
     z-index: 1200;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--paper);
     border-top: 1px solid var(--line-strong);
@@ -236,7 +236,8 @@ svg {
     align-content: center;
     gap: 1px;
     min-height: var(--tab-bar);
-    padding: 6px 2px;
+    /* 6 つ並ぶので左右の余白は無し。幅 360px で一つ 60px、「AIで調べる」（11px で約 57px）が 1 行に収まる */
+    padding: 6px 0;
     color: var(--ink-soft);
     font-size: 0.6875rem;
     font-weight: 700;
@@ -255,6 +256,13 @@ svg {
 .site-nav svg {
     width: 24px;
     height: 24px;
+}
+
+/* 幅 360px 未満（一つ 60px 未満）は字を 10px にして、言葉を 1 行に収める */
+@media (max-width: 359px) {
+    .site-nav a {
+        font-size: 0.625rem;
+    }
 }
 
 @media (min-width: 860px) {
@@ -276,18 +284,19 @@ svg {
     .site-nav {
         position: static;
         display: flex;
-        gap: 4px;
+        gap: 2px;
         padding: 0;
         border: 0;
         background: none;
     }
 
+    /* 6 つと名前が幅 860px（スクロールバーを引いて 845px）に 1 行で収まるように、左右の余白は 8px（要るのは約 830px） */
     .site-nav a {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         min-height: 44px;
-        padding: 6px 12px;
+        padding: 6px 8px;
         font-size: 0.9375rem;
         border-top: 0;
         border-bottom: 3px solid transparent;

@@ -5,12 +5,10 @@ declare(strict_types=1);
 //   /gyosei/                     案件の一覧
 //   /gyosei/?case=<id>           案件（請求の中身・決定・文書の一覧）
 //   /gyosei/?case=<id>&doc=<nn>  文書の文字起こし（頁ごと）と PDF
-// 決まりは doc/gyosei.md。まだナビにもトップにも出さず、検索エンジンにも載せない（GYOSEI_NOINDEX）。
+// 決まりは doc/gyosei.md。ナビの「行政文書」から入る。
 
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei.php';
-
-const GYOSEI_NOINDEX = true;
 
 function gyosei_h(?string $value): string
 {
@@ -96,15 +94,13 @@ if ($notFound) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo gyosei_h($title); ?></title>
-    <?php if (GYOSEI_NOINDEX): ?><meta name="robots" content="noindex, nofollow">
-    <?php endif; ?>
 <?php echo site_render_page_meta($title, $description, $canonical); ?>
     <?php echo site_render_favicon_links(); ?>
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo gyosei_h(site_asset_url('gyosei/gyosei.css')); ?>">
 </head>
 <body>
-<?php echo site_render_header(''); ?>
+<?php echo site_render_header('gyosei'); ?>
 
 <main id="main" class="gyosei-page">
 <?php if ($notFound): ?>

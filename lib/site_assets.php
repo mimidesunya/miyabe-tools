@@ -82,7 +82,7 @@ function site_render_brand(string $href = '/'): string
 
 // ---- 全ページ共通の枠（ヘッダー・移動・フッター） ----
 //
-// どのページでも同じ 5 つの行き先を、同じ言葉・同じ順番で出す。スマホでは画面の下に固定の
+// どのページでも同じ 6 つの行き先を、同じ言葉・同じ順番で出す。スマホでは画面の下に固定の
 // タブとして並び、PC ではヘッダーの右に並ぶ（見た目の切り替えは assets/css/site.css）。
 // ページごとに案内の中身が違うと、初めての人は自分がどこにいるのか分からなくなる。
 
@@ -104,6 +104,11 @@ function site_nav_items(): array
             'label' => '自治体一覧',
             'href' => '/municipalities/',
             'icon' => '<path d="M5 6.5h14M5 12h14M5 17.5h14"/><circle cx="3" cy="6.5" r=".6"/><circle cx="3" cy="12" r=".6"/><circle cx="3" cy="17.5" r=".6"/>',
+        ],
+        'gyosei' => [
+            'label' => '行政文書',
+            'href' => '/gyosei/',
+            'icon' => '<path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5.5M9.5 15.5h5.5"/>',
         ],
         'ai' => [
             'label' => 'AIで調べる',

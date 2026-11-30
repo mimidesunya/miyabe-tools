@@ -21,13 +21,14 @@
 `lib/site_assets.php` の `site_render_header($current)` と `site_render_footer()` を使います。
 スタイルは `site_render_stylesheet()`（`app/assets/css/site.css`）を、ページ専用の CSS より前に読みます。
 
-行き先は 5 つで、言葉と順番はどのページでも同じです（`site_nav_items()`）。
+行き先は 6 つで、言葉と順番はどのページでも同じです（`site_nav_items()`）。
 
 | 鍵 | 言葉 | 先 |
 |---|---|---|
 | `home` | ホーム | `/` |
 | `search` | 検索 | `/search/`（詳細・例規の本文もここ） |
 | `municipalities` | 自治体一覧 | `/municipalities/` |
+| `gyosei` | 行政文書 | `/gyosei/`（2026-11-30 に足した） |
 | `ai` | AIで調べる | `/api-guide/` |
 | `status` | 収集状況 | `/status/` |
 
