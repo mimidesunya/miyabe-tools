@@ -120,6 +120,7 @@ function api_guide_h(?string $value): string
 2024年度の事務事業評価から「子育て支援」を探して、原典の頁も示して
 町田市が今週ホームページに出したお知らせを一覧にして
 全国の自治体で、今月「ごみの有料化」をお知らせしたところを、当たった PDF も示して探して
+行政文書から、隣保館の運営費の補助金について書かれた頁を探して
 その会議録の全文を読んで、賛成と反対の意見をまとめて
 答えの根拠にした自治体のページも示して</code></pre>
         </section>
@@ -142,6 +143,10 @@ function api_guide_h(?string $value): string
                 <div>
                     <h3>自治体のお知らせ</h3>
                     <p>自治体がホームページの「新着情報」に出したお知らせを、自治体や期間で一覧にし、本文や添付の PDF を言葉で探して読みます。</p>
+                </div>
+                <div>
+                    <h3>行政文書</h3>
+                    <p>このサイトが情報公開請求などで手に入れた国と自治体の文書を、地域・分野・年で一覧にし、頁ごとの文字から探して読みます。</p>
                 </div>
             </div>
             <p>
@@ -167,6 +172,12 @@ function api_guide_h(?string $value): string
                 リンク先のページの本文と添付の PDF の文字を読みます。ホームページの新着情報（RSS など）を 3 時間おきに集めているもので、
                 新着情報の配信が見つかっていない自治体の分はありません。
                 お知らせのページは数日で消えることがあるので、見つけたときに読んで保存しています。
+            </p>
+            <p>
+                行政文書は <code>list_gyosei_cases</code> で案件を地域・機関・分野・年で一覧にし、<code>search_gyosei_documents</code> で
+                頁ごとの文字・件名から探し（当たった頁の番号を返します）、<code>get_gyosei_document</code> で請求の中身・決定と、
+                頁を選んで文書の文字を読みます。文字は画像から機械で読み取ったもので誤りがあるので、数字や名前は PDF の画像で確かめてください。
+                分野は AI が付けた分類で、役所の分類ではありません。
             </p>
         </section>
 
@@ -313,6 +324,9 @@ GET https://tools.miya.be/api/document?id=検索結果のid&amp;doc_type=minutes
 GET https://tools.miya.be/api/news.php?municipality=町田市&amp;since=2026-11-01
 GET https://tools.miya.be/api/news-item.php?id=お知らせの一覧のid
 GET https://tools.miya.be/api/news-search.php?q=ごみ%20有料化&amp;since=2026-11-01
+GET https://tools.miya.be/api/gyosei-cases.php?area=14&amp;tag=dowa
+GET https://tools.miya.be/api/gyosei-search.php?q=隣保館%20補助金
+GET https://tools.miya.be/api/gyosei-document.php?id=検索結果のid&amp;page_from=1
 
 OpenAPI JSON: https://tools.miya.be/openapi.json
 OpenAPI YAML: https://tools.miya.be/openapi.yaml</code></pre>

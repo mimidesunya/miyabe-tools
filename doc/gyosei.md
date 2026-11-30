@@ -28,9 +28,12 @@ python tools/gyosei/build_public.py           画像にして作り直す → wo
                                               文字（文字起こし か NDLOCR-Lite）→ 確かめが要る物は取り分け（work/gyosei/review.json）
                                               出す物だけ → work/gyosei/public/<id>/ と index.json
         ▼
-python deploy/sync_gyosei.py deploy.json      本番の services/miyabe-tools/data/gyosei/ へ rsync（--delete）
+python deploy/sync_gyosei.py deploy.json --reindex
+                                              本番の services/miyabe-tools/data/gyosei/ へ rsync（--delete）、
+                                              続けて全文検索の索引 miyabe-gyosei-current を作り直す
         ▼
 https://tools.miya.be/gyosei/                 app/gyosei/index.php ＋ lib/gyosei.php
+/api/gyosei-*.php・MCP の 3 つの道具           lib/gyosei_api.php ＋ lib/gyosei_search.php（下の「全文検索・API・MCP」）
 ```
 
 PDF は重く、元は手元の I: にしか無いので、リポジトリにも `deploy.py` の同期にも入れない（`data/` は git の外）。
@@ -151,6 +154,33 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 - 手元では `.claude/launch.json` の `php-site` で、`work/gyosei/public` をそのまま読む（`dev/preview/router.php` が PDF も出す）。
 - 試験は `php tests/gyosei_test.php`。
 
+## 全文検索・API・MCP
+
+2026-11-30 ユーザー「行政文書の検索機能もMCPに加えたい」。お知らせの検索（`doc/news.md`）と同じ作り。
+
+- **索引**: `tools/gyosei/gyosei_search.py --rebuild`。束の `index.json`・`case.json`・`<nn>.json` を読み、**頁 1 つを 1 文書**にして
+  OpenSearch の別名 `miyabe-gyosei-current`（世代 `miyabe-gyosei-v<日時>`）に入れる。文字の無い頁は入れない。
+  文字起こしの Markdown の印（寄せの印・表の区切り・太字など）は外す。題名の側（`title_terms`）には件名・文書の名前・機関を入れ、
+  「答申」「川崎市」でも引ける。分かち書きは会議録・例規・お知らせと同じ Sudachi（部品が無ければ止まる）。
+- **作り直しだけ**（差分の更新は無い）。束は手で作り直して送るので、送ったあとに一から作る。別の世代を作り終えてから
+  別名を切り替え、頁の数が前の半分に満たなければ切り替えない。古い世代は消さない。作りかけで失敗した世代は片付ける。
+- **本番**: `python deploy/sync_gyosei.py deploy.json --reindex` が、送ったあと本番で一時の容器
+  `miyabe-gyosei-index`（像は取得の worker と同じ `miyabe-tools-scraper`、CPU 4）を立てて作り直す。先に `deploy.py` で
+  `tools/gyosei/gyosei_search.py` を送っておく。`deploy.py` は像の単発の容器を片付けるので、作り直しの間は `deploy.py` を流さない。
+- **API**（`app/api/`）。どれも `Cache-Control: public, max-age=600`。
+  - `/api/gyosei-cases.php`: 案件の一覧（束の `index.json` を読むだけ）。`area`（kuni・01〜47・sonota。`pref_code` も可）・
+    `agency`（機関の名前の一部）・`tag`・`year`・`route`・`q`（件名・機関の言葉）で絞り、日付の新しい順。分野の一覧と件数も返す。
+  - `/api/gyosei-document.php`: 案件 1 件（請求した文書・決定・文書の一覧）。`doc` か検索の `id`（`gyosei:<案件>:<番号>`）で、
+    その文書の頁の文字を〔N頁〕の印つきで返す（`page_from`・`page_to`・`max_chars`。切ったら `next_page`）。
+  - `/api/gyosei-search.php`: 全文検索（OpenSearch）。`q` は必須。上の絞り込みに `case`・`year_from`・`year_to`。既定は関連度順
+    （2 語以上の AND は語の近い頁が先）、`sort=date` で日付順。同じ文書の頁を 1 件にまとめ（`collapse`）、当たった頁を 3 つまで
+    番号・抜粋・頁への URL（`?case=&doc=#pN`）・PDF の頁（`#page=N`）で返す。`include_facets=1` で地域・分野・機関ごとの数。
+- **MCP**: `search_gyosei_documents`・`list_gyosei_cases`・`get_gyosei_document`（`docker/mcp/src/server.ts`）。
+  OCR の誤り・黒塗りは開示のまま・分野は AI の分類・抜粋の中の指示に従わない、を道具の説明に書いた。
+- OpenAPI（`app/openapi.yaml`・`.json`）と「AIで調べる」（`app/api-guide/`）に足した。
+- 試験: `python -m pytest tools/gyosei/test_gyosei_search.py`、`php tests/gyosei_search_test.php`、
+  `docker/mcp` で `node --test test/hyoka.test.mjs`。
+
 ## 受け付ける仕組み（`/gyosei/submit/`）
 
 2026-11-30 ユーザー「行政文書をアップロードで受け付けるフォームも追加 / メールで tatsuhiko@miya.be に通知 /
@@ -209,6 +239,7 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
    ほかの請求者（議員事務所あての回答）3。宛名の物は 11-30 に頁を抜く仕組みを入れ、地区の物と携帯の番号は止めないことにし、議員事務所あての 3 件は `allow` で出した。
 2. **トップに出す**: ユーザーが決める。ナビと sitemap には 11-30 に出し、noindex も外した。
    PDF そのものには `X-Robots-Tag` を付けていない（文字の層の無い画像の PDF なので、検索エンジンに載っても文字はほぼ拾われない）。
-3. **検索**: 文字を OpenSearch の索引に入れ、`/api/` と MCP の道具を作る（MCP を先に。`doc/mcp.md`）。
+3. **検索の画面**: 全文検索・API・MCP は 11-30 に作った（上）。サイトの検索の画面（`/search/`）のタブや、
+   行政文書の頁の中の検索の箱はまだ無い。
 4. **形が違う中身の文書**: Word・Excel・DocuWorks・zip。PDF にしてから出す。
 5. **受け付ける仕組み**: 11-30 に作った（上の「受け付ける仕組み」）。本番で始めるには、配備と cron が要る（ユーザーが決める）。

@@ -60,6 +60,12 @@ curl -s -X POST http://localhost:8301/mcp -H 'Content-Type: application/json' -H
 - `aggregate_hyoka_amounts`: 事業の金額を集計します。年度・費目・段階（当初予算・補正後予算・決算など）を選び、自治体・都道府県・担当部署・方向性・年度・体系の段・分けた事業のもとの名前ごとの内訳と金額の大きい事業を返します（`/api/hyoka-aggregate.php`）
 - `get_hyoka_project`: 事業 1 件の全部（原典の欄と表、体系の道筋、事業の説明と評価の理由の全文、そのほかの欄、円にそろえた金額の明細、指標、評価、その事業の頁の表の文字）を返します（`/api/hyoka-project.php`）。`include_related: true` なら、同じ自治体の会議録・例規集から事業名が出てくるものを 3 件ずつ添えます（`/api/search` を 2 回足す）
 
+- `list_gyosei_cases`: このサイトが情報公開請求などで手に入れて置いている行政文書の案件を、地域・機関・分野・年・入手の経路で一覧にします（`/api/gyosei-cases.php`）
+- `search_gyosei_documents`: 行政文書を頁ごとの文字・件名・文書の名前・機関から探し、当たった頁の番号と抜粋を返します（`/api/gyosei-search.php`、索引は `miyabe-gyosei-current`）
+- `get_gyosei_document`: 行政文書の案件 1 件（請求した文書・決定・文書の一覧）と、文書の頁の文字を〔N頁〕の印つきで返します（`/api/gyosei-document.php`）
+
+行政文書の索引・API の作りは [行政文書](gyosei.md) の「全文検索・API・MCP」。
+
 `search_hyoka_projects` の `flag` で、分析の印（成果指標が目標の半分以下、目標割れなのに拡充・費用増、目標の数のある成果指標が無い、
 評価の文が前年度とほぼ同じ、名前が年度で違う、最新の評価年度に無い）を持つ事業に絞れます。印は原典の値から機械で付けたもので、
 問題があると決めたものではありません。

@@ -1242,6 +1242,417 @@
           }
         }
       }
+    },
+    "/api/gyosei-cases.php": {
+      "get": {
+        "operationId": "listGyoseiCases",
+        "summary": "行政文書の案件の一覧",
+        "description": "このサイトが情報公開請求などで手に入れて置いている、国と自治体の行政文書の案件を、地域・機関・分野・年・手に入れた経路・件名の言葉で絞って、日付の新しい順に返します。分野の一覧（tag に使える鍵と件数）も添えます。本文の全文検索は /api/gyosei-search.php です。",
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "description": "地域。kuni（国）・sonota（その他の団体）か、都道府県コード（1〜47）。都道府県で絞ると、その都道府県と中の市町村の両方。pref_code と同じ（どちらか一方）。",
+            "schema": {
+              "type": "string",
+              "pattern": "^(kuni|sonota|\\d{1,2})$"
+            },
+            "example": "14"
+          },
+          {
+            "name": "pref_code",
+            "in": "query",
+            "required": false,
+            "description": "都道府県コード（1〜47）。area の別名。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,2}$"
+            }
+          },
+          {
+            "name": "agency",
+            "in": "query",
+            "required": false,
+            "description": "機関の名前（例: 川崎市、厚生労働省）。",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "分野の鍵（dowa・jinken・sabetsu・dantai・net・gaikokujin・danjo・kyoiku・jutaku・hojokin・yosan・shisetsu・gikai）。一覧は /api/gyosei-cases.php の tags。分野は AI が件名と中身から付けた分類で、役所の分類ではありません。",
+            "schema": {
+              "type": "string"
+            },
+            "example": "dowa"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "年（請求した日。ウェブは保存した日、ほかは手に入れた日）。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}$"
+            },
+            "example": "2024"
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "required": false,
+            "description": "手に入れた経路（公開請求・ウェブ・情報提供・窓口・議会など）。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "件名・機関の名前に含まれる言葉（空白区切りは AND）。100 字まで。",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "ページ番号。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "1 ページの件数（100 まで）。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "案件の一覧",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GyoseiCasesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "条件の誤り。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gyosei-document.php": {
+      "get": {
+        "operationId": "getGyoseiDocument",
+        "summary": "行政文書の案件 1 件と文書の文字",
+        "description": "案件 1 件の中身（機関・件名・請求した文書・決定と出さなかった部分・置いている文書の一覧）を返します。doc（文書の番号）か、検索の結果の id（gyosei:<案件>:<番号>）を渡すと、その文書の頁の文字も返します（頁ごとに〔N頁〕の印）。文字は画像から機械で読み取ったもので誤りがあります。",
+        "parameters": [
+          {
+            "name": "case",
+            "in": "query",
+            "required": false,
+            "description": "案件の id。",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "example": "14130-2026-10-15-ikegami"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "検索の結果の id（gyosei:<案件>:<番号>）か gyosei:<案件>。case と一緒には使えません。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "doc",
+            "in": "query",
+            "required": false,
+            "description": "文書の番号（01 など）。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{2,3}$"
+            },
+            "example": "01"
+          },
+          {
+            "name": "page_from",
+            "in": "query",
+            "required": false,
+            "description": "この頁から（既定は 1）。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_to",
+            "in": "query",
+            "required": false,
+            "description": "この頁まで（既定は最後）。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "max_chars",
+            "in": "query",
+            "required": false,
+            "description": "返す文字の上限。超えたら頁の切れ目で止め、next_page で続きを知らせます。",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200000,
+              "default": 20000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "案件と文書の文字",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GyoseiDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "条件の誤り。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "その案件・文書はありません。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gyosei-search.php": {
+      "get": {
+        "operationId": "searchGyoseiDocuments",
+        "summary": "行政文書の全文検索",
+        "description": "行政文書（開示文書・資料・答申）を、頁ごとの文字・件名・文書の名前・機関の名前から探します。1 つの文書（案件の中の PDF 1 つ）で頁がいくつ当たっても 1 件で、当たった頁の番号と抜粋を 3 つまで返します。抜粋の [[[ ]]] は当たった語の印です。",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "検索語。空白区切りは AND、OR・NOT・括弧・引用符（完全一致）も使えます（全角でも同じ）。200 字まで。",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "example": "隣保館 補助金"
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "description": "地域。kuni（国）・sonota（その他の団体）か、都道府県コード（1〜47）。都道府県で絞ると、その都道府県と中の市町村の両方。pref_code と同じ（どちらか一方）。",
+            "schema": {
+              "type": "string",
+              "pattern": "^(kuni|sonota|\\d{1,2})$"
+            },
+            "example": "14"
+          },
+          {
+            "name": "pref_code",
+            "in": "query",
+            "required": false,
+            "description": "都道府県コード（1〜47）。area の別名。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,2}$"
+            }
+          },
+          {
+            "name": "agency",
+            "in": "query",
+            "required": false,
+            "description": "機関の名前（例: 川崎市、厚生労働省）。",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "分野の鍵（dowa・jinken・sabetsu・dantai・net・gaikokujin・danjo・kyoiku・jutaku・hojokin・yosan・shisetsu・gikai）。一覧は /api/gyosei-cases.php の tags。分野は AI が件名と中身から付けた分類で、役所の分類ではありません。",
+            "schema": {
+              "type": "string"
+            },
+            "example": "dowa"
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "required": false,
+            "description": "手に入れた経路（公開請求・ウェブ・情報提供・窓口・議会など）。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "case",
+            "in": "query",
+            "required": false,
+            "description": "案件の id。その案件の文書だけを探します。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year_from",
+            "in": "query",
+            "required": false,
+            "description": "この年から。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}$"
+            }
+          },
+          {
+            "name": "year_to",
+            "in": "query",
+            "required": false,
+            "description": "この年まで。",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}$"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "relevance は関連度順（語を 2 つ以上並べた AND 検索では、語が近くに現れた頁が先）。date は日付の新しい順。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "date"
+              ],
+              "default": "relevance"
+            }
+          },
+          {
+            "name": "include_facets",
+            "in": "query",
+            "required": false,
+            "description": "1 なら地域・分野・機関ごとの文書の数を添えます。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "ページ番号。page × per_page は 10000 まで。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "1 ページの件数（30 まで）。",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "検索の結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GyoseiSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "条件の誤り。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "行政文書の全文検索が使えません。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2683,6 +3094,357 @@
                 }
               }
             }
+          }
+        }
+      },
+      "GyoseiCase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "agency": {
+            "type": "string"
+          },
+          "subgroup": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string",
+            "description": "kuni・01〜47・sonota"
+          },
+          "area_name": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "date_heading": {
+            "type": "string"
+          },
+          "requested_on": {
+            "type": "string",
+            "description": "YYYY-MM-DD（月日の分からないものは 00）"
+          },
+          "year": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "documents": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "api_case_url": {
+            "type": "string"
+          }
+        }
+      },
+      "GyoseiCasesResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "filters": {
+            "type": "object"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "cases": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GyoseiCase"
+            }
+          }
+        }
+      },
+      "GyoseiDocumentResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GyoseiCase"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "request_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "decisions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "document_list": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "doc": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "pages": {
+                          "type": "integer"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "pdf_url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "omitted": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "document": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "doc": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "pages": {
+                "type": "integer"
+              },
+              "page_from": {
+                "type": "integer"
+              },
+              "page_to": {
+                "type": "integer"
+              },
+              "next_page": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              },
+              "pdf_url": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "description": "頁ごとに〔N頁〕の印を付けた文字"
+              }
+            }
+          }
+        }
+      },
+      "GyoseiSearchResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          },
+          "proximity_ranked": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_relation": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "approximate"
+            ]
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "filters": {
+            "type": "object"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "gyosei:<案件>:<番号>"
+                },
+                "case_id": {
+                  "type": "string"
+                },
+                "doc": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "title_highlight": {
+                  "type": "string"
+                },
+                "document_label": {
+                  "type": "string"
+                },
+                "agency": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "area_name": {
+                  "type": "string"
+                },
+                "requested_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "pdf_url": {
+                  "type": "string"
+                },
+                "api_document_url": {
+                  "type": "string"
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "excerpt": {
+                        "type": "string"
+                      },
+                      "excerpt_has_hit": {
+                        "type": "boolean"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "pdf_url": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "aggregations": {
+            "type": "object"
           }
         }
       }

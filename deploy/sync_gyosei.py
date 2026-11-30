@@ -7,8 +7,14 @@ case.json と <nn>.json は PHP（app/gyosei/）だけが読む。
 
     python deploy/sync_gyosei.py deploy.json --dry-run
     python deploy/sync_gyosei.py deploy.json
+    python deploy/sync_gyosei.py deploy.json --reindex   # 送ったあと、全文検索の索引も作り直す
 
 --delete を付けるので、publish.json から外した案件は本番からも消える。
+
+--reindex は、送り終えてから本番で一時の容器（取得の worker と同じ像 miyabe-tools-scraper）を立て、
+`tools/gyosei/gyosei_search.py --rebuild` で OpenSearch の `miyabe-gyosei-current` を作り直す
+（新しい世代を作り終えてから別名を切り替える。作っている間も前の索引で検索できる）。
+先に deploy.py で tools/gyosei/gyosei_search.py を本番へ送っておくこと。
 """
 
 from __future__ import annotations
@@ -26,12 +32,29 @@ from sync_ocr_tool import rsync_path_text, rsync_ssh_base  # noqa: E402
 
 SOURCE = WORKSPACE_ROOT / "work" / "gyosei" / "public"
 REMOTE_RELATIVE = "data/gyosei"
+REINDEX_CONTAINER = "miyabe-gyosei-index"
+REINDEX_WORKERS = 4
+
+
+def remote_reindex_command(dest_dir: str, image: str = "miyabe-tools-scraper", workers: int = REINDEX_WORKERS) -> str:
+    """本番で行政文書の全文検索の索引を作り直す。取得の worker と同じ像・同じ OpenSearch への道で動かす。"""
+    return (
+        f"docker rm -f {REINDEX_CONTAINER} >/dev/null 2>&1 || true; "
+        f"docker run --rm --name {REINDEX_CONTAINER} --cpus {workers} --user \"$(id -u):$(id -g)\" -w /workspace "
+        f"-v \"$HOME/{dest_dir}:/workspace\" "
+        # data/ が別の円盤への link でも読めるよう、束はそれだけで差し込む（読むだけ）。
+        f"-v \"$HOME/{dest_dir}/{REMOTE_RELATIVE}:/workspace/{REMOTE_RELATIVE}:ro\" "
+        f"--add-host host.docker.internal:host-gateway -e HOME=/tmp -e PYTHONUNBUFFERED=1 "
+        f"-e OPENSEARCH_URL=http://host.docker.internal:9200 "
+        f"{image} python3 tools/gyosei/gyosei_search.py --rebuild --workers {workers} --data-root /workspace/{REMOTE_RELATIVE}"
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="行政文書の公開用の束を本番へ送る。")
     parser.add_argument("config_file", help="deploy.json のパス")
     parser.add_argument("--dry-run", action="store_true", help="転送せず対象だけ表示する")
+    parser.add_argument("--reindex", action="store_true", help="送ったあと、全文検索の索引（miyabe-gyosei-current）を作り直す")
     args = parser.parse_args()
 
     cases = sorted(path for path in SOURCE.glob("*/case.json")) if SOURCE.is_dir() else []
@@ -56,6 +79,10 @@ def main() -> int:
     deploy_module.run_command(command, capture_output=False)
     if args.dry_run:
         print("（--dry-run のため転送していません）")
+        return 0
+    if args.reindex:
+        print("全文検索の索引を作り直します（数分）")
+        deploy_module.ssh_exec(config, remote_reindex_command(config["dest_dir"]), stream=True)
     return 0
 
 

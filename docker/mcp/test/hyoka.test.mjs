@@ -52,6 +52,22 @@ const newsFixture = {
   api_item_url: "/api/news-item.php?id=news%3A13209-machida-shi%3A8ef5af7778483a04"
 };
 
+const gyoseiHit = {
+  id: "gyosei:14130-2026-10-15-ikegami:01", case_id: "14130-2026-10-15-ikegami", doc: "01", title: "池上環境改善連絡会",
+  title_highlight: "[[[池上]]]環境改善連絡会", document_label: "第1回（次第）", kind: "開示文書", agency: "川崎市", subgroup: "川崎市",
+  area: "14", area_name: "神奈川県", route: "公開請求", requested_on: "2026-10-15", document_date: null,
+  tags: [{ key: "gikai", label: "議会・会議録" }], pages: 3, text_source: "transcript",
+  url: "/gyosei/?case=14130-2026-10-15-ikegami&doc=01", case_url: "/gyosei/?case=14130-2026-10-15-ikegami",
+  pdf_url: "/data/gyosei/14130-2026-10-15-ikegami/01.pdf",
+  api_document_url: "/api/gyosei-document.php?case=14130-2026-10-15-ikegami&doc=01",
+  matches: [
+    { page: 3, excerpt: "[[[池上]]]町内会", excerpt_has_hit: true, url: "/gyosei/?case=14130-2026-10-15-ikegami&doc=01#p3",
+      pdf_url: "/data/gyosei/14130-2026-10-15-ikegami/01.pdf#page=3" },
+    { page: 1, excerpt: "令和8年", excerpt_has_hit: false, url: "/gyosei/?case=14130-2026-10-15-ikegami&doc=01#p1",
+      pdf_url: "/data/gyosei/14130-2026-10-15-ikegami/01.pdf#page=1" }
+  ]
+};
+
 async function listen(server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -161,6 +177,42 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
         ] } }));
       return;
     }
+    if (url.pathname === "/api/gyosei-search.php") {
+      if (!url.searchParams.get("q")) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ status: "invalid_request", error: "q（検索語）を指定してください。" }));
+        return;
+      }
+      res.end(JSON.stringify({ status: "ok", query: url.searchParams.get("q"), sort: url.searchParams.get("sort") || "relevance",
+        proximity_ranked: false, total: 2, total_relation: "eq", page: 1, per_page: 10, filters: { area: "14", tag: "gikai" },
+        items: [gyoseiHit] }));
+      return;
+    }
+    if (url.pathname === "/api/gyosei-cases.php") {
+      res.end(JSON.stringify({ status: "ok", total: 1, page: 1, per_page: 30, filters: { area: url.searchParams.get("area") },
+        tags: [{ key: "gikai", label: "議会・会議録", description: "会議録", cases: 56 }],
+        items: [{ id: "14130-2026-10-15-ikegami", title: "池上環境改善連絡会", agency: "川崎市", subgroup: "川崎市", area: "14",
+          area_name: "神奈川県", route: "公開請求", date_heading: "請求した日", requested_on: "2026-10-15", year: "2026",
+          tags: [{ key: "gikai", label: "議会・会議録" }], summary: null, documents: 14, pages: 369,
+          url: "/gyosei/?case=14130-2026-10-15-ikegami", api_case_url: "/api/gyosei-document.php?case=14130-2026-10-15-ikegami" }] }));
+      return;
+    }
+    if (url.pathname === "/api/gyosei-document.php") {
+      const withDoc = url.searchParams.get("doc") || url.searchParams.get("id");
+      res.end(JSON.stringify({ status: "ok",
+        case: { id: "14130-2026-10-15-ikegami", title: "池上環境改善連絡会", agency: "川崎市", area_name: "神奈川県",
+          route: "公開請求", date_heading: "請求した日", requested_on: "2026-10-15", tags: [{ key: "gikai", label: "議会・会議録" }],
+          documents: 1, pages: 3, url: "/gyosei/?case=14130-2026-10-15-ikegami", summary: null,
+          request_text: "池上環境改善連絡会に関する一切の文書",
+          decisions: [{ date: "2026-10-29", number: "8川区田第441号", result: "部分公開", withheld_reason: "個人の名前" }],
+          document_list: [{ doc: "01", label: "第1回（次第）", pages: 3, url: "/gyosei/?case=14130-2026-10-15-ikegami&doc=01",
+            pdf_url: "/data/gyosei/14130-2026-10-15-ikegami/01.pdf" }] },
+        ...(withDoc ? { document: { id: "gyosei:14130-2026-10-15-ikegami:01", doc: "01", label: "第1回（次第）", pages: 3,
+          page_from: 1, page_to: 2, next_page: 3, truncated: true, url: "/gyosei/?case=14130-2026-10-15-ikegami&doc=01",
+          pdf_url: "/data/gyosei/14130-2026-10-15-ikegami/01.pdf", source_url: null,
+          text: "〔1頁〕\n令和8年\n\n〔2頁〕\n（文字なし）" } } : {}) }));
+      return;
+    }
     if (url.pathname === "/api/hyoka-projects.php") {
       res.end(JSON.stringify({ status: "ok", query: url.searchParams.get("q") || "", sort: "cost_desc", page: 1, per_page: 10,
         total: 1, total_relation: "eq", items: [projectFixture] }));
@@ -235,11 +287,11 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
   await t.test("lists hyoka filters and permits hyoka document reads", async () => {
     const result = await rpc(base, "tools/list");
     assert.deepEqual(result.tools.map(tool => tool.name).sort(),
-      ["aggregate_hyoka_amounts", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
-        "list_municipal_news", "search_hyoka", "search_hyoka_projects", "search_minutes", "search_municipal_news",
-        "search_reiki"]);
+      ["aggregate_hyoka_amounts", "get_gyosei_document", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
+        "list_gyosei_cases", "list_municipal_news", "search_gyosei_documents", "search_hyoka", "search_hyoka_projects",
+        "search_minutes", "search_municipal_news", "search_reiki"]);
     for (const name of ["aggregate_hyoka_amounts", "get_hyoka_project", "search_hyoka_projects", "list_municipal_news",
-      "get_municipal_news_item", "search_municipal_news"]) {
+      "get_municipal_news_item", "search_municipal_news", "search_gyosei_documents", "list_gyosei_cases", "get_gyosei_document"]) {
       assert.equal(result.tools.find(tool => tool.name === name).annotations.readOnlyHint, true);
     }
     const hyoka = result.tools.find(tool => tool.name === "search_hyoka");
@@ -479,6 +531,59 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
     const invalid = await rpc(base, "tools/call", { name: "search_municipal_news", arguments: { q: " " } });
     assert.equal(invalid.isError, true);
     assert.equal(invalid.structuredContent.http_status, 400);
+  });
+
+  await t.test("searches gyosei documents and shows the pages that hit", async () => {
+    const result = await rpc(base, "tools/call", { name: "search_gyosei_documents", arguments: {
+      q: "池上 町内会", area: "14", tag: "gikai", agency: "川崎市", year_from: 2016, year_to: 2026, per_page: 5 } });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+    const query = requests.at(-1).searchParams;
+    assert.equal(requests.at(-1).pathname, "/api/gyosei-search.php");
+    for (const [key, value] of Object.entries({ q: "池上 町内会", area: "14", tag: "gikai", agency: "川崎市",
+      year_from: "2016", year_to: "2026", sort: "relevance", page: "1", per_page: "5" })) {
+      assert.equal(query.get(key), value);
+    }
+    const text = result.content[0].text;
+    assert.match(text, /行政文書の検索: 「池上 町内会」（area=14、tag=gikai） \/ 2件/);
+    assert.match(text, /1\. 神奈川県 川崎市 「池上環境改善連絡会」 第1回（次第）（3頁、2026-10-15）/);
+    assert.match(text, /3頁: \[\[\[池上\]\]\]町内会\n     https:\/\/public.invalid\/gyosei\/\?case=14130-2026-10-15-ikegami&doc=01#p3/);
+    assert.match(text, /1頁: （件名・文書の名前・機関で当たった。頁の頭: 令和8年）/);
+    const item = result.structuredContent.items[0];
+    assert.equal(item.pdf_url, "https://public.invalid/data/gyosei/14130-2026-10-15-ikegami/01.pdf");
+    assert.equal(item.matches[0].pdf_url, "https://public.invalid/data/gyosei/14130-2026-10-15-ikegami/01.pdf#page=3");
+    assert.equal(item.document_date, undefined);
+    const invalid = await rpc(base, "tools/call", { name: "search_gyosei_documents", arguments: { q: " " } });
+    assert.equal(invalid.isError, true);
+  });
+
+  await t.test("lists gyosei cases with the tag catalog and reads a document", async () => {
+    const listed = await rpc(base, "tools/call", { name: "list_gyosei_cases", arguments: { area: "kuni", year: 2024 } });
+    assert.notEqual(listed.isError, true, JSON.stringify(listed));
+    assert.equal(requests.at(-1).pathname, "/api/gyosei-cases.php");
+    assert.equal(requests.at(-1).searchParams.get("year"), "2024");
+    assert.match(listed.content[0].text, /1\. 2026-10-15 神奈川県 川崎市 「池上環境改善連絡会」（文書14件・369頁、公開請求）/);
+    assert.match(listed.content[0].text, /分野（tag に使える鍵、全体の案件の数）: gikai 議会・会議録\(56\)/);
+    assert.equal(listed.structuredContent.items[0].url, "https://public.invalid/gyosei/?case=14130-2026-10-15-ikegami");
+
+    const caseOnly = await rpc(base, "tools/call", { name: "get_gyosei_document", arguments: { case: "14130-2026-10-15-ikegami" } });
+    assert.notEqual(caseOnly.isError, true, JSON.stringify(caseOnly));
+    assert.match(caseOnly.content[0].text, /決定: 2026-10-29 \/ 8川区田第441号 \/ 部分公開 \/ 出さなかった部分: 個人の名前/);
+    assert.match(caseOnly.content[0].text, /文書 01: 第1回（次第）（3頁）/);
+    assert.match(caseOnly.content[0].text, /文書の文字は、doc（文書の番号）か文書の id を渡すと返す。/);
+
+    const doc = await rpc(base, "tools/call", { name: "get_gyosei_document", arguments: {
+      id: "gyosei:14130-2026-10-15-ikegami:01", page_from: 1, max_chars: 100 } });
+    assert.notEqual(doc.isError, true, JSON.stringify(doc));
+    const query = requests.at(-1).searchParams;
+    assert.equal(query.get("id"), "gyosei:14130-2026-10-15-ikegami:01");
+    assert.equal(query.get("max_chars"), "100");
+    assert.match(doc.content[0].text, /── 文書 gyosei:14130-2026-10-15-ikegami:01 第1回（次第）: 1〜2頁 \/ 全3頁（max_chars で切った。続きは page_from: 3）/);
+    assert.match(doc.content[0].text, /<<<行政文書の文字（画像から機械で読み取ったもの） ここから>>>\n〔1頁〕\n令和8年/);
+    assert.equal(doc.structuredContent.document.pdf_url, "https://public.invalid/data/gyosei/14130-2026-10-15-ikegami/01.pdf");
+    assert.equal(doc.structuredContent.document.source_url, undefined);
+
+    const missing = await rpc(base, "tools/call", { name: "get_gyosei_document", arguments: {} });
+    assert.equal(missing.isError, true);
   });
 
   await t.test("reports an ambiguous municipality name with candidates", async () => {
