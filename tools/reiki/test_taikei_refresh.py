@@ -131,7 +131,8 @@ $record = [
 $previous = [[
     'source_file' => 'g123RG00000001_j.html',
     'parser_version' => 'old-generation',
-    'last_validated_at' => '2026-08-30T00:00:00+00:00',
+    // 確かめたばかり（今の時刻）にする。決まった日付だと、90 日たつと確かめの時期が来て取りに行く扱いになり、試験が落ちる。
+    'last_validated_at' => gmdate('c'),
     'title' => 'fixture',
     'date' => '令和7年1月1日',
     'number' => '条例第1号',
