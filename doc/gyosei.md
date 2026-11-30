@@ -115,6 +115,23 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 | `<id>/<nn>.pdf` | 作り直した PDF | nginx が `/data/gyosei/<id>/<nn>.pdf` で出す（`/data/` の pdf の規則） |
 | `<id>/<nn>.json` | 頁ごとの文字（`format` が `markdown` か `plain`） | PHP だけが読む（nginx は `/data/` の json を 404） |
 
+## 分野のタグ
+
+2026-11-30 ユーザー「タグ付けして分野ごとに見られるようにもしたいですね」→ 案の 13 分野で「その案で進めて」。
+
+- 決まりは `tools/gyosei/publish.json` の `tags`（鍵 → `label`・`description`、並びが画面の順）。案件ごとに `tags` に鍵を並べる。
+  `build_public.py` が `case.json` の `tags` と `index.json`（`tags` に決まり、各案件に `tags`）に写す。`index.json` のタグは毎回
+  台帳に合わせるので、タグだけ直したときも `--only` に案件を一つ渡せば一覧には効く（案件の頁は、その案件を作り直すまで古い）。
+- 分野: 同和・部落問題 `dowa`、人権啓発・研修 `jinken`、差別事件 `sabetsu`、運動団体とのやりとり `dantai`、インターネット `net`、
+  外国人・民族 `gaikokujin`、男女・性 `danjo`、教育・学校 `kyoiku`、住宅 `jutaku`、補助金・委託・支出 `hojokin`、
+  予算・決算・評価 `yosan`、公共施設・計画 `shisetsu`、議会・会議録 `gikai`。1 件にいくつ付けてもよい。
+- 1 回目（2026-11-30）は AI（Claude）が件名と請求した文書を読んで付けた。題名で分からない物（集会所・会館・子ども会など）は、
+  文書の文字に「同和」「隣保」「部落」などがあるかで決めた。393 件のうち 365 件に付き、28 件は付かない（避難所・県報など）。
+  件数は dowa 168・hojokin 95・jinken 69・gikai 56・shisetsu 38・kyoiku 31・dantai 30・yosan 29・sabetsu 24・jutaku 20・
+  gaikokujin 14・net 10・danjo 8。
+- 画面には「AI が付けた分類で、役所の分類ではなく、誤りがある」と書く（`GYOSEI_TAG_NOTE`）。
+- 新しい案件を足したら、その案件の `tags` も付ける（付けなければ分野の一覧に出ないだけ）。
+
 ## 画面（`app/gyosei/index.php`）
 
 - `/gyosei/` 入口。「地域から」（国・都道府県・その他と件数）、「年から」（年と件数）、日付の新しい 10 件だけを出す
@@ -123,6 +140,8 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
   6 件以上の団体は年の見出しで区切る。地域の鍵は `gyosei_area_key()`（都道府県は団体コードの上 2 桁）。
 - `/gyosei/?year=<YYYY>` 年の一覧。年は請求した日（ウェブは保存した日、ほかは手に入れた日）の年（`gyosei_case_year()`）。
   地域ごとの節で、上にほかの年への跳び先。無い地域・年は 404。案件と文書の頁の現在地にも地域を出す。
+- `/gyosei/?tag=<鍵>` 分野の一覧。地域ごとの節で、上にほかの分野への跳び先。入口の「分野から」と、案件の頁の見出しの下の
+  分野からも入れる。無い分野は 404。
 - `/gyosei/?case=<id>` 案件。請求した日（ウェブは保存した日、ほかは手に入れた日）・種類・請求先・根拠・請求した文書、
   決定（日付・番号・結果・出さなかった部分）、文書の一覧（種類ごと。「読む」と「PDF」）、載せ方。
 - `/gyosei/?case=<id>&doc=<nn>` 文書。PDF の保存（`download` の名前は `{団体}_{件名}_{元のファイル名}.pdf`）と、

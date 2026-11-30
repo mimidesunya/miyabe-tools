@@ -15,6 +15,8 @@
   `work/gyosei/review.json` に書く。見て出してよければ publish.json の `allow` に足す。地区の一覧らしい頁と携帯の番号は控えるだけ。
 - 文書の番号（`<nn>.pdf`）は一度振ったら変えない。文書が足されたら後ろの番号を振る。
 - 案件の情報は `case.json` のうち公開してよい項目だけを写す（notes・requester・source_dirs・appeals は出さない）。
+- 分野のタグは publish.json の `tags`（決まり）と案件の `tags`（鍵の並び）から、case.json と index.json に写す。
+  index.json のタグは毎回台帳に合わせるので、タグだけ直したときも `--only` に一つ案件を渡せば一覧には効く。
 
     python tools/gyosei/build_public.py --add-new        I:\\行政文書 の新しい案件を publish.json に足す
     python tools/gyosei/build_public.py                  全部作る
@@ -775,6 +777,7 @@ class Builder:
         public["group"] = group
         public["subgroup"] = subgroup
         public["summary"] = entry.get("summary", "")
+        public["tags"] = list(entry.get("tags", []))
         public["documents"] = documents
         public["omitted"] = [{"name": name, "reason": reason} for name, reason in entry.get("omit", {}).items()]
         with self.lock:
@@ -792,6 +795,7 @@ class Builder:
                 "route": public.get("route", ""),
                 "requested_on": public.get("requested_on", ""),
                 "summary": public["summary"],
+                "tags": public["tags"],
                 "documents": len(documents),
                 "pages": sum(doc["pages"] for doc in documents),
             }
@@ -841,6 +845,11 @@ def main() -> int:
 
     output_root = Path(args.output)
     state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.is_file() else {}
+    tag_keys = set(manifest.get("tags", {}))
+    bad_tags = {entry["id"]: sorted(set(entry.get("tags", [])) - tag_keys) for entry in manifest["cases"] if set(entry.get("tags", [])) - tag_keys}
+    if bad_tags:
+        print(f"[ERROR] publish.json の tags に無い分野: {bad_tags}")
+        return 1
     builder = Builder(source_root, output_root, state, manifest, use_ocr=not args.no_ocr, raster_workers=args.workers)
     only = {value for value in args.only.split(",") if value}
     entries = [entry for entry in manifest["cases"] if not only or entry["id"] in only]
@@ -869,7 +878,16 @@ def main() -> int:
     ids = {entry["id"] for entry in manifest["cases"]}
     merged = {key: value for key, value in merged.items() if key in ids and (output_root / key / "case.json").is_file()}
     output_root.mkdir(parents=True, exist_ok=True)
-    index_path.write_text(json.dumps({"cases": sorted(merged.values(), key=lambda item: item["id"])}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    # 分野のタグは --only で作らなかった案件にも効くよう、一覧の控えでは台帳の今のタグに合わせる。
+    tags_by_id = {entry["id"]: list(entry.get("tags", [])) for entry in manifest["cases"]}
+    for key, item in merged.items():
+        item["tags"] = tags_by_id.get(key, [])
+    tag_list = [{"key": key, "label": value["label"], "description": value["description"]} for key, value in manifest.get("tags", {}).items()]
+    index_path.write_text(
+        json.dumps({"tags": tag_list, "cases": sorted(merged.values(), key=lambda item: item["id"])}, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
 
     review = json.loads(REVIEW_FILE.read_text(encoding="utf-8")) if REVIEW_FILE.is_file() and only else {}
     for entry in entries:

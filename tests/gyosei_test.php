@@ -87,6 +87,18 @@ file_put_contents($dir . '/a-1/01.json', json_encode(['pages' => ['一行'], 'fo
 check('OCR の文字の書き方', $document !== null && gyosei_document_text($case, $document)['format'] === 'plain');
 file_put_contents($dir . '/index.json', json_encode(['cases' => [['id' => 'a-1', 'title' => '池上', 'documents' => 3, 'pages' => 9], ['id' => '../x']]]));
 check('index.json があればそれを読む（形の違う id は捨てる）', ($cases = gyosei_cases()) !== [] && count($cases) === 1 && $cases[0]['documents'] === 3);
+check('index.json に分野が無ければ分野は空', gyosei_tags() === []);
+file_put_contents($dir . '/index.json', json_encode([
+    'tags' => [
+        ['key' => 'dowa', 'label' => '同和・部落問題', 'description' => '説明'],
+        ['key' => 'jutaku', 'label' => '住宅', 'description' => ''],
+        ['key' => 'Bad Key', 'label' => '形の違う鍵'],
+    ],
+    'cases' => [['id' => 'a-1', 'title' => '池上', 'tags' => ['dowa'], 'documents' => 3, 'pages' => 9]],
+]));
+$tags = gyosei_tags();
+check('分野の決まりを順に読む（形の違う鍵は捨てる）', array_keys($tags) === ['dowa', 'jutaku'] && $tags['dowa']['label'] === '同和・部落問題');
+check('分野ごとの件数（0 件の分野は出さない）', gyosei_tag_counts(gyosei_cases(), $tags) === ['dowa' => 1]);
 unlink($dir . '/index.json');
 array_map('unlink', glob($dir . '/a-1/*') ?: []);
 rmdir($dir . '/a-1');

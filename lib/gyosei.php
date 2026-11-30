@@ -30,7 +30,7 @@ function gyosei_read_json(string $path): ?array
 /**
  * 案件の一覧（請求日の新しい順）。束の index.json（build_public.py が作る）を読み、無ければ case.json を集める。
  * 1 件は id・group（国・都道府県・その他）・subgroup（府省・団体）・agency・agency_code・title・route・requested_on・
- * summary・documents（件数）・pages。
+ * summary・tags（分野の鍵）・documents（件数）・pages。
  *
  * @return list<array<string,mixed>>
  */
@@ -61,6 +61,7 @@ function gyosei_cases(): array
                 'route' => (string)($case['route'] ?? ''),
                 'requested_on' => (string)($case['requested_on'] ?? ''),
                 'summary' => (string)($case['summary'] ?? ''),
+                'tags' => array_values(array_map('strval', (array)($case['tags'] ?? []))),
                 'documents' => count($documents),
                 'pages' => array_sum(array_map(static fn($doc): int => (int)($doc['pages'] ?? 0), $documents)),
             ];
@@ -68,6 +69,43 @@ function gyosei_cases(): array
     }
     usort($cases, static fn(array $a, array $b): int => strcmp((string)($b['requested_on'] ?? ''), (string)($a['requested_on'] ?? '')));
     return $cases;
+}
+
+/**
+ * 分野のタグの決まり（index.json の tags、台帳の順）。鍵 → label・description。index.json が無ければ空。
+ *
+ * @return array<string, array{label:string, description:string}>
+ */
+function gyosei_tags(): array
+{
+    $index = gyosei_read_json(gyosei_data_dir() . DIRECTORY_SEPARATOR . 'index.json');
+    $tags = [];
+    foreach ((array)($index['tags'] ?? []) as $item) {
+        $key = is_array($item) ? (string)($item['key'] ?? '') : '';
+        if (preg_match('/^[a-z][a-z0-9_-]*$/', $key) === 1) {
+            $tags[$key] = ['label' => (string)($item['label'] ?? $key), 'description' => (string)($item['description'] ?? '')];
+        }
+    }
+    return $tags;
+}
+
+/**
+ * 分野ごとの件数。決まりの順で、1 件も無い分野は出さない。
+ *
+ * @param list<array<string,mixed>> $cases
+ * @param array<string, array{label:string, description:string}> $tags
+ * @return array<string,int>
+ */
+function gyosei_tag_counts(array $cases, array $tags): array
+{
+    $counts = [];
+    foreach (array_keys($tags) as $key) {
+        $count = count(array_filter($cases, static fn(array $case): bool => in_array($key, (array)($case['tags'] ?? []), true)));
+        if ($count > 0) {
+            $counts[$key] = $count;
+        }
+    }
+    return $counts;
 }
 
 /** 地域の鍵（URL の area=）。国は kuni、都道府県は団体コードの上 2 桁（01〜47）、ほかは sonota。 */

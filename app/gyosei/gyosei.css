@@ -188,7 +188,34 @@
     font-size: 0.8125rem;
 }
 
-/* 年の一覧で、今見ている年 */
+/* 案件の頁の分野（分野の一覧へのリンク） */
+.gyosei-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gyosei-tags a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.gyosei-tags a:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+}
+
+/* 年・分野の一覧で、今見ている物 */
 .gyosei-jump a[aria-current="page"] {
     border-color: var(--accent);
     background: var(--accent-tint);
