@@ -155,15 +155,84 @@
     padding: 0 10px;
 }
 
-.gyosei-cases li {
-    display: grid;
+/* 一覧: 国・都道府県ごとの節。1 件は「団体」「件名」「日付と量」の 1 行（狭い画面では折り返す）。 */
+.gyosei-jump ul {
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
-    padding: 20px 0;
+    margin: 0;
+    padding: 16px 0;
+    list-style: none;
     border-bottom: 1px solid var(--line);
 }
 
-.gyosei-cases h2 {
+.gyosei-jump a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 0.9375rem;
+}
+
+.gyosei-jump a:hover {
+    border-color: var(--ink);
+}
+
+.gyosei-jump span {
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.gyosei-group {
+    scroll-margin-top: 12px;
+}
+
+.gyosei-group > h2 {
     font-size: 1.25rem;
+}
+
+.gyosei-cases li {
+    display: grid;
+    grid-template-columns: 9em 1fr auto;
+    align-items: baseline;
+    gap: 2px 14px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.gyosei-case-agency {
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+}
+
+.gyosei-case-title {
+    font-weight: 700;
+}
+
+.gyosei-cases .gyosei-meta {
+    white-space: nowrap;
+    font-size: 0.875rem;
+}
+
+.gyosei-case-summary {
+    grid-column: 2 / -1;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+}
+
+@media (max-width: 620px) {
+    .gyosei-cases li {
+        grid-template-columns: 1fr;
+    }
+
+    .gyosei-case-summary {
+        grid-column: 1;
+    }
 }
 
 .gyosei-notes {

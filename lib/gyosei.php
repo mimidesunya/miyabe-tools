@@ -27,18 +27,89 @@ function gyosei_read_json(string $path): ?array
     return is_array($data) ? $data : null;
 }
 
-/** @return list<array<string,mixed>> 請求日の新しい順 */
+/**
+ * 案件の一覧（請求日の新しい順）。束の index.json（build_public.py が作る）を読み、無ければ case.json を集める。
+ * 1 件は id・group（国・都道府県・その他）・subgroup（府省・団体）・agency・agency_code・title・route・requested_on・
+ * summary・documents（件数）・pages。
+ *
+ * @return list<array<string,mixed>>
+ */
 function gyosei_cases(): array
 {
     $cases = [];
-    foreach (glob(gyosei_data_dir() . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'case.json') ?: [] as $path) {
-        $case = gyosei_read_json($path);
-        if ($case !== null && preg_match(GYOSEI_ID_PATTERN, (string)($case['id'] ?? '')) === 1) {
-            $cases[] = $case;
+    $index = gyosei_read_json(gyosei_data_dir() . DIRECTORY_SEPARATOR . 'index.json');
+    if ($index !== null) {
+        foreach ((array)($index['cases'] ?? []) as $item) {
+            if (is_array($item) && preg_match(GYOSEI_ID_PATTERN, (string)($item['id'] ?? '')) === 1) {
+                $cases[] = $item;
+            }
+        }
+    } else {
+        foreach (glob(gyosei_data_dir() . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'case.json') ?: [] as $path) {
+            $case = gyosei_read_json($path);
+            if ($case === null || preg_match(GYOSEI_ID_PATTERN, (string)($case['id'] ?? '')) !== 1) {
+                continue;
+            }
+            $documents = (array)($case['documents'] ?? []);
+            $cases[] = [
+                'id' => $case['id'],
+                'group' => (string)($case['group'] ?? ''),
+                'subgroup' => (string)($case['subgroup'] ?? $case['agency'] ?? ''),
+                'agency' => (string)($case['agency'] ?? ''),
+                'agency_code' => (string)($case['agency_code'] ?? ''),
+                'title' => (string)($case['title'] ?? ''),
+                'route' => (string)($case['route'] ?? ''),
+                'requested_on' => (string)($case['requested_on'] ?? ''),
+                'summary' => (string)($case['summary'] ?? ''),
+                'documents' => count($documents),
+                'pages' => array_sum(array_map(static fn($doc): int => (int)($doc['pages'] ?? 0), $documents)),
+            ];
         }
     }
     usort($cases, static fn(array $a, array $b): int => strcmp((string)($b['requested_on'] ?? ''), (string)($a['requested_on'] ?? '')));
     return $cases;
+}
+
+/**
+ * 一覧を国・都道府県（団体コードの順）・その他に分ける。中は府省・団体ごと、その中は請求日の新しい順。
+ *
+ * @param list<array<string,mixed>> $cases
+ * @return list<array{name:string,cases:list<array<string,mixed>>}>
+ */
+function gyosei_case_groups(array $cases): array
+{
+    $groups = [];
+    $order = [];
+    foreach ($cases as $case) {
+        $name = (string)($case['group'] ?? '') !== '' ? (string)$case['group'] : 'その他';
+        $groups[$name][] = $case;
+        $code = (string)($case['agency_code'] ?? '');
+        $rank = $name === '国' ? '0' : ($name === 'その他' ? '9' : '1' . substr($code . '00', 0, 2));
+        $order[$name] = min($order[$name] ?? $rank, $rank);
+    }
+    uksort($groups, static fn(string $a, string $b): int => strcmp($order[$a], $order[$b]) ?: strcmp($a, $b));
+    $result = [];
+    foreach ($groups as $name => $items) {
+        usort($items, static function (array $a, array $b): int {
+            $prefecture = static fn(array $case): int => str_ends_with((string)($case['agency_code'] ?? ''), '000') ? 0 : 1;
+            return $prefecture($a) <=> $prefecture($b)
+                ?: strcmp((string)($a['agency_code'] ?? ''), (string)($b['agency_code'] ?? ''))
+                ?: strcmp((string)($a['subgroup'] ?? ''), (string)($b['subgroup'] ?? ''))
+                ?: strcmp((string)($b['requested_on'] ?? ''), (string)($a['requested_on'] ?? ''));
+        });
+        $result[] = ['name' => $name, 'cases' => $items];
+    }
+    return $result;
+}
+
+/** 案件の日付の見出し。請求したものは「請求した日」、ウェブは「保存した日」、ほかは「手に入れた日」。 */
+function gyosei_date_heading(array $case): string
+{
+    $route = (string)($case['route'] ?? '');
+    if (in_array($route, ['公開請求', '公開申出', '司法行政文書開示申出', '事務文書開示請求'], true)) {
+        return '請求した日';
+    }
+    return $route === 'ウェブ' ? '保存した日' : '手に入れた日';
 }
 
 /** @return array<string,mixed>|null */
@@ -65,15 +136,41 @@ function gyosei_document(array $case, string $doc): ?array
     return null;
 }
 
-/** @return list<string> 頁ごとの文字起こし（Markdown） */
+/** @return list<string> 頁ごとの文字（文字起こしの Markdown か、OCR のそのままの文字） */
 function gyosei_document_pages(array $case, array $document): array
+{
+    return gyosei_document_text($case, $document)['pages'];
+}
+
+/**
+ * 頁ごとの文字と、その書き方（markdown＝文字起こし、plain＝OCR のそのままの行）。
+ *
+ * @return array{pages:list<string>,format:string}
+ */
+function gyosei_document_text(array $case, array $document): array
 {
     $text = (string)($document['text'] ?? '');
     if (preg_match('/^[0-9]{2,3}\.json$/', $text) !== 1) {
-        return [];
+        return ['pages' => [], 'format' => 'plain'];
     }
     $data = gyosei_read_json(gyosei_data_dir() . DIRECTORY_SEPARATOR . (string)$case['id'] . DIRECTORY_SEPARATOR . $text);
-    return array_values(array_map('strval', (array)($data['pages'] ?? [])));
+    return [
+        'pages' => array_values(array_map('strval', (array)($data['pages'] ?? []))),
+        'format' => ($data['format'] ?? 'markdown') === 'plain' ? 'plain' : 'markdown',
+    ];
+}
+
+/** OCR のそのままの文字を HTML にする。行はそのまま改行、空いた行で段落を分ける。すべてエスケープする。 */
+function gyosei_render_plain(string $text): string
+{
+    $out = [];
+    foreach (preg_split('/\R{2,}/u', trim($text)) ?: [] as $block) {
+        $lines = array_filter(array_map('trim', preg_split('/\R/u', $block) ?: []), static fn(string $line): bool => $line !== '');
+        if ($lines !== []) {
+            $out[] = '<p>' . implode('<br>', array_map(static fn(string $line): string => htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $lines)) . '</p>';
+        }
+    }
+    return implode("\n", $out);
 }
 
 function gyosei_pdf_url(array $case, array $document): string
