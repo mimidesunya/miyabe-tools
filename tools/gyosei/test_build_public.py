@@ -106,6 +106,21 @@ def test_collect_items_opens_zip_and_takes_office(tmp_path: Path) -> None:
     assert marker.stat().st_mtime_ns == stamp
 
 
+def test_pdf_wins_over_office_with_same_name(tmp_path: Path) -> None:
+    case = tmp_path / "case"
+    case.mkdir()
+    (case / "case.json").write_text("{}", encoding="utf-8")
+    make_pdf(case / "2026-02-20_開示文書_届出書.pdf")
+    (case / "2026-02-20_開示文書_届出書.docx").write_bytes(b"x")
+    (case / "2026-02-20_開示文書_別の表.xlsx").write_bytes(b"x")
+    items, unsupported = bp.collect_items(case, tmp_path / "expanded")
+    assert [(item["name"], item["path"].suffix) for item in items] == [
+        ("2026-02-20_開示文書_別の表", ".xlsx"),
+        ("2026-02-20_開示文書_届出書", ".pdf"),
+    ]
+    assert unsupported == []
+
+
 def test_zip_slip_is_refused(tmp_path: Path) -> None:
     case = tmp_path / "case"
     case.mkdir()

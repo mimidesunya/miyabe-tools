@@ -277,6 +277,12 @@ def collect_items(case_dir: Path, expand_root: Path | None = None) -> tuple[list
             continue
         found.append({**parsed, "group": group, "path": path, "rel": rel, "image": suffix in IMAGE_SUFFIXES})
 
+    # 同じ名前の PDF があれば（役所が Word と PDF を両方くれた物）、PDF だけを出す。番号は名前で振るので、
+    # 両方を集めると 1 つの番号に 2 つの文書が重なる。
+    pdf_names = {entry["rel"].with_suffix("").as_posix() for entry in found if entry["path"].suffix.lower() == ".pdf"}
+    found = [entry for entry in found
+             if entry["path"].suffix.lower() == ".pdf" or entry["rel"].with_suffix("").as_posix() not in pdf_names]
+
     # 写真は「説明資料の写真07」のように番号だけ違う物を 1 つの文書にまとめる。
     items: list[dict] = []
     photo_groups: dict[tuple, list[dict]] = {}
