@@ -99,7 +99,7 @@
 
     function normalizeDocType(value) {
         const text = String(value || '').trim();
-        return ['reiki', 'hyoka', 'news'].includes(text) ? text : 'minutes';
+        return ['reiki', 'hyoka', 'news', 'gyosei'].includes(text) ? text : 'minutes';
     }
 
     function normalizeFiscalYear(value) {
@@ -206,13 +206,15 @@
                 return '事務事業評価';
             case 'news':
                 return 'お知らせ';
+            case 'gyosei':
+                return '行政文書';
             default:
                 return '会議録';
         }
     }
 
     function resultKindLabel(value) {
-        return { hyoka: '事務事業評価', minutes: '会議録', reiki: '例規集', news: 'お知らせ' }[value] || '文書';
+        return { hyoka: '事務事業評価', minutes: '会議録', reiki: '例規集', news: 'お知らせ', gyosei: '行政文書' }[value] || '文書';
     }
 
     function filteredMunicipalities() {
@@ -564,6 +566,59 @@
         };
     }
 
+    /*
+     * 行政文書（情報公開請求などで手に入れた文書）は /api/gyosei-search.php。自治体の選択は団体コード（slug の頭の
+     * 5 桁。都道府県そのものも選べる）、都道府県は地域（area）にする。期間は請求した日（ウェブで保存した物は保存した日）。
+     * 言葉が無くても、団体を選んでいればその団体の文書を新しい順に並べる。
+     */
+    function gyoseiApiUrl(page = state.page) {
+        const params = new URLSearchParams({
+            page: String(page),
+            per_page: String(state.perPage),
+            sort: state.query ? state.sort : 'date',
+            include_facets: '1',
+        });
+        if (state.query) {
+            params.set('q', state.query);
+        }
+        const code = /^\d{5}/.exec(state.slug)?.[0] || municipalityBySlug.get(state.slug)?.code || '';
+        if (code) {
+            params.set('agency_code', code);
+        } else if (state.prefCode) {
+            params.set('area', state.prefCode);
+        }
+        const since = state.startDate || (state.startYear ? `${state.startYear.padStart(4, '0')}-01-01` : '');
+        const until = state.endDate || (state.endYear ? `${state.endYear.padStart(4, '0')}-12-31` : '');
+        if (since) params.set('since', since);
+        if (until) params.set('until', until);
+        return `${boot.gyoseiSearchUrl || '/api/gyosei-search.php'}?${params.toString()}`;
+    }
+
+    /*
+     * 行政文書の API の答えを、ほかの資料と同じように扱える形にそろえる。地域の集計は都道府県（2 桁）だけを
+     * 「多い都道府県」に、団体コードの集計は自治体一覧の slug に引き当てて地図に出す。
+     */
+    function normalizeGyoseiPayload(payload, page) {
+        const items = (Array.isArray(payload.items) ? payload.items : []).map((item) => ({ ...item, doc_type: 'gyosei' }));
+        const total = Number(payload.total || 0);
+        const perPage = Number(payload.per_page || state.perPage);
+        const aggs = payload.aggregations || {};
+        const slugByCode = new Map(municipalities.map((item) => [item.code, item.slug]));
+        const prefectures = (Array.isArray(aggs.areas) ? aggs.areas : [])
+            .filter((bucket) => /^\d{2}$/.test(String(bucket.key || '')))
+            .map((bucket) => ({ key: String(bucket.key), count: Number(bucket.count) || 0 }));
+        const municipalitiesBuckets = (Array.isArray(aggs.agency_codes) ? aggs.agency_codes : [])
+            .map((bucket) => ({ key: slugByCode.get(String(bucket.key || '')) || '', count: Number(bucket.count) || 0 }))
+            .filter((bucket) => bucket.key);
+        return {
+            ...payload,
+            doc_type: 'gyosei',
+            items,
+            aggregations: { ...aggs, prefectures, municipalities: municipalitiesBuckets },
+            has_more: page * perPage < total && (page + 1) * perPage <= 10000,
+        };
+    }
+
     function renderDateStatus(element, date, edge) {
         if (!element) {
             return;
@@ -811,6 +866,55 @@
         `;
     }
 
+    /*
+     * 行政文書 1 件（案件の中の 1 つの文書）。題名は案件の件名で、文書の頁へ飛ぶ。
+     * 当たった頁（最大 3 つ）ごとに頁の番号と抜粋を出し、番号からその頁へ飛べる。抜粋に当たった語が無い頁
+     * （件名・文書の名前・機関の名前だけで当たった、言葉なしの一覧）は、最初の 1 つだけを「頁の頭」と断って出す。
+     */
+    function renderGyoseiItem(item) {
+        const url = safeUrl(item.url);
+        const pdfUrl = safeUrl(item.pdf_url);
+        const caseUrl = safeUrl(item.case_url);
+        const place = [...new Set([item.area_name, item.agency].map((part) => String(part || '').trim()).filter(Boolean))];
+        const title = renderExcerpt(item.title_highlight || item.title || '（件名なし）');
+        const date = String(item.requested_on || '').trim();
+        const meta = [
+            String(item.document_label || '').trim(),
+            Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}頁` : '',
+            String(item.route || '').trim(),
+            ...(Array.isArray(item.tags) ? item.tags.map((tag) => String(tag?.label || '').trim()) : []),
+        ].filter(Boolean);
+        const matches = Array.isArray(item.matches) ? item.matches.filter((match) => match && match.excerpt) : [];
+        const withHit = matches.filter((match) => match.excerpt_has_hit);
+        const shown = withHit.length > 0 ? withHit : matches.slice(0, 1);
+        const excerpts = shown.map((match) => {
+            const pageUrl = safeUrl(match.url);
+            const label = `${Number(match.page || 0).toLocaleString('ja-JP')}頁`;
+            return `
+                <div class="news-match">
+                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${escapeHtml(label)}</a>` : escapeHtml(label)}${match.excerpt_has_hit ? '' : '<span>頁の頭</span>'}</p>
+                    <p class="result-excerpt is-joined">${renderExcerpt(match.excerpt)}</p>
+                </div>`;
+        }).join('');
+        return `
+            <article class="result-item" data-doc="gyosei">
+                <div class="result-top">
+                    <span class="doc-badge">行政文書</span>
+                    <span class="result-place">${escapeHtml(place.join(' '))}</span>
+                    ${date ? `<span class="result-date">${escapeHtml(date)}</span>` : ''}
+                </div>
+                <h2 class="result-title">${url ? `<a href="${escapeHtml(url)}">${title}</a>` : title}</h2>
+                ${meta.length ? `<div class="result-meta">${meta.map((value) => `<span>${escapeHtml(value)}</span>`).join('')}</div>` : ''}
+                ${excerpts}
+                <div class="result-actions">
+                    ${url ? `<a class="result-link is-main" href="${escapeHtml(url)}">文書を読む</a>` : ''}
+                    ${caseUrl ? `<a class="result-link" href="${escapeHtml(caseUrl)}">請求と決定</a>` : ''}
+                    ${pdfUrl ? `<a class="result-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">PDF</a>` : ''}
+                </div>
+            </article>
+        `;
+    }
+
     function renderResults(payload = state.lastPayload) {
         if (state.loading) {
             refs.results.innerHTML = '';
@@ -845,6 +949,9 @@
         refs.results.innerHTML = items.map((item) => {
             if (item.doc_type === 'news') {
                 return renderNewsItem(item);
+            }
+            if (item.doc_type === 'gyosei') {
+                return renderGyoseiItem(item);
             }
             const detailUrl = safeUrl(buildDetailUrl(item));
             const sourceUrl = safeUrl((item.doc_type === 'hyoka' ? item.source_page_link : '') || item.source_url || '');
@@ -906,7 +1013,7 @@
     /* サーバ側の自治体集計の上限（opensearch_search.php の terms size）と合わせる */
     const HIT_MAP_BUCKET_LIMIT = 50;
     /* 円の色は資料の種類の色（assets/css/site.css の --minutes・--reiki・--hyoka・--news と同じ値） */
-    const HIT_MAP_COLORS = { minutes: '#1c4f9c', reiki: '#1a6e45', hyoka: '#a34d0c', news: '#6b3f8f' };
+    const HIT_MAP_COLORS = { minutes: '#1c4f9c', reiki: '#1a6e45', hyoka: '#a34d0c', news: '#6b3f8f', gyosei: '#0d6672' };
     const coordinatesByCode = (
         window.MIYABE_MUNICIPALITY_COORDINATES
         && typeof window.MIYABE_MUNICIPALITY_COORDINATES === 'object'
@@ -1149,8 +1256,12 @@
         const controller = new AbortController();
         state.abortController = controller;
         const isNews = state.docType === 'news';
+        const isGyosei = state.docType === 'gyosei';
+        const requestUrl = isNews
+            ? newsApiUrl(state.page)
+            : isGyosei ? gyoseiApiUrl(state.page) : `${state.apiUrl}?${apiParams(state.page).toString()}`;
         try {
-            const response = await fetch(isNews ? newsApiUrl(state.page) : `${state.apiUrl}?${apiParams(state.page).toString()}`, {
+            const response = await fetch(requestUrl, {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
                 signal: controller.signal,
@@ -1159,7 +1270,9 @@
             if (!response.ok) {
                 throw new Error(String(payload.error || `HTTP ${response.status}`));
             }
-            state.lastPayload = isNews ? normalizeNewsPayload(payload, state.page) : payload;
+            state.lastPayload = isNews
+                ? normalizeNewsPayload(payload, state.page)
+                : isGyosei ? normalizeGyoseiPayload(payload, state.page) : payload;
         } catch (error) {
             if (controller.signal.aborted) {
                 return;

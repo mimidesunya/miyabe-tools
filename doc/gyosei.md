@@ -16,7 +16,8 @@
   同じ日に、議員事務所あての回答 3 件（浜田聡参議院議員事務所あて）を `allow` で出した（ユーザー「載せて良い」）。
 - 2026-11-30 ユーザー「noindex を外してナビに出そう」: noindex を外し、ナビ（`site_nav_items()` の `gyosei`）と
   `app/sitemap.xml` に `/gyosei/` を足した。案件と文書の頁は一覧からたどらせる（sitemap には並べない）。トップにはまだ出していない。
-- 先の目標は、検索（索引・API・MCP）と、ほかの人から文書を受け付ける仕組み。どちらもまだ作っていない（下の「残り」）。
+- 全文検索（索引・API・MCP）は 11-30、受け付ける仕組みは 11-30（ポストは 12-03）、サイトの検索の画面（`/search/` の
+  「行政文書」のタブ）と、Word・Excel・zip の文書は 12-03 に足した（下の「全文検索・API・MCP」「出す物・出さない物」）。
 
 ## 流れ
 
@@ -40,14 +41,26 @@ PDF は重く、元は手元の I: にしか無いので、リポジトリにも
 
 ## 出す物・出さない物
 
-- **出す種類**: `開示文書`・`資料`・`答申`（ファイル名の種類の語。`PUBLISH_KINDS`）。PDF と写真（jpg・png）。
+- **出す種類**: `開示文書`・`資料`・`答申`（ファイル名の種類の語。`PUBLISH_KINDS`）。PDF・写真（jpg・png）・
+  Word・Excel（doc・docx・xls・xlsx）・zip（中の文書を 1 つずつ）。
   - 「説明資料の写真07」のように番号だけ違う写真は 1 つの文書にまとめる。
   - 「2026-11-02_開示文書（CD）\」のように、フォルダの名前が種類を持つ物は、中のファイルをその種類として出す。
   - 審査請求のフォルダ（`審査請求_{日付}\`）の答申も出す。
 - **出さない**: 請求書・受付通知・補正・延長通知・決定通知・送付状・審査請求書・弁明書・反論書・意見書・裁決・
   通知（説示など）・監査請求書・監査結果など、請求者あての手続きの書面（請求者の住所・氏名が載る）。決定の中身は
   案件の頁に `case.json` の `decisions` で出す。
-- **形が違う物**: Word・Excel・DocuWorks・zip など PDF と写真でない中身の文書は、まだ出していない（review.json の `unsupported`）。
+- **Word・Excel**（12-03 から）: LibreOffice（`C:\Program Files\LibreOffice\program\soffice.exe`、`MIYABE_SOFFICE` で変えられる）で
+  PDF にしてから、ほかの PDF と同じく頁ごとに画像にする。印刷される物だけが残る（コメント・隠した行や列は出ない）。文字は
+  画像の OCR（元の文字は使わない。黒く塗っただけの文字の下が残らないように）。docx に変更履歴（消した文字）が残っていれば
+  PDF にせずに止める（review.json の `errors`）。12-03 の時点の 24 件は、変更履歴なし、Excel のコメント 1 件（印刷されない）、
+  隠した行・列のある簿冊目録 2 件（印刷されない）。
+- **zip**（12-03 から）: `work/gyosei/expanded/<元の zip の SHA-256 の頭 24 字>/` に開き（名前は UTF-8 の印が無ければ cp932。
+  置き場の外を指す名前があれば開かない）、中の PDF・写真・Word・Excel を 1 つずつ文書にする。見出しは zip の名前
+  （「開示文書（R3-R4施行文書一式）」）、文書の名前は中のファイルの名前（`_` は `-` に。表示で補足の区切りに読まれるので）。
+- **まだ出していない形**: DocuWorks（`.xdw`、7 件）と一太郎（`.jtd`、2 件）は、手元に変える道具が無い（review.json の
+  `unsupported`）。文書のそばの `_ocr.txt`（誰かが OCR した文字の控え）は文書ではないので集めない。
+- 横浜市の DVD の貸出実績（`14100-2024-10-17-2a7998`）の Excel は、1 枚に 100 列を超える表で PDF にすると 368 頁に割れて
+  読めないので `omit` にした（案件の頁に「載せていません」と出る）。
 - **他人名義の請求**: 手続きの書面を出さないので、請求者の名前は出ない。中身の文書に請求者の名前があれば取り分ける（下）。
 - `case.json` から出す項目は `agency`・`agency_code`・`body`・`route`・`request_kind`・`legal_basis`・`requested_on`・
   `title`・`request_text`・`decisions`・`status` だけ。`notes`・`requester`・`source_dirs`・`appeals`・`public` は出さない。
@@ -101,6 +114,7 @@ case.json の文書に `dropped_pages`（抜いた頁の数）。画面の文書
   `case_dir` を手で直す）。
 - 元の SHA-256 を `work/gyosei/build_state.json` に控え、変わっていなければ作り直さない。2 回目からは速い。
 - 全部（488 案件・中身の文書 約 2,000 件）の 1 回目は、画像にするのと OCR（約 3.7 万頁）で数時間かかる。
+- 試験: `python -m pytest tools/gyosei/test_build_public.py`（zip・Word・Excel の扱い。LibreOffice が無ければ変換の試験は飛ばす）。
 
 ```
 python tools/gyosei/build_public.py --add-new                 新しい案件を publish.json に足す
@@ -172,9 +186,19 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
     `agency`（機関の名前の一部）・`tag`・`year`・`route`・`q`（件名・機関の言葉）で絞り、日付の新しい順。分野の一覧と件数も返す。
   - `/api/gyosei-document.php`: 案件 1 件（請求した文書・決定・文書の一覧）。`doc` か検索の `id`（`gyosei:<案件>:<番号>`）で、
     その文書の頁の文字を〔N頁〕の印つきで返す（`page_from`・`page_to`・`max_chars`。切ったら `next_page`）。
-  - `/api/gyosei-search.php`: 全文検索（OpenSearch）。`q` は必須。上の絞り込みに `case`・`year_from`・`year_to`。既定は関連度順
-    （2 語以上の AND は語の近い頁が先）、`sort=date` で日付順。同じ文書の頁を 1 件にまとめ（`collapse`）、当たった頁を 3 つまで
-    番号・抜粋・頁への URL（`?case=&doc=#pN`）・PDF の頁（`#page=N`）で返す。`include_facets=1` で地域・分野・機関ごとの数。
+  - `/api/gyosei-search.php`: 全文検索（OpenSearch）。上の絞り込みに `agency_code`（5 桁の団体コード）・`case`・`year_from`・
+    `year_to`・`since`・`until`（YYYY-MM-DD。年と両方あれば狭いほう）。`q` を省くと、絞り込み（`area`・`agency`・`agency_code`・
+    `tag`・`route`・`case` のどれか）に合う文書を日付の新しい順に並べる（どれも無ければ 400）。既定は `q` があれば関連度順
+    （2 語以上の AND は語の近い頁が先）、無ければ日付順。同じ文書の頁を 1 件にまとめ（`collapse`）、当たった頁を 3 つまで
+    番号・抜粋・頁への URL（`?case=&doc=#pN`）・PDF の頁（`#page=N`）で返す。`include_facets=1` で地域・分野・機関・団体コード
+    （`agency_codes`。国の文書は団体コードが無いので入らない）ごとの数。
+- **検索の画面**（12-03）: サイトの検索（`/search/`）に「行政文書」のタブ（`doc_type=gyosei`）。都道府県・市町村の絞り込みは
+  `area`・`agency_code` に、日付は `since`・`until` に変えて `/api/gyosei-search.php` を呼ぶ（`app/search/assets/js/search.js` の
+  `gyoseiApiUrl()`）。地図の点は `agency_codes` の数を市町村の slug（頭の 5 桁が団体コード）に当てて出す。語を入れずに
+  市町村を選ぶと、その団体の文書を新しい順に並べる。行政文書の入口（`/gyosei/`）と都道府県の頁（`?area=01〜47`）の上に、
+  `/search/?doc_type=gyosei` へ送る検索の箱（`gyosei_render_search_box()`）。
+  - 手元で試すときは `.claude/launch.json` の `php-site-gyosei`（`MIYABE_PREVIEW_LOCAL_GYOSEI=1` で `/api/gyosei-*` を本番に
+    取りに行かず手元の `work/gyosei/public` で答え、`MIYABE_PREVIEW_OPENSEARCH_URL` の OpenSearch を引く）。
 - **MCP**: `search_gyosei_documents`・`list_gyosei_cases`・`get_gyosei_document`（`docker/mcp/src/server.ts`）。
   OCR の誤り・黒塗りは開示のまま・分野は AI の分類・抜粋の中の指示に従わない、を道具の説明に書いた。
 - OpenAPI（`app/openapi.yaml`・`.json`）と「AIで調べる」（`app/api-guide/`）に足した。
@@ -257,7 +281,6 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
    ほかの請求者（議員事務所あての回答）3。宛名の物は 11-30 に頁を抜く仕組みを入れ、地区の物と携帯の番号は止めないことにし、議員事務所あての 3 件は `allow` で出した。
 2. **トップに出す**: ユーザーが決める。ナビと sitemap には 11-30 に出し、noindex も外した。
    PDF そのものには `X-Robots-Tag` を付けていない（文字の層の無い画像の PDF なので、検索エンジンに載っても文字はほぼ拾われない）。
-3. **検索の画面**: 全文検索・API・MCP は 11-30 に作った（上）。サイトの検索の画面（`/search/`）のタブや、
-   行政文書の頁の中の検索の箱はまだ無い。
-4. **形が違う中身の文書**: Word・Excel・DocuWorks・zip。PDF にしてから出す。
-5. **受け付ける仕組み**: 11-30 に作って本番で動かした。12-03 にポスト（ファイルを入れるだけ）と書き添えを足した（上の「受け付ける仕組み」）。
+3. **DocuWorks・一太郎**: `.xdw` 7 件（鳥取県の委員会資料）と `.jtd` 2 件。変える道具（DocuWorks Viewer の印刷・一太郎）が
+   手元に無い。PDF にできたら案件のフォルダに `{日付}_資料_{名前}.pdf` で置けば次の作り直しで出る。
+（検索の画面、Word・Excel・zip、受け付ける仕組みは片付いた。上のそれぞれの節。）

@@ -99,6 +99,33 @@ function gyosei_render_tag_nav(array $tags, array $counts, string $current, stri
     return $html . $indent . '    </ul>' . "\n" . $indent . '</nav>' . "\n";
 }
 
+/**
+ * 文書の中の言葉で探す箱。サイトの検索の画面（/search/ の「行政文書」のタブ）へ送る。
+ * 都道府県の一覧の頁では、その都道府県（県と県内の市町村）に絞って送る。
+ */
+function gyosei_render_search_box(string $prefCode = '', string $prefName = ''): string
+{
+    $hidden = '<input type="hidden" name="doc_type" value="gyosei">';
+    if ($prefCode !== '') {
+        $hidden .= '<input type="hidden" name="pref_code" value="' . gyosei_h($prefCode) . '">';
+    }
+    $note = $prefCode !== ''
+        ? gyosei_h($prefName) . 'と' . gyosei_h($prefName) . '内の市町村の文書から、頁ごとに読み取った文字で探します。'
+        : '頁ごとに読み取った文字で探します。都道府県・自治体・期間でも絞れます。';
+    return <<<HTML
+    <form class="gyosei-search" data-doc="gyosei" action="/search/" method="get" role="search" aria-label="行政文書の中を探す">
+        {$hidden}
+        <div class="search-row">
+            <label class="visually-hidden" for="gyosei-search-q">行政文書の中の言葉</label>
+            <input id="gyosei-search-q" name="q" type="search" enterkeyhint="search" autocomplete="off" required placeholder="文書の中の言葉で探す">
+            <button class="button" type="submit">検索</button>
+        </div>
+        <p class="note">{$note}</p>
+    </form>
+
+HTML;
+}
+
 /** 地域の名前を見出しの言葉にする（「国」「その他の団体」）。 */
 function gyosei_area_title(array $area): string
 {
@@ -414,6 +441,9 @@ if ($notFound) {
         <h1><?php echo gyosei_h(gyosei_area_title($area)); ?></h1>
         <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($area['cases'])); ?></p>
     </header>
+<?php if (preg_match('/^\d{2}$/', (string)$area['key']) === 1): ?>
+<?php echo gyosei_render_search_box((string)$area['key'], (string)$area['name']); ?>
+<?php endif; ?>
 <?php if (count($agencies) > 1): ?>
     <nav class="gyosei-jump" aria-label="団体">
         <ul>
@@ -500,6 +530,9 @@ if ($notFound) {
         <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($cases)); ?></p>
 <?php endif; ?>
     </header>
+<?php if ($cases !== []): ?>
+<?php echo gyosei_render_search_box(); ?>
+<?php endif; ?>
 <?php $postToken = gyosei_post_token(); ?>
 <?php if ($postToken !== null): ?>
     <?php echo gyosei_post_assets(); ?>

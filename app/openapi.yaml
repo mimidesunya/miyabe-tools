@@ -921,15 +921,14 @@ paths:
     get:
       operationId: searchGyoseiDocuments
       summary: 行政文書の全文検索
-      description: 行政文書（開示文書・資料・答申）を、頁ごとの文字・件名・文書の名前・機関の名前から探します。1 つの文書（案件の中の PDF 1 つ）で頁がいくつ当たっても 1 件で、当たった頁の番号と抜粋を 3 つまで返します。抜粋の [[[ ]]] は当たった語の印です。
+      description: 行政文書（開示文書・資料・答申）を、頁ごとの文字・件名・文書の名前・機関の名前から探します。1 つの文書（案件の中の PDF 1 つ）で頁がいくつ当たっても 1 件で、当たった頁の番号と抜粋を 3 つまで返します。抜粋の [[[ ]]] は当たった語の印です。q を省くと、絞り込み（area・agency・agency_code・tag・route・case のどれか）に合う文書を日付の新しい順に並べます。
       parameters:
       - name: q
         in: query
-        required: true
-        description: 検索語。空白区切りは AND、OR・NOT・括弧・引用符（完全一致）も使えます（全角でも同じ）。200 字まで。
+        required: false
+        description: 検索語。空白区切りは AND、OR・NOT・括弧・引用符（完全一致）も使えます（全角でも同じ）。200 字まで。省くときは area・agency・agency_code・tag・route・case のどれかが要ります。
         schema:
           type: string
-          minLength: 1
           maxLength: 200
         example: 隣保館 補助金
       - name: area
@@ -954,6 +953,14 @@ paths:
         schema:
           type: string
           maxLength: 100
+      - name: agency_code
+        in: query
+        required: false
+        description: '自治体の団体コード（5 桁。例: 14130 は川崎市、27000 は大阪府）。その団体の文書だけ。国の文書には団体コードがありません。'
+        schema:
+          type: string
+          pattern: ^\d{5}$
+        example: '14130'
       - name: tag
         in: query
         required: false
@@ -987,10 +994,24 @@ paths:
         schema:
           type: string
           pattern: ^\d{4}$
+      - name: since
+        in: query
+        required: false
+        description: この日から（YYYY-MM-DD。請求した日・手に入れた日）。year_from と両方あれば狭いほう。
+        schema:
+          type: string
+          format: date
+      - name: until
+        in: query
+        required: false
+        description: この日まで（YYYY-MM-DD）。year_to と両方あれば狭いほう。
+        schema:
+          type: string
+          format: date
       - name: sort
         in: query
         required: false
-        description: relevance は関連度順（語を 2 つ以上並べた AND 検索では、語が近くに現れた頁が先）。date は日付の新しい順。
+        description: relevance は関連度順（語を 2 つ以上並べた AND 検索では、語が近くに現れた頁が先）。date は日付の新しい順。q を省いたときの既定は date。
         schema:
           type: string
           enum:
@@ -1000,7 +1021,7 @@ paths:
       - name: include_facets
         in: query
         required: false
-        description: 1 なら地域・分野・機関ごとの文書の数を添えます。
+        description: 1 なら地域・分野・機関・団体コードごとの文書の数を添えます（aggregations の areas・tags・agencies・agency_codes）。
         schema:
           type: string
           enum:

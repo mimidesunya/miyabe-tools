@@ -417,3 +417,20 @@
     margin: 0;
     font-size: 1.25rem;
 }
+
+/* 文書の中の言葉で探す箱（/search/ の「行政文書」へ送る）。トップの検索の箱より一回り小さく */
+.gyosei-search {
+    display: grid;
+    gap: 6px;
+    margin-top: 20px;
+}
+
+.gyosei-search .search-row input,
+.gyosei-search .search-row .button {
+    min-height: 46px;
+    font-size: 1rem;
+}
+
+.gyosei-search .note {
+    margin: 0;
+}

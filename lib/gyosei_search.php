@@ -16,34 +16,59 @@ const GYOSEI_SEARCH_MAX_PER_PAGE = 30;
 // 1 件の文書の中で見せる、当たった頁の数。
 const GYOSEI_SEARCH_MAX_PAGES = 3;
 const GYOSEI_SEARCH_FACET_SIZE = 60;
+// 地図に打つ団体（団体コードごと）の数。サイトの検索の画面の地図（app/search/assets/js/search.js）と合わせる。
+const GYOSEI_SEARCH_AGENCY_CODE_FACET_SIZE = 50;
+
+/** 日付（YYYY-MM-DD）。無ければ null。 */
+function gyosei_search_date(array $query, string $key): ?string
+{
+    $value = gyosei_api_param($query, $key);
+    if ($value === null) {
+        return null;
+    }
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) !== 1 || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+        throw new GyoseiApiError(400, 'invalid_request', "{$key} は YYYY-MM-DD の日付です。");
+    }
+    return $value;
+}
 
 /** 検索の条件を読み、OpenSearch に送る本文を作る。 */
 function gyosei_search_build_request(array $query, ?array $tags = null): array
 {
     $tags ??= gyosei_tags();
     $q = japanese_search_normalize_query_text(gyosei_api_param($query, 'q') ?? '');
-    if ($q === '') {
-        throw new GyoseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。案件を並べるだけなら /api/gyosei-cases.php を使ってください。');
-    }
     if (mb_strlen($q) > GYOSEI_SEARCH_MAX_QUERY_CHARS) {
         throw new GyoseiApiError(400, 'invalid_request', 'q は ' . GYOSEI_SEARCH_MAX_QUERY_CHARS . ' 字までです。');
     }
-    $sort = gyosei_api_param($query, 'sort') ?? 'relevance';
-    if (!in_array($sort, ['relevance', 'date'], true)) {
-        throw new GyoseiApiError(400, 'invalid_request', 'sort は relevance（関連度順）か date（日付の新しい順）です。');
-    }
     $area = gyosei_api_area($query);
     $agency = gyosei_api_param($query, 'agency');
+    $agencyCode = gyosei_api_param($query, 'agency_code');
+    if ($agencyCode !== null && preg_match('/^\d{5}$/', $agencyCode) !== 1) {
+        throw new GyoseiApiError(400, 'invalid_request', 'agency_code は団体コード 5 桁です（例: 14130、県は 14000）。');
+    }
     $tag = gyosei_api_tag($query, $tags);
     $route = gyosei_api_param($query, 'route');
     $caseId = gyosei_api_param($query, 'case');
     if ($caseId !== null && preg_match(GYOSEI_ID_PATTERN, $caseId) !== 1) {
         throw new GyoseiApiError(400, 'invalid_request', 'case は案件の id です。');
     }
+    // 検索語が無いときは、団体・地域などで絞った中の文書を日付の新しい順に並べる（サイトの検索の画面で団体を選んだとき）。
+    if ($q === '' && $area === null && $agency === null && $agencyCode === null && $tag === null && $route === null && $caseId === null) {
+        throw new GyoseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語なしで並べるときは area・agency_code・tag などで絞ってください。案件を並べるだけなら /api/gyosei-cases.php も使えます。');
+    }
+    $sort = gyosei_api_param($query, 'sort') ?? ($q === '' ? 'date' : 'relevance');
+    if (!in_array($sort, ['relevance', 'date'], true)) {
+        throw new GyoseiApiError(400, 'invalid_request', 'sort は relevance（関連度順）か date（日付の新しい順）です。');
+    }
     $yearFrom = gyosei_api_year($query, 'year_from');
     $yearTo = gyosei_api_year($query, 'year_to');
     if ($yearFrom !== null && $yearTo !== null && $yearFrom > $yearTo) {
         throw new GyoseiApiError(400, 'invalid_request', 'year_from は year_to 以下にしてください。');
+    }
+    $since = gyosei_search_date($query, 'since');
+    $until = gyosei_search_date($query, 'until');
+    if ($since !== null && $until !== null && $since > $until) {
+        throw new GyoseiApiError(400, 'invalid_request', 'since は until 以前の日付にしてください。');
     }
     $page = gyosei_api_int($query, 'page', 1, 1, MIYABE_SEARCH_MAX_RESULT_WINDOW);
     $perPage = gyosei_api_int($query, 'per_page', 10, 1, GYOSEI_SEARCH_MAX_PER_PAGE);
@@ -52,7 +77,7 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     }
     $includeFacets = in_array(gyosei_api_param($query, 'include_facets'), ['1', 'true', 'yes'], true);
 
-    $clause = miyabe_search_build_query_clause($q, 'gyosei');
+    $clause = $q !== '' ? miyabe_search_build_query_clause($q, 'gyosei') : ['must' => [], 'proximity' => []];
     $must = $clause['must'];
     $proximity = $clause['proximity'];
     $filters = [];
@@ -61,6 +86,9 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     }
     if ($agency !== null) {
         $filters[] = ['bool' => ['should' => [['term' => ['agency' => $agency]], ['term' => ['subgroup' => $agency]]], 'minimum_should_match' => 1]];
+    }
+    if ($agencyCode !== null) {
+        $filters[] = ['term' => ['agency_code' => $agencyCode]];
     }
     if ($tag !== null) {
         $filters[] = ['term' => ['tags' => $tag]];
@@ -71,11 +99,13 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     if ($caseId !== null) {
         $filters[] = ['term' => ['case_id' => $caseId]];
     }
-    if ($yearFrom !== null || $yearTo !== null) {
-        $range = array_filter([
-            'gte' => $yearFrom !== null ? $yearFrom . '-01-01' : null,
-            'lte' => $yearTo !== null ? $yearTo . '-12-31' : null,
-        ], static fn($value) => $value !== null);
+    // 年と日付の両方があれば、狭いほう（遅い始まり・早い終わり）にする。
+    $starts = array_values(array_filter([$yearFrom !== null ? $yearFrom . '-01-01' : null, $since], static fn($value) => $value !== null));
+    $ends = array_values(array_filter([$yearTo !== null ? $yearTo . '-12-31' : null, $until], static fn($value) => $value !== null));
+    $gte = $starts === [] ? null : max($starts);
+    $lte = $ends === [] ? null : min($ends);
+    if ($gte !== null || $lte !== null) {
+        $range = array_filter(['gte' => $gte, 'lte' => $lte], static fn($value) => $value !== null);
         $filters[] = ['range' => ['requested_on' => $range + ['format' => 'yyyy-MM-dd']]];
     }
 
@@ -133,6 +163,11 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
                 'aggs' => $byDocuments,
             ];
         }
+        // 団体コード（5 桁）ごとの数。地図に打つ（国の機関には団体コードが無いので入らない）。
+        $body['aggs']['agency_codes'] = [
+            'terms' => ['field' => 'agency_code', 'size' => GYOSEI_SEARCH_AGENCY_CODE_FACET_SIZE, 'order' => ['documents' => 'desc']],
+            'aggs' => $byDocuments,
+        ];
     }
 
     return [
@@ -140,8 +175,9 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
         'sort' => $sort,
         'page' => $page,
         'per_page' => $perPage,
-        'filters' => array_filter(['area' => $area, 'agency' => $agency, 'tag' => $tag, 'route' => $route, 'case' => $caseId,
-            'year_from' => $yearFrom, 'year_to' => $yearTo], static fn($value) => $value !== null),
+        'filters' => array_filter(['area' => $area, 'agency' => $agency, 'agency_code' => $agencyCode, 'tag' => $tag, 'route' => $route,
+            'case' => $caseId, 'year_from' => $yearFrom, 'year_to' => $yearTo, 'since' => $since, 'until' => $until],
+            static fn($value) => $value !== null),
         'proximity_ranked' => $proximityRanked,
         'include_facets' => $includeFacets,
         'tags' => $tags,
@@ -212,10 +248,11 @@ function gyosei_search_shape_hit(array $hit, array $tags): ?array
 function gyosei_search_shape_facets(array $aggregations): array
 {
     $facets = [];
-    foreach (['areas', 'tags', 'agencies'] as $name) {
+    foreach (['areas', 'tags', 'agencies', 'agency_codes'] as $name) {
         $facets[$name] = [];
         foreach ($aggregations[$name]['buckets'] ?? [] as $bucket) {
-            if (is_array($bucket) && isset($bucket['key'])) {
+            // 国の機関は団体コードが空なので、団体コードの集計には入れない。
+            if (is_array($bucket) && isset($bucket['key']) && (string)$bucket['key'] !== '') {
                 $facets[$name][] = ['key' => (string)$bucket['key'], 'count' => (int)($bucket['documents']['value'] ?? $bucket['doc_count'] ?? 0)];
             }
         }

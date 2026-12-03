@@ -22,21 +22,31 @@
 
 /* 検索の画面のタブは 4 つ（お知らせが加わる）。トップの箱は 3 つのまま（site.css）。 */
 .search-page .doc-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-/* スマホでは 4 つを 1 段に収めるため、字を少し小さくする */
+/* スマホでは 5 つを 1 段に収めるため、字を少し小さくする。名前は <wbr> の所でだけ折る（「議会の／発言」） */
 @media (max-width: 520px) {
     .search-page .doc-tab {
         padding-inline: 2px;
     }
 
     .search-page .doc-tab-main {
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        word-break: keep-all;
     }
 
     .search-page .doc-tab-sub {
         font-size: 0.6875rem;
+        word-break: keep-all;
+    }
+}
+
+/* 小さいスマホでは下の小さい名前（会議録・例規集など）を出さない。5 つ並べると 1 字ずつ折れてしまう */
+@media (max-width: 440px) {
+    .search-page .doc-tab-sub {
+        display: none;
     }
 }
 

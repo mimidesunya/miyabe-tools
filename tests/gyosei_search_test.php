@@ -154,7 +154,23 @@ check('検索の条件を確かめる', fails(fn() => gyosei_search_build_reques
     && fails(fn() => gyosei_search_build_request(['q' => 'x', 'tag' => 'nope']), 400, 'invalid_request')
     && fails(fn() => gyosei_search_build_request(['q' => 'x', 'case' => '../x']), 400, 'invalid_request')
     && fails(fn() => gyosei_search_build_request(['q' => 'x', 'year_from' => '2026', 'year_to' => '2020']), 400, 'invalid_request')
-    && fails(fn() => gyosei_search_build_request(['q' => 'x', 'per_page' => '31']), 400, 'invalid_request'));
+    && fails(fn() => gyosei_search_build_request(['q' => 'x', 'per_page' => '31']), 400, 'invalid_request')
+    && fails(fn() => gyosei_search_build_request(['q' => 'x', 'agency_code' => '1413']), 400, 'invalid_request')
+    && fails(fn() => gyosei_search_build_request(['q' => 'x', 'since' => '2024-02-30']), 400, 'invalid_request')
+    && fails(fn() => gyosei_search_build_request(['q' => 'x', 'since' => '2025-01-01', 'until' => '2024-12-31']), 400, 'invalid_request')
+    && fails(fn() => gyosei_search_build_request(['sort' => 'date']), 400, 'invalid_request'));
+
+// サイトの検索の画面から: 団体コード・日付で絞る。検索語が無ければ、絞った中を日付の新しい順に。
+$byCode = gyosei_search_build_request(['q' => '池上', 'agency_code' => '14130', 'since' => '2024-04-01', 'until' => '2026-03-31',
+    'year_from' => '2025']);
+$codeFilters = $byCode['body']['query']['bool']['filter'];
+check('団体コードで絞る', in_array(['term' => ['agency_code' => '14130']], $codeFilters, true));
+check('年と日付の両方なら狭いほう', in_array(['range' => ['requested_on' => ['gte' => '2025-01-01', 'lte' => '2026-03-31',
+    'format' => 'yyyy-MM-dd']]], $codeFilters, true));
+$listing = gyosei_search_build_request(['agency_code' => '14130']);
+check('検索語なしは、絞った中を日付順に', $listing['q'] === '' && $listing['sort'] === 'date'
+    && array_keys($listing['body']['query']['bool']['must'][0]) === ['match_all']
+    && array_keys($listing['body']['sort'][0])[0] === 'requested_on' && $listing['proximity_ranked'] === false);
 
 // 全文検索の応答の形
 $hit = [
@@ -189,10 +205,14 @@ check('件名の強調と文書の名前', $item['title_highlight'] === '[[[池�
 $faceted = gyosei_search_build_request(['q' => '池上', 'include_facets' => '1']);
 check('集計は頼まれたときだけ、文書の数で', !isset($request['body']['aggs']['areas'])
     && $faceted['body']['aggs']['tags']['terms']['field'] === 'tags'
-    && $faceted['body']['aggs']['areas']['aggs']['documents']['cardinality']['field'] === 'doc_key');
+    && $faceted['body']['aggs']['areas']['aggs']['documents']['cardinality']['field'] === 'doc_key'
+    && $faceted['body']['aggs']['agency_codes']['terms']['field'] === 'agency_code'
+    && $faceted['body']['aggs']['agency_codes']['terms']['size'] === 50);
 $facets = gyosei_search_shape_response(['aggregations' => ['documents' => ['value' => 2],
-    'areas' => ['buckets' => [['key' => '14', 'doc_count' => 5, 'documents' => ['value' => 2]], 'x']]]], $faceted);
-check('集計の形', $facets['aggregations']['areas'] === [['key' => '14', 'count' => 2]] && $facets['aggregations']['tags'] === []);
+    'areas' => ['buckets' => [['key' => '14', 'doc_count' => 5, 'documents' => ['value' => 2]], 'x']],
+    'agency_codes' => ['buckets' => [['key' => '14130', 'doc_count' => 5, 'documents' => ['value' => 2]]]]]], $faceted);
+check('集計の形', $facets['aggregations']['areas'] === [['key' => '14', 'count' => 2]] && $facets['aggregations']['tags'] === []
+    && $facets['aggregations']['agency_codes'] === [['key' => '14130', 'count' => 2]]);
 
 if ($failures > 0) {
     fwrite(STDERR, "{$failures} 件失敗\n");

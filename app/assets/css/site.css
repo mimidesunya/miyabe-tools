@@ -38,6 +38,9 @@
     --news: #6b3f8f;
     --news-deep: #512d6d;
     --news-tint: #f3edf8;
+    --gyosei: #0d6672;
+    --gyosei-deep: #094b54;
+    --gyosei-tint: #e2f1f3;
 
     /* 押せるもの・いまいる場所は藍 */
     --accent: var(--minutes);
@@ -70,6 +73,7 @@
 [data-doc="reiki"] { --doc: var(--reiki); --doc-deep: var(--reiki-deep); --doc-tint: var(--reiki-tint); }
 [data-doc="hyoka"] { --doc: var(--hyoka); --doc-deep: var(--hyoka-deep); --doc-tint: var(--hyoka-tint); }
 [data-doc="news"] { --doc: var(--news); --doc-deep: var(--news-deep); --doc-tint: var(--news-tint); }
+[data-doc="gyosei"] { --doc: var(--gyosei); --doc-deep: var(--gyosei-deep); --doc-tint: var(--gyosei-tint); }
 
 html {
     -webkit-text-size-adjust: 100%;

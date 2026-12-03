@@ -15,10 +15,24 @@ declare(strict_types=1);
 const PREVIEW_UPSTREAM = 'https://tools.miya.be';
 const PREVIEW_CACHE_SECONDS = 600;
 
-putenv('OPENSEARCH_URL=http://127.0.0.1:18092');
+// 手元の本物の OpenSearch を使うときは MIYABE_PREVIEW_OPENSEARCH_URL（例: http://127.0.0.1:19200）。
+$previewOpenSearch = (string)getenv('MIYABE_PREVIEW_OPENSEARCH_URL');
+putenv('OPENSEARCH_URL=' . ($previewOpenSearch !== '' ? $previewOpenSearch : 'http://127.0.0.1:18092'));
+if ($previewOpenSearch !== '') {
+    putenv('OPENSEARCH_INSECURE_DEV=true');
+}
 
 $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
 $path = (string)(parse_url($uri, PHP_URL_PATH) ?: '/');
+
+// 行政文書の API（/api/gyosei-*.php）を手元のコードで確かめるときは MIYABE_PREVIEW_LOCAL_GYOSEI=1。
+// 全文検索は OpenSearch が要るので、MIYABE_PREVIEW_OPENSEARCH_URL に tools/gyosei/gyosei_search.py --rebuild で索引を作っておく。
+if (getenv('MIYABE_PREVIEW_LOCAL_GYOSEI') === '1' && str_starts_with($path, '/api/gyosei-')) {
+    if (getenv('MIYABE_GYOSEI_DIR') === false) {
+        putenv('MIYABE_GYOSEI_DIR=' . dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'work' . DIRECTORY_SEPARATOR . 'gyosei' . DIRECTORY_SEPARATOR . 'public');
+    }
+    return false;
+}
 
 // お知らせの API（/api/news*.php）も本番から借りる。手元の索引（work/news/index.sqlite）で API そのものを
 // 確かめるときは、環境変数 MIYABE_PREVIEW_LOCAL_NEWS=1 を付けて起動する（全文検索は OpenSearch が要るので手元では引けない）。

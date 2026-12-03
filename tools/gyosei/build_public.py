@@ -7,7 +7,8 @@
 - 出すのは中身の文書（開示文書・資料・答申）だけ。請求書・決定通知・送付状など、請求者あての手続きの書面は出さない
   （2026-11-29 ユーザー「全般に開示請求書や決定通知は出さなくていいでしょう」）。
 - PDF・写真は頁ごとに画像にして作り直す（墨消しの下の文字・文字の層・注釈・作成者などのメタデータ・写真の位置情報を残さない）。
-  白黒の頁はグレーの JPEG、色のある頁はカラーの JPEG、200dpi。
+  白黒の頁はグレーの JPEG、色のある頁はカラーの JPEG、200dpi。Word・Excel は LibreOffice で PDF にしてから同じようにする。
+  zip は開いて中の文書を 1 つずつ出す（見出しは zip の名前）。DocuWorks（.xdw）・一太郎（.jtd）は扱えないので review.json に控える。
 - 文字は、文字起こし（`_paged.md`）があればそれを、無ければ作り直した画像を NDLOCR-Lite で読む。元の PDF の文字の層は使わない
   （墨消しの下の文字が残っていることがある）。
 - 請求者あての封筒・宛名の紙・納付書の頁は抜く（行政文書ではない）。
@@ -42,6 +43,7 @@ import sys
 import tempfile
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 import fitz  # PyMuPDF
@@ -80,7 +82,17 @@ KIND_ORDER = [
     "通知", "監査請求書", "監査結果",
 ]
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+# Word・Excel は LibreOffice で PDF にしてから画像にする（印刷される物だけが残る。コメント・隠した行は出ない）。
+# 文字は作り直した画像を OCR で読む（黒く塗っただけの文字の下が残らないように、元の文字は使わない）。
+OFFICE_SUFFIXES = {".doc", ".docx", ".xls", ".xlsx"}
+DEFAULT_SOFFICE = Path("C:/Program Files/LibreOffice/program/soffice.exe")
+# zip は開いて中の文書を 1 つずつ出す。開いた物は元の zip の SHA-256 ごとにここへ置く。
+EXPANDED_DIR = WORK_DIR / "expanded"
+EXPANDED_MARK = ".expanded"
+ZIP_MAX_BYTES = 4_000_000_000
 SKIP_DIR_NAMES = {"_非公開"}
+# 文書のそばに置いた控え（文字起こし・誰かが OCR した文字）。文書ではないので集めない。
+AUX_SUFFIXES = ("_paged.md", "_ocr.txt")
 # case.json から公開する項目。
 PUBLIC_CASE_FIELDS = (
     "agency", "agency_code", "body", "route", "request_kind", "legal_basis",
@@ -162,12 +174,84 @@ def sort_key(item: dict) -> tuple:
 # --- 案件の中の文書を集める ---------------------------------------------------
 
 
-def collect_items(case_dir: Path) -> tuple[list[dict], list[str]]:
+def zip_member_name(info: zipfile.ZipInfo) -> str:
+    """zip の中の名前。UTF-8 の印が無ければ Windows で作った物（cp932）とみなす。"""
+    name = info.filename
+    if not info.flag_bits & 0x800:
+        try:
+            name = name.encode("cp437").decode("cp932")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+    return name.replace("\\", "/")
+
+
+def safe_member_parts(name: str) -> list[str] | None:
+    """zip の中の名前を、置き場の外へ出ない部分の並びにする。外へ出る名前（.. や絶対の道筋）なら None。"""
+    if name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+        return None
+    parts = [part for part in name.split("/") if part not in ("", ".")]
+    if not parts or ".." in parts:
+        return None
+    return [re.sub(r'[<>:"|?*\x00-\x1f]', "_", part).rstrip(" .") or "_" for part in parts]
+
+
+def expand_zip(archive: Path, root: Path) -> Path:
+    """zip を開いて root/<SHA-256 の頭> に出す（一度開いたら作り直さない）。"""
+    target = root / sha256_file(archive)[:24]
+    if (target / EXPANDED_MARK).is_file():
+        return target
+    staging = target.with_name(target.name + ".tmp")
+    for stale in (target, staging):
+        if stale.exists():
+            shutil.rmtree(stale)
+    with zipfile.ZipFile(archive) as handle:
+        infos = [info for info in handle.infolist() if not info.is_dir()]
+        if sum(info.file_size for info in infos) > ZIP_MAX_BYTES:
+            raise RuntimeError("開くと大きすぎる")
+        for info in infos:
+            parts = safe_member_parts(zip_member_name(info))
+            if parts is None:
+                raise RuntimeError(f"中の名前が置き場の外を指す: {info.filename}")
+            destination = staging.joinpath(*parts)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with handle.open(info) as source, destination.open("wb") as out:
+                shutil.copyfileobj(source, out)
+    staging.mkdir(parents=True, exist_ok=True)
+    (staging / EXPANDED_MARK).write_text(archive.name + "\n", encoding="utf-8")
+    staging.rename(target)
+    return target
+
+
+def zip_items(archive: Path, rel: Path, parsed: dict, expand_root: Path) -> tuple[list[dict], list[str]]:
+    """zip の中の文書。見出しは zip の名前（「開示文書（R3-R4施行文書一式）」）、文書の名前は中のファイルの名前。"""
+    try:
+        folder = expand_zip(archive, expand_root)
+    except (zipfile.BadZipFile, RuntimeError, OSError) as error:
+        return [], [f"{rel.as_posix()}（開けない: {error}）"]
+    group = f"{parsed['date']}_{parsed['kind']}" + (f"（{parsed['detail']}）" if parsed["detail"] else "")
+    found: list[dict] = []
+    unsupported: list[str] = []
+    for member in sorted(folder.rglob("*")):
+        if not member.is_file() or member.name == EXPANDED_MARK:
+            continue
+        member_rel = rel / member.relative_to(folder)
+        suffix = member.suffix.lower()
+        if suffix not in IMAGE_SUFFIXES and suffix not in OFFICE_SUFFIXES and suffix != ".pdf":
+            unsupported.append(member_rel.as_posix())
+            continue
+        # 「R3_1」の _ は、表示で補足の区切り（「R3（1）」）に読まれるので - にする。
+        detail = member.stem.replace("_", "-")
+        found.append({"date": parsed["date"], "kind": parsed["kind"], "detail": detail, "group": group,
+                      "path": member, "rel": member_rel, "image": suffix in IMAGE_SUFFIXES})
+    return found, unsupported
+
+
+def collect_items(case_dir: Path, expand_root: Path | None = None) -> tuple[list[dict], list[str]]:
     """出す種類の文書を集める。返すのは (文書, 扱えない形のファイル)。"""
     found: list[dict] = []
     unsupported: list[str] = []
     for path in sorted(case_dir.rglob("*")):
-        if not path.is_file() or path.name == "case.json" or path.name.endswith("_paged.md"):
+        if not path.is_file() or path.name == "case.json" or path.name.endswith(AUX_SUFFIXES):
             continue
         rel = path.relative_to(case_dir)
         if any(part in SKIP_DIR_NAMES for part in rel.parts[:-1]):
@@ -183,7 +267,12 @@ def collect_items(case_dir: Path) -> tuple[list[dict], list[str]]:
         if parsed["kind"] not in PUBLISH_KINDS:
             continue
         suffix = path.suffix.lower()
-        if suffix not in IMAGE_SUFFIXES and suffix != ".pdf":
+        if suffix == ".zip":
+            members, skipped = zip_items(path, rel, parsed, expand_root or EXPANDED_DIR)
+            found.extend(members)
+            unsupported.extend(skipped)
+            continue
+        if suffix not in IMAGE_SUFFIXES and suffix not in OFFICE_SUFFIXES and suffix != ".pdf":
             unsupported.append(rel.as_posix())
             continue
         found.append({**parsed, "group": group, "path": path, "rel": rel, "image": suffix in IMAGE_SUFFIXES})
@@ -245,20 +334,53 @@ def encode_jpeg(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def raster_job(sources: list[str], destination: str, title: str) -> int:
-    """PDF・写真を画像の PDF にする（別のプロセスで動く）。返すのは頁数。"""
-    out = fitz.open()
-    for source in map(Path, sources):
-        if source.suffix.lower() in IMAGE_SUFFIXES:
-            with Image.open(source) as opened:
-                image = ImageOps.exif_transpose(opened).convert("RGB")
-            scale = min(1.0, MAX_PHOTO_PIXELS / max(image.size))
-            if scale < 1.0:
-                image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.LANCZOS)
-            page = out.new_page(width=image.width * 72 / DPI, height=image.height * 72 / DPI)
-            page.insert_image(page.rect, stream=encode_jpeg(image))
-            continue
-        src = fitz.open(source)
+def soffice_path() -> str:
+    configured = os.environ.get("MIYABE_SOFFICE", "").strip()
+    if configured:
+        return configured
+    if DEFAULT_SOFFICE.is_file():
+        return str(DEFAULT_SOFFICE)
+    found = shutil.which("soffice")
+    if not found:
+        raise RuntimeError("LibreOffice（soffice）が見つからない（MIYABE_SOFFICE で指す）")
+    return found
+
+
+def tracked_changes(source: Path) -> bool:
+    """Word（docx）に変更履歴が残っているか。PDF にすると消した文字が見え消しで出るので止める。"""
+    if source.suffix.lower() != ".docx":
+        return False
+    try:
+        with zipfile.ZipFile(source) as handle:
+            return any(re.search(rb"<w:(del|ins|moveFrom)\b", handle.read(name))
+                       for name in handle.namelist() if name.startswith("word/") and name.endswith(".xml"))
+    except zipfile.BadZipFile:
+        return False
+
+
+def office_to_pdf(source: Path, directory: Path) -> Path:
+    """Word・Excel を LibreOffice で PDF にする。同時に動かせるよう、設定の置き場は呼ぶたびに別にする。"""
+    if tracked_changes(source):
+        raise RuntimeError("Word に変更履歴が残っている（消した文字が出るので、確かめて手で PDF にする）")
+    # 出る PDF の名前が決まるよう、決まった名前に写してから渡す（元の置き場には何も書かせない）。
+    copy = directory / f"source{source.suffix.lower()}"
+    shutil.copyfile(source, copy)
+    profile = directory / "profile"
+    completed = subprocess.run(
+        [soffice_path(), f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nolockcheck",
+         "--convert-to", "pdf", "--outdir", str(directory), str(copy)],
+        capture_output=True, timeout=900,
+    )
+    pdf = directory / "source.pdf"
+    if not pdf.is_file():
+        tail = (completed.stderr or completed.stdout or b"").decode("utf-8", "replace").strip().splitlines()
+        raise RuntimeError(f"LibreOffice で PDF にできない（{completed.returncode}）: {tail[-1] if tail else ''}")
+    return pdf
+
+
+def add_pdf_pages(out: fitz.Document, source: Path) -> None:
+    src = fitz.open(source)
+    try:
         if src.needs_pass:
             raise RuntimeError("PDF に鍵が掛かっている")
         for page in src:
@@ -269,7 +391,30 @@ def raster_job(sources: list[str], destination: str, title: str) -> int:
             image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
             new_page = out.new_page(width=rect.width, height=rect.height)
             new_page.insert_image(new_page.rect, stream=encode_jpeg(image))
+    finally:
         src.close()
+
+
+def raster_job(sources: list[str], destination: str, title: str) -> int:
+    """PDF・写真・Word・Excel を画像の PDF にする（別のプロセスで動く）。返すのは頁数。"""
+    out = fitz.open()
+    for source in map(Path, sources):
+        suffix = source.suffix.lower()
+        if suffix in IMAGE_SUFFIXES:
+            with Image.open(source) as opened:
+                image = ImageOps.exif_transpose(opened).convert("RGB")
+            scale = min(1.0, MAX_PHOTO_PIXELS / max(image.size))
+            if scale < 1.0:
+                image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.LANCZOS)
+            page = out.new_page(width=image.width * 72 / DPI, height=image.height * 72 / DPI)
+            page.insert_image(page.rect, stream=encode_jpeg(image))
+            continue
+        if suffix in OFFICE_SUFFIXES:
+            (WORK_DIR / "tmp").mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=WORK_DIR / "tmp") as directory:
+                add_pdf_pages(out, office_to_pdf(source, Path(directory)))
+            continue
+        add_pdf_pages(out, source)
     count = out.page_count
     if count == 0:
         raise RuntimeError("頁が無い")
