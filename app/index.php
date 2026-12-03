@@ -5,6 +5,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATO
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'municipalities.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'news.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'hyoka_display.php';
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei_submit.php';
 
 function home_h(?string $value): string
 {
@@ -21,6 +22,9 @@ foreach (miyabe_hyoka_display_status_by_slug() as $slug => $row) {
         $homeHyokaSlugs[] = (string)$slug;
     }
 }
+
+// 行政文書のポスト（ファイルを入れるだけで送れる）。置き場に書けなければ出さない。
+$homePostToken = gyosei_post_token();
 
 // 試しに引く言葉。資料の種類ごとに、その資料でよく当たる言葉を並べる。
 $homeExamples = [
@@ -61,6 +65,9 @@ $homeExamples = [
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo home_h(site_asset_url('assets/css/home.css')); ?>">
+<?php if ($homePostToken !== null): ?>
+    <?php echo gyosei_post_assets(); ?>
+<?php endif; ?>
 </head>
 <body>
 <?php echo site_render_header('home'); ?>
@@ -128,6 +135,7 @@ $homeExamples = [
         <p class="search-coverage" data-home-coverage-line>いま検索できる自治体の数を読み込んでいます。</p>
     </section>
 
+    <div class="home-side">
     <section class="town-picker" aria-labelledby="town-title">
         <div class="section-head">
             <h2 id="town-title">自分のまちから探す</h2>
@@ -141,6 +149,10 @@ $homeExamples = [
             <div class="town-result" data-home-town-result hidden aria-live="polite"></div>
         </div>
     </section>
+<?php if ($homePostToken !== null): ?>
+    <?php echo gyosei_post_render($homePostToken, ['prefix' => 'home-post']); ?>
+<?php endif; ?>
+    </div>
     </div>
 
     <?php if ($homeNews !== null): ?>

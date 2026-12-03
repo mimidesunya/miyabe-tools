@@ -47,6 +47,7 @@ ROUTE_LABELS = {
     "ウェブ": "ウェブで公開されていた",
     "窓口": "窓口などで受け取った",
     "その他": "その他",
+    "": "（書いていない）",
 }
 IMAGE_TYPES = {"jpg", "png"}
 FORBIDDEN_CHARS = re.compile(r'[\\/:*?"<>|_\s]+')
@@ -156,10 +157,29 @@ def suggest_case_dir(submission: dict, master: list[dict]) -> list[str]:
         name, full = row.get("name", ""), re.sub(r"\s", "", row.get("full_name", ""))
         if name and (agency == name or agency == full or agency.startswith(name) or agency.startswith(full)):
             found.append(f"自治体/{row['jis_code']}_{name}/{tail}")
-    if not found:
-        found.append(f"国/{clean_detail(agency, 30) or '府省'}/本省/{tail}")
-        found.append(f"その他/{clean_detail(agency, 30) or '団体'}/{tail}")
+    if not found and not agency:
+        # 機関が書いてなければ、中身を見て決める（{団体コード} のままでは approve が断る）。
+        found.append(f"自治体/{{団体コード}}_{{団体名}}/{tail}")
+        found.append(f"国/{{府省}}/本省/{tail}")
+    elif not found:
+        found.append(f"国/{clean_detail(agency, 30)}/本省/{tail}")
+        found.append(f"その他/{clean_detail(agency, 30)}/{tail}")
     return list(dict.fromkeys(found))[:5]
+
+
+def agency_from_case_dir(case_dir: str) -> str:
+    """案件のフォルダから機関の名前（自治体はコードの後ろ、国は部局か府省、その他は団体）。"""
+    parts = case_dir.split("/")
+    if parts[0] == "自治体":
+        return re.sub(r"^\d{5}_", "", parts[1])
+    if parts[0] == "国" and len(parts) >= 4:
+        return parts[1] if parts[2] == "本省" else parts[2]
+    return parts[1]
+
+
+def title_from_case_dir(case_dir: str) -> str:
+    """案件のフォルダの名前（{日付}_{件名}）から件名。"""
+    return re.sub(r"^\d{4}-\d{2}-\d{2}_", "", case_dir.split("/")[-1])
 
 
 # --- 写す ---------------------------------------------------------------------
@@ -263,7 +283,8 @@ def write_sheet(mirror: Path = MIRROR, state: dict | None = None, show_all: bool
             continue
         shown += 1
         e = html.escape
-        parts.append(f"<section><h2>{e(sid)}　{e(submission.get('agency', ''))}　{e(submission.get('title', ''))}</h2>")
+        about = "　".join(value for value in (submission.get("agency", ""), submission.get("title", "")) if value) or "（書き添えなし）"
+        parts.append(f"<section><h2>{e(sid)}　{e(about)}</h2>")
         if decision:
             parts.append(f"<p class=decided>判断: {e(decision.get('status', ''))} {e(decision.get('case_dir', '') or decision.get('reason', ''))}</p>")
         rows = [
@@ -272,6 +293,7 @@ def write_sheet(mirror: Path = MIRROR, state: dict | None = None, show_all: bool
             ("手に入れた日", submission.get("obtained_on", "")),
             ("名前（公開しない）", submission.get("name", "")),
             ("連絡先（公開しない）", submission.get("contact", "")),
+            ("書き添え", f"{len(submission.get('notes', []))} 回（欄に足してある）" if submission.get("notes") else ""),
         ]
         parts.append("<dl>" + "".join(f"<dt>{e(k)}</dt><dd>{e(v) or '—'}</dd>" for k, v in rows) + "</dl>")
         parts.append(f"<p class=desc>{e(submission.get('description', '')) or '（説明なし）'}</p>")
@@ -382,7 +404,9 @@ def approve(
             raise SystemExit(f"[ERROR] 写しが受付のときと違う: {source}")
         plan.append((source, name, item))
 
-    agency = agency or submission.get("agency", "")
+    # 機関と件名は、書き添えが無ければ案件のフォルダの名前から取る（受付はファイルだけでも送れる）。
+    agency = agency or submission.get("agency", "") or agency_from_case_dir(case_dir)
+    title = title or submission.get("title", "") or title_from_case_dir(case_dir)
     meta = {
         "case_dir": case_dir,
         "agency": agency,
@@ -394,7 +418,7 @@ def approve(
         "legal_basis": "",
         "requested_on": date,
         "requested_on_basis": "提供者が書いた入手の日" if obtained and date == obtained else "受け付けた日（受付番号の日）",
-        "title": title or submission.get("title", ""),
+        "title": title,
         "request_text": "",
         "decisions": [],
         "appeals": [],
@@ -447,7 +471,7 @@ def purge(state: dict, yes: bool, config_file: str, local_only: bool, mirror: Pa
         remote = f"{deploy_module.resolve_remote_shared_data_dir(config)}/{REMOTE_RELATIVE}"
         try:
             targets = " ".join(decided)
-            sent = " ".join(f"_outbox/sent/{sid}.eml" for sid in decided)
+            sent = " ".join(f"_outbox/sent/{sid}.eml _outbox/sent/{sid}-note*.eml" for sid in decided)
             deploy_module.ssh_exec(config, f"cd {remote} && rm -rf -- {targets} && rm -f -- {sent}")
         finally:
             deploy_module.cleanup_temp_keys()

@@ -21,9 +21,11 @@ mkdir -p "$outbox/sent"
 for mail in "$outbox"/*.eml; do
     [ -f "$mail" ] || continue
     name=$(basename "$mail")
-    # 受付番号の形の物だけを送る（ほかの物が紛れ込んでも流さない）。
+    # 受付番号の形の物（受付の知らせ <受付番号>.eml と、書き添えの知らせ <受付番号>-note<n>.eml）だけを送る
+    # （ほかの物が紛れ込んでも流さない）。
     case "$name" in
         [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].eml) ;;
+        [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-note[0-9].eml) ;;
         *) continue ;;
     esac
     if docker exec -i "$container" sendmail -t -f noreply@miya.be < "$mail"; then

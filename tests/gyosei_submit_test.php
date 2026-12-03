@@ -85,7 +85,8 @@ $now = 1796000000;
 $token = gyosei_submit_token($secret, $now - 60);
 check('よい印', gyosei_submit_token_error($token, $secret, $now) === null);
 check('早すぎる送信は断る', gyosei_submit_token_error(gyosei_submit_token($secret, $now - 1), $secret, $now) !== null);
-check('古い印は断る', gyosei_submit_token_error(gyosei_submit_token($secret, $now - 7 * 3600), $secret, $now) !== null);
+check('開いたまま半日置いた画面の印は通す', gyosei_submit_token_error(gyosei_submit_token($secret, $now - 12 * 3600), $secret, $now) === null);
+check('古い印は断る', gyosei_submit_token_error(gyosei_submit_token($secret, $now - 25 * 3600), $secret, $now) !== null);
 check('書き換えた印は断る', gyosei_submit_token_error(($now - 60) . '.' . str_repeat('0', 32), $secret, $now) !== null && gyosei_submit_token_error('', $secret, $now) !== null);
 check('IP は鍵つきのハッシュだけ', gyosei_submit_ip_hash('203.0.113.9', $secret) !== gyosei_submit_ip_hash('203.0.113.9', str_repeat('a', 64)) && strlen(gyosei_submit_ip_hash('203.0.113.9', $secret)) === 16);
 
@@ -94,7 +95,9 @@ $post = ['agency' => '川崎市', 'title' => '補助金の実績報告書', 'rou
 $checked = gyosei_submit_validate($post, [upload($uploads, '報告書.pdf', $pdf)]);
 check('よい送信は通る', $checked['errors'] === [] && $checked['files'][0]['type'] === 'pdf' && $checked['files'][0]['original_name'] === '報告書.pdf');
 $checked = gyosei_submit_validate(['route' => '???'], []);
-check('機関・何の文書か・同意・ファイルが無ければ断る', count($checked['errors']) === 4 && $checked['fields']['route'] === 'その他');
+check('要るのはファイルだけ（無ければそれだけを言う）', $checked['errors'] === ['ファイルを選んでください。'] && $checked['fields']['route'] === '');
+$checked = gyosei_submit_validate([], [upload($uploads, 'scan.pdf', $pdf)]);
+check('ファイルだけで通る（ほかの欄は空・経路は分からない）', $checked['errors'] === [] && $checked['fields']['agency'] === '' && $checked['fields']['route'] === '');
 check('連絡先の形が違えば断る', gyosei_submit_validate(array_merge($post, ['contact' => 'a@']), [upload($uploads, 'a.pdf', $pdf)])['errors'] !== []);
 check('連絡先に見出しを足す書き方は断る', gyosei_submit_validate(array_merge($post, ['contact' => "a@b.jp\nBcc: x@y"]), [upload($uploads, 'a.pdf', $pdf)])['errors'] !== []);
 check('長すぎる欄は断る', gyosei_submit_validate(array_merge($post, ['title' => str_repeat('あ', 201)]), [upload($uploads, 'a.pdf', $pdf)])['errors'] !== []);
@@ -141,16 +144,57 @@ check('知らせの件名は符号にする', preg_match('/^Subject: =\?UTF-8\?B
 check('知らせの本文に受付番号・説明・ファイル', is_string($decoded) && str_contains($decoded, $id) && str_contains($decoded, "黒塗りあり\n2頁目") && str_contains($decoded, '01.pdf') && str_contains($decoded, '元の名前: 開示.pdf'));
 check('置き場の受付を読む', count(gyosei_submit_entries($inbox)) === 1);
 
+// ファイルだけの送信と、その知らせ
+$bare = gyosei_submit_handle($inbox, ['token' => gyosei_submit_token($secret, $now - 60)], [upload($uploads, 'scan.pdf', $pdf)], $server, $now, $copy);
+$bareId = (string)($bare['submission']['id'] ?? '');
+$bareMail = (string)@file_get_contents($inbox . '/_outbox/' . $bareId . '.eml');
+[$bareHead, $bareBody] = array_pad(explode("\n\n", $bareMail, 2), 2, '');
+$bareText = (string)base64_decode(str_replace("\n", '', $bareBody), true);
+check('ファイルだけで受け付ける', preg_match(GYOSEI_SUBMIT_ID_PATTERN, $bareId) === 1 && ($bare['submission']['route'] ?? null) === '');
+check('ファイルだけの知らせは「書いていない」と書く', str_contains($bareText, '機関: （書いていない）') && str_contains($bareText, '手に入れた経路: （書いていない）') && !str_contains($bareHead, 'Reply-To'));
+preg_match('/^Subject: (.+(?:\n .+)*)/m', $bareHead, $subjectMatch);
+$subjectText = (string)iconv_mime_decode(str_replace("\n", '', $subjectMatch[1] ?? ''), 0, 'UTF-8');
+check('ファイルだけの知らせの件名', str_contains($subjectText, $bareId . ' （書き添えなし）'));
+
+// 書き添え
+$key = gyosei_submit_annotate_key($secret, $bareId);
+check('鍵が違えば書き添えられない', (gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => str_repeat('0', 24), 'agency' => 'x'], $now)['errors'] ?? []) !== []);
+check('無い受付には書き添えられない', (gyosei_submit_annotate($inbox, ['id' => '20200101-000000-aaaaaa', 'key' => gyosei_submit_annotate_key($secret, '20200101-000000-aaaaaa'), 'agency' => 'x'], $now)['errors'] ?? []) !== []);
+check('空の書き添えは断る', (gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'agency' => '  '], $now)['errors'] ?? []) !== []);
+check('形の違う連絡先は断る', (gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'contact' => 'x@'], $now)['errors'] ?? []) !== []);
+$noted = gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'agency' => '横浜市', 'route' => 'ウェブ', 'description' => "補足\n2行目", 'contact' => 'k@example.jp'], $now + 30);
+$after = json_decode((string)file_get_contents($inbox . '/' . $bareId . '/submission.json'), true);
+check('書き添えた欄を受付に足し、書かなかった欄は残す', isset($noted['submission']) && $after['agency'] === '横浜市' && $after['route'] === 'ウェブ' && $after['title'] === '' && $after['description'] === "補足\n2行目"
+    && count($after['notes']) === 1 && $after['notes'][0]['fields'] == ['agency' => '横浜市', 'route' => 'ウェブ', 'description' => "補足\n2行目", 'contact' => 'k@example.jp']);
+$noteMail = (string)@file_get_contents($inbox . '/_outbox/' . $bareId . '-note1.eml');
+[$noteHead, $noteBody] = array_pad(explode("\n\n", $noteMail, 2), 2, '');
+$noteText = (string)base64_decode(str_replace("\n", '', $noteBody), true);
+check('書き添えの知らせを別に書く', $noteMail !== '' && is_file($inbox . '/' . $bareId . '/notify-note1.eml') && str_contains($noteHead, 'In-Reply-To: <gyosei-' . $bareId . '@tools.miya.be>')
+    && str_contains($noteHead, 'Reply-To: k@example.jp') && str_contains($noteText, '機関: 横浜市') && str_contains($noteText, '手に入れた経路: ウェブで公開されていた'));
+for ($i = 2; $i <= GYOSEI_SUBMIT_MAX_NOTES; $i++) {
+    gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'title' => '件名' . $i], $now + 30 * $i);
+}
+check('書き添えの回数に上限', (gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'title' => 'もう一度'], $now + 600)['errors'] ?? []) !== []);
+check('日がたった受付には書き添えられない', (gyosei_submit_annotate($inbox, ['id' => $id, 'key' => gyosei_submit_annotate_key($secret, $id), 'title' => 'x'], $now + 8 * 86400)['errors'] ?? []) !== []);
+
+// ポストの HTML
+$post = gyosei_post_render('123.' . str_repeat('a', 32), ['prefix' => 'p1', 'with_fields' => true, 'values' => ['agency' => '<川崎>', 'route' => '窓口']]);
+check('ポストは受付へ送るフォームで、ファイルの欄と印と罠の欄を持つ', str_contains($post, 'action="/gyosei/submit/"') && str_contains($post, 'enctype="multipart/form-data"')
+    && str_contains($post, 'name="files[]" multiple') && str_contains($post, 'value="123.' . str_repeat('a', 32) . '"') && str_contains($post, 'name="website"'));
+check('ポストのファイルの欄は必須にしない（JS が無いときに空で送らせないのは画面側で）', !str_contains($post, ' required'));
+check('書き添えの欄は値をエスケープし、選んだ経路を残す', str_contains($post, 'value="&lt;川崎&gt;"') && str_contains($post, '<option value="窓口" selected>'));
+check('書き添えの欄はたためる・トップでは出さない', str_contains($post, '<details class="gyosei-post-more">') && !str_contains(gyosei_post_render('t', ['prefix' => 'p2']), 'gyosei-post-more'));
+
 $trap = gyosei_submit_handle($inbox, array_merge($fullPost, ['website' => 'http://spam']), [upload($uploads, 'a.pdf', $pdf)], $server, $now, $copy);
-check('罠の欄が埋まっていたら受け付けたように見せて捨てる', ($trap['submission']['discarded'] ?? false) === true && count(gyosei_submit_entries($inbox)) === 1);
+check('罠の欄が埋まっていたら受け付けたように見せて捨てる', ($trap['submission']['discarded'] ?? false) === true && count(gyosei_submit_entries($inbox)) === 2);
 $stale = gyosei_submit_handle($inbox, array_merge($fullPost, ['token' => 'x']), [upload($uploads, 'a.pdf', $pdf)], $server, $now, $copy);
-check('印が悪ければ置かずに理由を返す', ($stale['errors'] ?? []) !== [] && count(gyosei_submit_entries($inbox)) === 1);
+check('印が悪ければ置かずに理由を返す', ($stale['errors'] ?? []) !== [] && count(gyosei_submit_entries($inbox)) === 2);
 $moveFails = static fn(string $from, string $to): bool => false;
 try {
     gyosei_submit_handle($inbox, $fullPost, [upload($uploads, 'a.pdf', $pdf)], $server, $now, $moveFails);
     check('置けなければ例外', false);
 } catch (RuntimeException $exception) {
-    check('置けなければ途中の物を残さない', count(glob($inbox . '/*.part') ?: []) === 0 && count(gyosei_submit_entries($inbox)) === 1);
+    check('置けなければ途中の物を残さない', count(glob($inbox . '/*.part') ?: []) === 0 && count(gyosei_submit_entries($inbox)) === 2);
 }
 
 remove_tree($base);

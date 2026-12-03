@@ -186,6 +186,25 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 2026-11-30 ユーザー「行政文書をアップロードで受け付けるフォームも追加 / メールで tatsuhiko@miya.be に通知 /
 私が確認して承認して公開する」。決めたこと（同じ日の問い）: 承認は手元の道具で（ウェブに管理画面を作らない）、
 送る人の名前・連絡先は任意（匿名で送れる。公開しない）、ファイルは PDF・JPEG・PNG を 1 回に 20 個・合計 100MB まで。
+2026-12-03 ユーザー「フォームは文書を送るだけで受け付けられるようにし、ほかはオプションにしよう」「なるべく投稿のハードルを
+下げたい」「トップページに「ポスト」を用意してドロップするかスマホでファイル選択するだけで送られる簡便な仕組み」:
+要るのはファイルだけ（機関・件名・経路・日・説明・名前・連絡先はどれも任意、同意の印も無くし「送ると同意したものとする」と書く）。
+**ポスト**（ファイルを入れた時点で送る箱）をトップ（`/`。PC では右の列の「自分のまちから探す」の下）・行政文書の入口・
+受付の頁に置き、送ったあとで書き添えられるようにした。
+
+### ポストと書き添え
+
+- 部品は `lib/gyosei_submit.php` の `gyosei_post_render()`（HTML）・`gyosei_post_assets()`（`app/gyosei/post.css`・`post.js`）・
+  `gyosei_post_token()`（置き場に書けなければ null でポストを出さない）。中身はふつうの `<form>`（送り先 `/gyosei/submit/`）。
+- `post.js`: ファイルを落とすか選んだ時点で XHR で送り、進み具合を出す（送る釦は隠す）。数・大きさ・形は送る前にも確かめる。
+  `Accept: application/json` で送ると、受付は `{ok, id, key}` を返す。時刻の印が悪い（`token: true`）ときは `?token=1` で取り直して
+  1 回だけ送り直す。印を受け取ってすぐは断られる（2 秒）ので、2.5 秒待ってから送る。JavaScript が無ければ釦で送る（今までどおり 303）。
+  指で触る端末では案内を「押して選ぶと、すぐに送られます」にする。
+- 書き添え: 送れたら受付番号と欄（どれも任意）を出す。`action=annotate`・`id`・`key`（受付番号の鍵つきハッシュ。送った本人にだけ返す）で
+  送ると、書いた欄を submission.json に足し（`notes` に履歴）、知らせ `<受付番号>-note<n>.eml` を `_outbox` に書く
+  （`send_inbox_mail.sh` は `-note<n>` も送る。`inbox.py purge` は `sent/` のそれも消す）。受け付けてから 7 日・5 回まで。
+- `inbox.py approve` は、機関と件名が空なら案件のフォルダの名前から取る（自治体はコードの後ろ、件名は `{日付}_` の後ろ）。
+  経路が空なら種類は「資料」。確かめの頁のフォルダの候補は、機関が空なら `{団体コード}` のまま（approve が断るので直して使う）。
 
 ```
 送る人 ── /gyosei/submit/（app/gyosei/submit/index.php ＋ lib/gyosei_submit.php）
@@ -207,7 +226,7 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
   中身: `.secret`（鍵。初回に作る、600）、`.lock`、`<受付番号>/submission.json`・`01.pdf`…・`notify.eml`、`_outbox/`。
   受付番号は `YYYYMMDD-HHMMSS-<6 桁の 16 進>`。いったん `<受付番号>.part` に作り、そろってから名前を変える。
 - **守り**: ファイルは中身の先頭の印（`%PDF-`・JPEG・PNG）で決め、名前は `01.pdf` のように振り直す（元の名前は記録だけ）。
-  人に見えない罠の欄（埋まっていたら受け付けたように見せて捨てる）、鍵つきの時刻の印（5 秒より早い送信と 6 時間より古い画面は断る）。
+  人に見えない罠の欄（埋まっていたら受け付けたように見せて捨てる）、鍵つきの時刻の印（2 秒より早い送信と 24 時間より古い画面は断る。12-03 に 5 秒・6 時間から緩めた）。
   1 日（24 時間）に IP ごと 5 件・全体 50 件、置き場の合計 5GB まで。IP は鍵つきハッシュ（16 桁）だけを残す。
   前の Traefik が接続元を X-Forwarded-For の最後に足すので、IP はその最後の値（`gyosei_submit_client_ip()`）。
   nginx は受付の口（`= /gyosei/submit/`・`= /gyosei/submit/index.php`）だけ本文を 110MB まで受け、POST を送った人ごとに
@@ -227,9 +246,8 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 - 手元: プレビュー（`.claude/launch.json` の `php-site`）で送ると `work/gyosei-inbox/` に入り、メールは `_outbox/` に書くだけ。
   `python tools/gyosei/inbox.py pull --from work/gyosei-inbox` で取り込める。試験は `php tests/gyosei_submit_test.php` と
   `python -m pytest tools/gyosei/test_inbox.py`（PyMuPDF が要る。CI では飛ぶ）。
-- **本番で始める前に要ること（ユーザーの指示のあと）**: deploy.py での配備（コード・nginx・PHP の上限。PHP と nginx の作り直し）、
-  risu のホストの cron に `send_inbox_mail.sh` を足す（例は台本の頭）、mailserver の容器の名前と、miyabe が www-data の組に
-  入っているかを確かめる、試しに 1 件送って知らせが届くか・`inbox.py pull` で取れるかを見る。
+- **本番**: 11-30 に受付の分だけを配備（`fb82899`）し、risu の crontab に `send_inbox_mail.sh` を 5 分おきで足した。試しの 1 件が
+  tatsuhiko@miya.be の受信箱に届き、`inbox.py pull`・reject・purge まで通した。mailserver の容器名は `mailserver`、miyabe は www-data の組。
 
 ## 残り
 
@@ -242,4 +260,4 @@ python tools/gyosei/build_public.py --no-ocr                  OCR しない
 3. **検索の画面**: 全文検索・API・MCP は 11-30 に作った（上）。サイトの検索の画面（`/search/`）のタブや、
    行政文書の頁の中の検索の箱はまだ無い。
 4. **形が違う中身の文書**: Word・Excel・DocuWorks・zip。PDF にしてから出す。
-5. **受け付ける仕組み**: 11-30 に作った（上の「受け付ける仕組み」）。本番で始めるには、配備と cron が要る（ユーザーが決める）。
+5. **受け付ける仕組み**: 11-30 に作って本番で動かした。12-03 にポスト（ファイルを入れるだけ）と書き添えを足した（上の「受け付ける仕組み」）。

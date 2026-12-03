@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei.php';
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei_submit.php';
 
 // 地域の頁で、この件数以上の団体は年の見出しで区切る。
 const GYOSEI_YEAR_HEADINGS_FROM = 6;
@@ -498,8 +499,12 @@ if ($notFound) {
 <?php if ($cases !== []): ?>
         <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($cases)); ?></p>
 <?php endif; ?>
-        <p class="gyosei-head-actions"><a class="button-quiet" href="/gyosei/submit/">行政文書を送る</a></p>
     </header>
+<?php $postToken = gyosei_post_token(); ?>
+<?php if ($postToken !== null): ?>
+    <?php echo gyosei_post_assets(); ?>
+    <div class="gyosei-entry-post"><?php echo gyosei_post_render($postToken, ['prefix' => 'entry-post', 'heading_class' => 'gyosei-post-head']); ?></div>
+<?php endif; ?>
 <?php if ($cases === []): ?>
     <p class="gyosei-empty">まだ文書を置いていません。</p>
 <?php else: ?>

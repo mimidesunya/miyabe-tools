@@ -82,6 +82,24 @@ def test_suggest_case_dir() -> None:
     assert found[0].startswith("国/法務省/本省/2026-11-30_")
 
 
+def test_suggest_and_approve_bare_submission(world: dict) -> None:
+    """ファイルだけの受付（機関・件名・経路が空）。"""
+    bare = {**world["submission"], "agency": "", "title": "", "route": "", "obtained_on": "", "name": "", "contact": ""}
+    found = inbox.suggest_case_dir(bare, [{"jis_code": "14130", "name": "川崎市", "full_name": "神奈川県 川崎市"}])
+    assert found[0].startswith("自治体/{団体コード}_{団体名}/2026-11-30_")
+    with pytest.raises(SystemExit):
+        inbox.check_case_dir(found[0])
+    inbox.approve(bare, "自治体/14130_川崎市/2026-11-30_補助金の実績報告書", mirror=world["mirror"], source_root=world["source"],
+                  sensitive_root=world["sensitive"], manifest_path=world["manifest"], files=["01"])
+    meta = json.loads((world["source"] / "自治体/14130_川崎市/2026-11-30_補助金の実績報告書/case.json").read_text(encoding="utf-8"))
+    assert meta["agency"] == "川崎市" and meta["title"] == "補助金の実績報告書" and meta["requested_on"] == "2026-11-30"
+    assert meta["request_kind"].endswith("（書いていない）")
+    assert sorted(p.name for p in (world["source"] / "自治体/14130_川崎市/2026-11-30_補助金の実績報告書").iterdir()) == ["2026-11-30_資料.pdf", "case.json"]
+    assert inbox.agency_from_case_dir("国/法務省/本省/2026-01-01_x") == "法務省"
+    assert inbox.agency_from_case_dir("国/法務省/横浜地方法務局/2026-01-01_x") == "横浜地方法務局"
+    assert inbox.agency_from_case_dir("その他/全国人権同和行政促進協議会/2026-01-01_x") == "全国人権同和行政促進協議会"
+
+
 def test_text_warnings_find_submitter_and_phone() -> None:
     warnings = inbox.text_warnings(["本文", "宛先 Yamada 090-1234-5678"], {"name": "Yamada", "contact": ""})
     assert any("2頁" in item and "Yamada" in item for item in warnings)
