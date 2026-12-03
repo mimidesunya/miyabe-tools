@@ -1,5 +1,5 @@
 # 土台を上げたら requirements.txt の playwright の版も同じにする（同梱のブラウザと組になる）。
-FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
+FROM mcr.microsoft.com/playwright/python:v1.65.3-noble
 
 ENV DEBIAN_FRONTEND=noninteractive
 
