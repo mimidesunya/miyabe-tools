@@ -34,7 +34,7 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - 共通のサイトブランド・静的アセットURL生成
 - LINE ログインと管理者の判定（`ADMIN_LINE_IDS`）。ログインの入口とログイン後のポータル `/login/`
   （全ページのヘッダーの右端からリンク）と、管理者だけが開ける画面に限る（議会中継の録音
-  `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）。掲示場のユーザー DB には触らない。
+  `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）と、管理者にだけ見せる調査メモの下書き（`lib/notes.php` の `notes_show_drafts`）。掲示場のユーザー DB には触らない。
   LINE から戻る先（`callback.php` の `login_return_path`）は、この二つだけを許す
 
 トップページから掲示場への独立リンクは置けますが、`/api/home.php` の自治体一覧には

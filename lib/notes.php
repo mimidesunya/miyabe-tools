@@ -16,10 +16,40 @@ function notes_dir(): string
     return is_string($override) && $override !== '' ? $override : __DIR__ . DIRECTORY_SEPARATOR . 'notes';
 }
 
-/** 下書き（draft: true）も出すか。手元の確かめ（dev/preview/router.php）だけが付ける。本番では出さない。 */
+/**
+ * 下書き（draft: true）も出すか。手元の確かめ（dev/preview/router.php が環境変数を付ける）と、
+ * 本番で LINE でログインした管理者（公開する前に読むため）だけに出す。
+ * ログインしていない人のためにセッションを開かないよう、セッションの Cookie があるときだけ管理者かを見る。
+ */
 function notes_show_drafts(): bool
 {
-    return getenv('MIYABE_NOTES_SHOW_DRAFTS') === '1';
+    if (getenv('MIYABE_NOTES_SHOW_DRAFTS') === '1') {
+        return true;
+    }
+    if (PHP_SAPI === 'cli' || !isset($_COOKIE[session_name()])) {
+        return false;
+    }
+    static $show = null;
+    if ($show !== null) {
+        return $show;
+    }
+    require_once dirname(__DIR__) . '/domains/election_poster_boards/php/runtime.php';
+    $show = poster_boards_is_admin(poster_boards_current_user());
+    if ($show) {
+        // 下書きを見せた応答は控えに残さない
+        header('Cache-Control: private, no-store');
+        header('X-Robots-Tag: noindex, nofollow, noarchive');
+    }
+    return $show;
+}
+
+/** 下書きの記事だけ（ログインのポータルの管理者の欄に出す）。下書きを見られない人には空。 */
+function notes_drafts(): array
+{
+    if (!notes_show_drafts()) {
+        return [];
+    }
+    return array_values(array_filter(notes_all(), static fn(array $note): bool => $note['draft']));
 }
 
 function notes_h(?string $value): string

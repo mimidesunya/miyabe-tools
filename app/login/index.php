@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/domains/election_poster_boards/php/runtime.php';
 require_once dirname(__DIR__, 2) . '/lib/site_assets.php';
+require_once dirname(__DIR__, 2) . '/lib/notes.php';
 
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
@@ -26,6 +27,7 @@ $name = trim((string)($user['name'] ?? ''));
 $avatar = (string)($user['avatar'] ?? '');
 $avatar = preg_match('#^https://#', $avatar) === 1 ? $avatar : '';
 
+$drafts = $isAdmin ? notes_drafts() : [];
 $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マップ';
 ?><!doctype html>
 <html lang="ja">
@@ -79,6 +81,17 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 <li>
                     <a href="/gikai-live/recordings/">議会中継の録音</a>
                     <span class="note">議会の生中継の録音と、その書き起こし・要約。録音は管理者だけが聞けます。</span>
+                </li>
+                <li>
+                    <a href="/notes/">調査メモ</a>
+                    <span class="note">下書きの記事も、管理者には一覧と記事の頁に出ます（ほかの人には出ません）。</span>
+<?php if ($drafts !== []): ?>
+                    <ul>
+<?php foreach ($drafts as $draft): ?>
+                        <li><a href="/notes/<?php echo $h($draft['slug']); ?>/"><?php echo $h($draft['title']); ?></a> <span class="notes-draft">下書き</span></li>
+<?php endforeach; ?>
+                    </ul>
+<?php endif; ?>
                 </li>
                 <li>
                     <a href="/status/">収集状況</a>

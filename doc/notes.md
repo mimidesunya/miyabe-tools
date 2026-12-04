@@ -26,7 +26,7 @@ draft: true
 
 - `municipality` は任意。書くと、自治体名がその自治体で絞った検索へのリンクになる
 - `updated` は任意。書き直したら日付を入れる
-- `draft: true` の間は本番では一覧にも出ず、開くと 404。手元の確かめ（`dev/preview/router.php`）でだけ見える。
+- `draft: true` の間は、ふつうの人には一覧にも出ず、開くと 404。手元の確かめ（`dev/preview/router.php`）と、本番で LINE でログインした管理者（`/login/` のポータルに下書きの一覧が出る）にだけ見える。管理者に見せた応答は `Cache-Control: private, no-store`。
   ユーザーが読んで「出してよい」と言ったら外す
 
 ### 本文で使える書き方

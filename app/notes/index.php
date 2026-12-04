@@ -7,6 +7,9 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'notes.php';
 
+// 管理者には下書きも出す。応答の頭（控えに残さない）を本文より先に送るため、ここで決める。
+notes_show_drafts();
+
 $slug = is_string($_GET['slug'] ?? null) ? (string)$_GET['slug'] : '';
 $note = $slug !== '' ? notes_load($slug) : null;
 
@@ -61,7 +64,7 @@ if ($note !== null) {
                     <span>（<?php echo notes_h(notes_format_date($note['updated'])); ?> 更新）</span>
                 <?php endif; ?>
                 <?php if ($note['draft']): ?>
-                    <span class="notes-draft">下書き（手元でだけ見える）</span>
+                    <span class="notes-draft">下書き（管理者にだけ見える）</span>
                 <?php endif; ?>
             </p>
         </header>
