@@ -52,6 +52,21 @@ services:
       - ./tools/gikai_live:/workspace/tools/gikai_live:ro
       - ./work/gikai-live:/data
 
+  # 議会中継の書き起こしと要約（OpenAI。キーは data/config.json）。手元ではふだん動かさない
+  # （`docker compose --profile gikai-live up gikai-live-transcribe`）。
+  gikai-live-transcribe:
+    build:
+      context: ./docker/gikai-live
+    image: miyabe-tools-gikai-live-local
+    restart: "no"
+    init: true
+    profiles: ["gikai-live"]
+    command: ["python3", "tools/gikai_live/transcriber.py", "--data-root", "/data", "--config", "/config/config.json"]
+    volumes:
+      - ./tools/gikai_live:/workspace/tools/gikai_live:ro
+      - ./work/gikai-live:/data
+      - ./data/config.json:/config/config.json:ro
+
   php:
     build:
       context: .

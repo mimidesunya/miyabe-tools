@@ -1,7 +1,7 @@
 # 議会中継の録音（gikai-live）
 
-議会のインターネット中継の音声を、サーバーで部屋ごとに録る。録った音声を AI で書き起こし、独自の速報として出すための土台。
-**録音そのものは配らない。** 管理者だけが `/gikai-live/recordings/` で聞ける。一般に出すのは書き起こし（まだ作っていない）。
+議会のインターネット中継の音声を、サーバーで部屋ごとに録り、録っている途中から AI で書き起こして要約する（独自の速報）。
+**録音そのものは配らない。** 管理者だけが `/gikai-live/recordings/` で聞ける。一般に出すのは書き起こしと要約（公開の頁はまだ作っていない）。
 
 ## 対象
 
@@ -40,22 +40,58 @@
 | `segments.jsonl` | 取った区切り 1 つに 1 行（part、その中の位置と大きさ、番号、長さ、配信の時刻）。書き起こしで音声の位置と時刻を結ぶ |
 | `part-NNN.mp4` / `.ts` | 取った区切りをつないだ物。録っている途中でも聞ける |
 | `audio.m4a` | 閉じたときにまとめた物 |
+| `transcript.jsonl` | 書き起こし（下の「書き起こしと要約」）。1 行 1 区間 |
+| `summary.json` | 要約 |
+| `transcribe.json` | 書き起こしの状態（続けて失敗した回数・最後の失敗・次に試す時刻） |
 
 音声だけなら 1 時間 約 43MB（part と m4a の両方を残すので、その倍）。
 
+## 書き起こしと要約（`tools/gikai_live/transcriber.py`）
+
+録音とは別の常駐（同じ像の容器 `gikai-live-transcribe`）。台帳で `"transcribe": true` の団体の録音だけを扱う（今は川崎市）。
+15 秒ごとに置き場を見て、録っている途中の物を先に、4 つまで並べて書き起こす。
+
+- **区間の切り方**: `segments.jsonl` から録音の中の時刻（秒、`audio.m4a` の位置と同じ）を組み、区切りのバイトを part から読み出して ffmpeg で 16 kHz・1 声にする。2 分半（`CHUNK_MAX`）たまったら、1〜2 分半の間で音のいちばん小さい 0.5 秒（息継ぎ・間）を探して切る（2 分に近い所ほど良い）。part が替わる所・区切りの番号が飛ぶ所（途切れ）では必ず切る。録音が閉じたら残りも書き起こす。
+- **書き起こし**: OpenAI の `gpt-transcribe`（1 分 $0.0045。1 時間 約 $0.27）に FLAC で送る。`languages` は `ja`。`prompt` に議会と部屋の名前・その時刻に中継の頁に出ていた文字（会議名・話している人）・直前の区間の終わり 200 字、`keywords` に頁の文字から拾った議員の名前と台帳の `keywords`。手がかりで断られたら（400）、手がかりなしでもう 1 度。2 分ぶんが 5 秒ほどで返るので、速報の遅れは 2〜3 分。
+- **声の無い区間**（休憩中など、-40 dBFS より大きい音が 1.5 秒に満たない）は送らずに `silent` とする。同じ区間が 3 回続けて音にできなければ飛ばす（`error`）。
+- **要約**: 書き起こしが 5 分たまったら最初の要約、そのあと 10 分増えるごと、録音が閉じて書き起こしが終わったときに、全体を `gpt-6-luna` で作り直す（見出し 1 文・あらまし・話題ごとの要旨と発言した人・決まったこと）。書き起こしに無いことを足さない・発言した人は分かるときだけ書く、と指示している。話題の始まりは書き起こしの区間に合わせて、録音の位置と配信の時刻を付ける。
+- **失敗**: OpenAI が使えない・クレジット切れなどは、その録音だけ 1 分・2 分・4 分…（最長 30 分）あけてやり直す。位置は `transcript.jsonl` の最後の行なので、止めても起こし直しても続きから。
+- **歯止め**: 1 日に書き起こすのは録音 40 時間ぶんまで（置き場の上の `transcribe-usage.json`）。超えたらその日は止める。
+- キーは `data/config.json` の `openai.apiKey`。容器には `/config/config.json` として読み取り専用で見せる（キーを替えたら `docker compose restart gikai-live-transcribe`）。
+
+`transcript.jsonl` の 1 行:
+
+```json
+{"start": 130.35, "end": 251.5, "at": "2026-12-04T10:54:38.913+09:00", "text": "国においても…", "model": "gpt-transcribe",
+ "usage": {"type": "duration", "seconds": 122}, "created_at": "…", "took": 5.6}
+```
+
+`start`・`end` は録音の中の秒、`at` は配信の時刻（区切りに時刻が無い配信では null）。声の無い区間は `"silent": true`、読めずに飛ばした区間は `"error"`。
+
+`summary.json`: `headline`・`overview`・`topics`（`start`・`at`・`title`・`speakers`・`summary`）・`decisions`、`until`（録音の何秒目までの要約か）・`complete`（録音が閉じてからの要約か）・`model`・`usage`。
+
+1 本だけ試すとき（台帳の `transcribe` を見ない。OpenAI に送るので費用がかかる）:
+
+```sh
+python tools/gikai_live/transcriber.py --session work/gikai-live/14130/2026-12-08/room01-095800
+```
+
+2026-12-04 に愛知県の一般質問（6 分）で試した: 3 区間、それぞれ 5 秒ほど。ほぼ正確で、目立つ誤りは「2次・3次（の取引先）」を「2時、3時」とした所くらい。要約は質問の中身を 2 つの話題に分け、答弁がまだ無いことも書いた。
+
 ## サーバー
 
-- 容器 `gikai-live`（`docker/gikai-live/Dockerfile`、python:3.12-slim と ffmpeg）。本番の `docker-compose.yml`（`deploy/deploy.py` が作る）に入っていて、`deploy.py` のたびに `docker compose up -d --build gikai-live` する。像か設定が替わったときだけ作り直す。
-- プログラムは `tools/gikai_live` を読み取り専用で mount する。替わったら、録っている部屋が無いときに自分で起こし直す。
+- 容器 `gikai-live`（録る）と `gikai-live-transcribe`（書き起こす）。像は同じ（`docker/gikai-live/Dockerfile`、python:3.12-slim と ffmpeg）。本番の `docker-compose.yml`（`deploy/deploy.py` が作る）に入っていて、`deploy.py` のたびに `docker compose up -d --build gikai-live gikai-live-transcribe` する。像か設定が替わったときだけ作り直す。
+- プログラムは `tools/gikai_live` を読み取り専用で mount する。替わったら、手が空いたとき（録っている部屋が無い・書き起こしている録音が無い）に自分で起こし直す。
 - 置き場は HDD の `/mnt/big/miyabe-tools/work/gikai-live`（web・php からは `/var/www/work/gikai-live`）。サーバーの利用者の uid:gid で書く。
 - 止める合図（SIGTERM）を受けたら、録っている部屋を閉じて m4a にまとめてから終わる（`stop_grace_period` 2 分）。
 
 ```sh
 docker compose logs -f gikai-live          # 見張りの様子
+docker compose logs -f gikai-live-transcribe   # 書き起こしの様子
 docker compose restart gikai-live          # 起こし直す（録っている最中なら 5 分以内に）
 ```
 
-手元では `docker compose --profile gikai-live up gikai-live`（`./work/gikai-live` に書く）。1 本だけ試すときは:
+手元では `docker compose --profile gikai-live up gikai-live gikai-live-transcribe`（`./work/gikai-live` に書く）。1 本だけ録って試すときは:
 
 ```sh
 python tools/gikai_live/recorder.py --data-root work/gikai-live --url "<m3u8 か contentsource の URL>" --seconds 60
@@ -65,10 +101,11 @@ python tools/gikai_live/recorder.py --data-root work/gikai-live --url "<m3u8 か
 
 ## 管理者の画面
 
-- `/gikai-live/recordings/`（`app/gikai-live/recordings/`、`lib/gikai_live.php`）。日ごとに、部屋・会議名・時刻・長さ・途切れ・再開と、再生（済んだ物は m4a、録っている途中はいまの part）、m4a を落とす、頁に出ていた文字の移り変わり。
+- `/gikai-live/recordings/`（`app/gikai-live/recordings/`、`lib/gikai_live.php`）。日ごとに、部屋・会議名・時刻・長さ・途切れ・再開と、再生（済んだ物は m4a、録っている途中はいまの part）、m4a を落とす、要約（中継中は「録音の何分まで」）、書き起こし、頁に出ていた文字の移り変わり。書き起こしが止まっていれば、その理由と次に試す時刻。
+- 要約の話題と書き起こしの区間には配信の時刻が付き、押すとその所から聞ける（`recordings.js`。録っている途中は、いまの part より前は押せない）。
 - 管理者の判定は掲示場の LINE ログインと `ADMIN_LINE_IDS`（`lib/gikai_live_admin.php`）。ログインしていなければ LINE のログインへ送り、済んだらこの画面へ戻す（`callback.php` の `login_return_path`）。
 - 音声は `audio.php` が管理者を確かめてから `X-Accel-Redirect` で nginx の内部の口 `/_gikai_live/` に渡す（頭出しの Range は nginx が扱う）。nginx は `work` を外へ出さない。
-- 手元で画面を見るときは `.claude/launch.json` の `php-site-gikai-live`（`MIYABE_PREVIEW_GIKAI_LIVE=1`）。`dev/preview/router.php` が手元の最初の管理者としてログインした扱いにし、`work/gikai-live` を読む。手元の簡易サーバーは Range を扱わないので、頭出しはできない。
+- 手元で画面を見るときは `.claude/launch.json` の `php-site-gikai-live`（`MIYABE_PREVIEW_GIKAI_LIVE=1`）。`dev/preview/router.php` が手元の最初の管理者としてログインした扱いにし、`work/gikai-live` を読む。録音の置き場は `MIYABE_GIKAI_LIVE_ROOT` で替えられる。頭出しのため、router は nginx と同じく Range に答える。
 
 ## 権利
 
@@ -77,6 +114,8 @@ python tools/gikai_live/recorder.py --data-root work/gikai-live --url "<m3u8 か
 
 ## これから
 
-- 書き起こし（速報）: 録っている途中の part を数分ずつ切って文字起こしへ送り、会議の頁に足していく。`segments.jsonl` で音声の位置と時刻を、`events.jsonl` の playtext で話者の手がかりを結ぶ。
+- 公開の頁（速報）: 書き起こしと要約を一般に出す。12-08 の川崎市の本会議の書き起こしを見て、質を確かめてから。公式の記録ではない・機械の書き起こしで誤りを含む旨を必ず書く。
+- 話者: 書き起こしの区間ごとに、だれが話しているかを付ける（頁の playtext と、書き起こしの中の指名「○○議員」「○○局長」から）。
+- 台帳の `keywords` に川崎市議会の議員・市長などの名前を足す（名前の聞き違いを減らす）。
 - 正式の会議録が出たら、そちらへのリンクを付ける。
 - part を残す期間（書き起こしが済めば消してよい）。

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 議会中継の録音の一覧。管理者だけが開ける。録音は配らない（一般に出すのは書き起こし）。
+// 議会中継の録音の一覧と、その要約・書き起こし。管理者だけが開ける。録音は配らない（一般に出すのは書き起こし）。
 require_once dirname(__DIR__, 3) . '/lib/gikai_live_admin.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';
 
@@ -17,6 +17,27 @@ $clock = static function (mixed $value): string {
     } catch (Exception) {
         return '';
     }
+};
+$clockSeconds = static function (mixed $value): string {
+    if (!is_string($value) || $value === '') {
+        return '';
+    }
+    try {
+        return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('H:i:s');
+    } catch (Exception) {
+        return '';
+    }
+};
+// 要約・書き起こしの時刻。聞ける位置なら押すとそこから聞く（録っている途中は、いまの区間より前は聞けない）。
+$seek = static function (array $item, float $offset, bool $playable) use ($h, $clockSeconds): string {
+    $start = is_numeric($item['start'] ?? null) ? (float)$item['start'] : 0.0;
+    $label = $clockSeconds($item['at'] ?? '');
+    $label = $label !== '' ? $label : gikai_live_format_position($start);
+    if ($playable && $start >= $offset) {
+        return '<button type="button" class="recording-seek" data-seek="' . $h(round($start, 3)) . '" title="録音の '
+            . $h(gikai_live_format_position($start)) . ' から聞く">' . $h($label) . '</button>';
+    }
+    return '<span class="recording-seek recording-seek-off">' . $h($label) . '</span>';
 };
 $audioUrl = static fn(string $id, string $name, bool $download = false): string =>
     '/gikai-live/recordings/audio.php?' . http_build_query(['id' => $id, 'f' => $name] + ($download ? ['download' => '1'] : []));
@@ -45,6 +66,7 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
     <?php echo site_render_favicon_links(); ?>
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo $h(site_asset_url('gikai-live/recordings/recordings.css')); ?>">
+    <script src="<?php echo $h(site_asset_url('gikai-live/recordings/recordings.js')); ?>" defer></script>
 </head>
 <body>
 <?php echo site_render_header(); ?>
@@ -53,6 +75,7 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
     <header class="page-head">
         <h1>議会中継の録音</h1>
         <p>中継が始まると、部屋ごとに音声だけを録ります。録音は管理者だけが聞けます。外へは出しません。</p>
+        <p>録音は 2 分ほどたまるごとに AI が書き起こし、10 分ごとに要約を作り直します。書き起こしと要約は機械が作った物で、聞き違いを含みます。時刻を押すと、その所から聞けます。</p>
     </header>
 <?php if ($days === []): ?>
     <p class="recordings-empty">まだ録音はありません。中継が始まると、1 分ほどでここに出ます。</p>
@@ -78,6 +101,22 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
     $started = $clock($session['started_at'] ?? '');
     $ended = $status === 'recording' ? '' : $clock($session['ended_at'] ?? '');
     $playtexts = array_values(array_filter(gikai_live_events($id), static fn(array $event): bool => ($event['type'] ?? '') === 'playtext'));
+    // 録っている途中に聞けるのは、いまの part だけ。その part が録音の何秒目から始まるか。
+    $audioOffset = 0.0;
+    if (!$hasAudio) {
+        foreach (array_slice($parts, 0, -1) as $part) {
+            $audioOffset += (float)($part['duration'] ?? 0);
+        }
+    }
+    $playable = $hasAudio || $lastPart !== '';
+    $summary = gikai_live_summary($id);
+    $transcript = gikai_live_transcript($id);
+    $spoken = array_values(array_filter($transcript, static fn(array $line): bool =>
+        trim((string)($line['text'] ?? '')) !== '' || !empty($line['error'])));
+    $transcribedUntil = $transcript !== [] ? (float)$transcript[array_key_last($transcript)]['end'] : 0.0;
+    $transcribeState = gikai_live_transcribe_state($id);
+    $topics = is_array($summary['topics'] ?? null) ? $summary['topics'] : [];
+    $decisions = is_array($summary['decisions'] ?? null) ? $summary['decisions'] : [];
 ?>
         <article class="recording recording-<?php echo $h($status); ?>">
             <header class="recording-head">
@@ -99,11 +138,62 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
             <p class="recording-error"><?php echo $h($session['error']); ?></p>
 <?php endif; ?>
 <?php if ($hasAudio): ?>
-            <audio controls preload="none" src="<?php echo $h($audioUrl($id, 'audio.m4a')); ?>"></audio>
+            <audio controls preload="none" data-offset="0" src="<?php echo $h($audioUrl($id, 'audio.m4a')); ?>"></audio>
             <p class="recording-links"><a href="<?php echo $h($audioUrl($id, 'audio.m4a', true)); ?>">m4a を落とす</a></p>
 <?php elseif ($lastPart !== ''): ?>
             <p class="recording-note">録っている途中です。いまの区間（<?php echo $h($lastPart); ?>）を、ここまで聞けます。</p>
-            <audio controls preload="none" src="<?php echo $h($audioUrl($id, $lastPart)); ?>"></audio>
+            <audio controls preload="none" data-offset="<?php echo $h(round($audioOffset, 3)); ?>" src="<?php echo $h($audioUrl($id, $lastPart)); ?>"></audio>
+<?php endif; ?>
+<?php if ($transcribeState !== null && (int)($transcribeState['failures'] ?? 0) > 0): ?>
+            <p class="recording-error">書き起こしが止まっています（<?php echo $h((int)$transcribeState['failures']); ?> 回続けて失敗。次に試すのは <?php echo $h($clock($transcribeState['retry_at'] ?? '')); ?>）: <?php echo $h($transcribeState['last_error'] ?? ''); ?></p>
+<?php endif; ?>
+<?php if ($summary !== null && (($summary['headline'] ?? '') !== '' || ($summary['note'] ?? '') !== '')): ?>
+            <section class="recording-summary" aria-label="要約">
+                <p class="recording-summary-label"><?php echo !empty($summary['complete']) ? '要約' : $h('要約（中継中。録音の ' . gikai_live_format_position($summary['until'] ?? 0) . ' まで）'); ?></p>
+<?php if (($summary['headline'] ?? '') !== ''): ?>
+                <p class="recording-headline"><?php echo $h($summary['headline']); ?></p>
+<?php endif; ?>
+<?php if (($summary['overview'] ?? '') !== ''): ?>
+                <p><?php echo $h($summary['overview']); ?></p>
+<?php endif; ?>
+<?php if (($summary['note'] ?? '') !== ''): ?>
+                <p class="recording-note"><?php echo $h($summary['note']); ?></p>
+<?php endif; ?>
+<?php if ($topics !== []): ?>
+                <ol class="recording-topics">
+<?php foreach ($topics as $topic): ?>
+<?php if (!is_array($topic)) { continue; } ?>
+                    <li>
+                        <?php echo $seek($topic, $audioOffset, $playable); ?>
+                        <div>
+                            <p class="recording-topic-title"><?php echo $h($topic['title'] ?? ''); ?><?php if (!empty($topic['speakers']) && is_array($topic['speakers'])): ?><span class="recording-speakers"><?php echo $h(implode('、', array_map('strval', $topic['speakers']))); ?></span><?php endif; ?></p>
+                            <p><?php echo $h($topic['summary'] ?? ''); ?></p>
+                        </div>
+                    </li>
+<?php endforeach; ?>
+                </ol>
+<?php endif; ?>
+<?php if ($decisions !== []): ?>
+                <p class="recording-summary-label">決まったこと</p>
+                <ul class="recording-decisions">
+<?php foreach ($decisions as $decision): ?>
+                    <li><?php echo $h($decision); ?></li>
+<?php endforeach; ?>
+                </ul>
+<?php endif; ?>
+            </section>
+<?php endif; ?>
+<?php if ($spoken !== []): ?>
+            <details class="recording-transcript">
+                <summary>書き起こし（録音の <?php echo $h(gikai_live_format_position($transcribedUntil)); ?> まで、<?php echo count($spoken); ?> 区間）</summary>
+                <ol>
+<?php foreach ($spoken as $line): ?>
+                    <li><?php echo $seek($line, $audioOffset, $playable); ?><p><?php echo trim((string)($line['text'] ?? '')) !== '' ? $h($line['text']) : '<span class="recording-note">（音声が読めず、飛ばした）</span>'; ?></p></li>
+<?php endforeach; ?>
+                </ol>
+            </details>
+<?php elseif ($status === 'recording'): ?>
+            <p class="recording-note">書き起こしは、録音が 2 分半ほどたまると始まります。</p>
 <?php endif; ?>
 <?php if ($playtexts !== []): ?>
             <details class="recording-playtext">

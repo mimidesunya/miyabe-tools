@@ -77,7 +77,22 @@ if (getenv('MIYABE_PREVIEW_GIKAI_LIVE') === '1' && str_starts_with($path, '/gika
             if (stripos($line, 'X-Accel-Redirect: /_gikai_live/') === 0) {
                 header_remove('X-Accel-Redirect');
                 $file = gikai_live_root() . '/' . substr($line, strlen('X-Accel-Redirect: /_gikai_live/'));
-                header('Content-Length: ' . (string)filesize($file));
+                $size = (int)filesize($file);
+                header('Accept-Ranges: bytes');
+                // nginx と同じく Range に答える（無いと、ブラウザーは聞く位置を動かせない）。
+                if (preg_match('/^bytes=(\d*)-(\d*)$/', (string)($_SERVER['HTTP_RANGE'] ?? ''), $range) === 1 && $size > 0) {
+                    $first = $range[1] === '' ? max(0, $size - (int)$range[2]) : (int)$range[1];
+                    $last = ($range[1] === '' || $range[2] === '') ? $size - 1 : min((int)$range[2], $size - 1);
+                    http_response_code(206);
+                    header("Content-Range: bytes {$first}-{$last}/{$size}");
+                    header('Content-Length: ' . (string)($last - $first + 1));
+                    $handle = fopen($file, 'rb');
+                    fseek($handle, $first);
+                    echo fread($handle, $last - $first + 1);
+                    fclose($handle);
+                    break;
+                }
+                header('Content-Length: ' . (string)$size);
                 readfile($file);
             }
         }

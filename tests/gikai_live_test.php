@@ -54,6 +54,29 @@ check('置き場の外を指す名前は渡さない', gikai_live_file('14130/20
 check('置き場の外を指す id は渡さない', gikai_live_file('14130/../../etc/2026-12-08/room01-095800', 'audio.m4a', $root) === null);
 check('試しは渡さない', gikai_live_file('_test/2026-12-04/room00-105505', 'audio.m4a', $root) === null);
 
+$sessionDir = $root . '/14130/2026-12-08/room01-095800';
+file_put_contents($sessionDir . '/transcript.jsonl', implode("
+", [
+    json_encode(['start' => 0, 'end' => 125.5, 'at' => '2026-12-08T09:58:10.000+09:00', 'text' => 'ただいまから本会議を開きます。'], JSON_UNESCAPED_UNICODE),
+    json_encode(['start' => 125.5, 'end' => 140.0, 'text' => '', 'silent' => true]),
+    '{"start": 140.0, "end": null}',
+    '{壊れた行',
+]) . "
+");
+file_put_contents($sessionDir . '/summary.json', json_encode(['headline' => '本会議を開いた', 'until' => 140.0, 'complete' => true, 'topics' => []], JSON_UNESCAPED_UNICODE));
+file_put_contents($sessionDir . '/transcribe.json', json_encode(['failures' => 2, 'last_error' => 'HTTP 503']));
+$transcript = gikai_live_transcript('14130/2026-12-08/room01-095800', $root);
+check('書き起こしを読む（終わりの無い行・壊れた行は外す）', count($transcript) === 2 && $transcript[0]['text'] === 'ただいまから本会議を開きます。' && $transcript[1]['silent'] === true);
+check('要約を読む', (gikai_live_summary('14130/2026-12-08/room01-095800', $root)['headline'] ?? '') === '本会議を開いた');
+check('書き起こしの状態を読む', (gikai_live_transcribe_state('14130/2026-12-08/room01-095800', $root)['failures'] ?? 0) === 2);
+check('要約が無ければ null', gikai_live_summary('14130/2026-12-10/room03-100000', $root) === null);
+check('形の違う id の書き起こしは読まない', gikai_live_transcript('14130/2026-12-08/../room01-095800', $root) === [] && gikai_live_summary('../x/2026-12-08/room01-095800', $root) === null);
+check('書き起こしは渡さない（音声だけ）', gikai_live_file('14130/2026-12-08/room01-095800', 'transcript.jsonl', $root) === null);
+
+check('位置（時間あり）', gikai_live_format_position(3723.9) === '1:02:03');
+check('位置（分だけ）', gikai_live_format_position(125.5) === '2:05');
+check('位置（無い）', gikai_live_format_position(null) === '0:00');
+
 check('長さ（時間あり）', gikai_live_format_duration(3723.4) === '1時間02分03秒');
 check('長さ（分だけ）', gikai_live_format_duration(59.6) === '1分00秒');
 check('長さ（無い）', gikai_live_format_duration(null) === '—');

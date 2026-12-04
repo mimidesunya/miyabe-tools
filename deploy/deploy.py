@@ -1111,6 +1111,21 @@ services:
       - ./tools/gikai_live:/workspace/tools/gikai_live:ro
       - {shared_data_dir}/work/gikai-live:/data
 
+  gikai-live-transcribe:
+    build:
+      context: ./docker/gikai-live
+    image: miyabe-tools-gikai-live
+    restart: unless-stopped
+    init: true
+    user: "{gikai_live_uid}:{gikai_live_gid}"
+    cpus: "0.5"
+    stop_grace_period: 1m
+    command: ["python3", "tools/gikai_live/transcriber.py", "--data-root", "/data", "--config", "/config/config.json"]
+    volumes:
+      - ./tools/gikai_live:/workspace/tools/gikai_live:ro
+      - {shared_data_dir}/work/gikai-live:/data
+      - ./data/config.json:/config/config.json:ro
+
   mcp:
     build:
       context: .
@@ -1218,10 +1233,11 @@ volumes:
             "docker compose restart php && sleep 2 && "
             "docker compose up -d web log-pruner && docker compose restart web"
         )
-        # 議会中継の録音。像か設定が替わったときだけ作り直す（中継の最中に起こし直すと数秒抜ける。
-        # 5 分以内なら窓から取り戻す）。プログラムだけの変更は、録っていない間に自分で読み直す。
-        print("=== Starting council live recorder (gikai-live) ===")
-        ssh_exec(config, f"cd {dest_dir} && docker compose up -d --build gikai-live")
+        # 議会中継の録音と、その書き起こし・要約（同じ像）。像か設定が替わったときだけ作り直す（中継の最中に
+        # 起こし直すと数秒抜ける。5 分以内なら窓から取り戻す）。プログラムだけの変更は、手が空いたときに自分で読み直す。
+        # 書き起こしは OpenAI のキーを data/config.json から読み取り専用で読む。
+        print("=== Starting council live recorder and transcriber (gikai-live) ===")
+        ssh_exec(config, f"cd {dest_dir} && docker compose up -d --build gikai-live gikai-live-transcribe")
 
     if args.skip_prewarm:
         print("=== Skipping runtime cache prewarm ===")
