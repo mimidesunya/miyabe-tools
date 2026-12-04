@@ -66,7 +66,11 @@ docker compose -f docker-compose.scraping.yml restart scraper-gijiroku scraper-b
 python3 deploy/remote_exec.py deploy.json -- "cd ~/services/miyabe-tools && docker compose -p miyabe-tools-scraping -f docker-compose.scraping.yml ps"
 ```
 
-`scraper-beat` は 1 分ごとに dispatcher task を投げます。会議録 worker は最初にTSVの変更検出を行い、新たに許可された対象があれば即時に、それ以外は前回の完了から既定 6 時間以上経過したときに `run_gijiroku_cycle` を queue へ積みます。`run_gijiroku_cycle` は各自治体のスクレイプ完了後に `tools/search/build_opensearch_index.py --mode update --doc-type minutes --slug ...` を実行し、その自治体分だけ OpenSearch alias 上で差し替えます。
+`scraper-beat` は 1 分ごとに dispatcher task を投げます。会議録 worker は最初にTSVの変更検出を行い、新たに許可された対象があれば即時に、それ以外は前回の全体の周回から `CELERY_GIJIROKU_SCHEDULE_SECONDS`（本番は 24 時間）たったときに `run_gijiroku_cycle` を queue へ積みます。例規も同じです。
+
+「前回の全体の周回」は、自治体を絞らない周回を積んだ・始めた・終えた時刻で、`data/background_tasks/celery_full_cycles/<task>.json` に記録します。本文が空の自治体の取り直し（`sweep_empty_body`）など、自治体を絞った周回は数えません。以前は `data/background_tasks/<task>.json`（絞った周回でも書き換わる）で測っていたので、6 時間おきの取り直しが待ちを起き直し続け、会議録の全体の周回が 2026-11-03 から 1 か月走りませんでした。収集状況の頁（`/status/`）と `/api/task-status.php` の `full_cycle` に「全体の巡回」を出し、終わってから 3 日（始めて 7 日終わらない）なら警告にします。
+
+`run_gijiroku_cycle` は各自治体のスクレイプ完了後に `tools/search/build_opensearch_index.py --mode update --doc-type minutes --slug ...` を実行し、その自治体分だけ OpenSearch alias 上で差し替えます。
 
 即時に 1 サイクル走らせたい場合:
 

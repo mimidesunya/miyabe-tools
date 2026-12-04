@@ -126,17 +126,58 @@ def parse_status_timestamp(value: object) -> float | None:
     return None
 
 
-# state の finished/heartbeat/updated/started のうち最新時刻を返す。
-def latest_status_timestamp(task_name: str) -> float | None:
-    payload = load_background_task_status(task_name)
-    candidates: list[float] = []
-    for key in ("finished_at", "heartbeat_at", "updated_at", "started_at"):
-        parsed = parse_status_timestamp(payload.get(key))
-        if parsed is not None:
-            candidates.append(parsed)
-    if not candidates:
-        return None
-    return max(candidates)
+# 自治体を絞らない周回（全体の周回）の記録のパス。
+#
+# 周回の投入の判定はこれを見る。background_tasks/<task>.json は、自治体を
+# 絞った周回（本文が空の自治体の取り直しなど）でも書き換わる。以前はそちらを
+# 見ていたので、6 時間おきの取り直しが 24 時間の待ちを起き直し続け、会議録の
+# 全体の周回は 2026-11-03 から 1 か月走らなかった（TECH-20261204-006）。
+def full_cycle_path(task_name: str) -> Path:
+    return ROOT / "data" / "background_tasks" / "celery_full_cycles" / f"{task_name}.json"
+
+
+FULL_CYCLE_EVENTS = ("dispatched", "started", "finished")
+
+
+# 全体の周回の記録を読む。無い・壊れていれば空 dict。
+def load_full_cycle(task_name: str) -> dict:
+    path = full_cycle_path(task_name)
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+# 全体の周回を積んだ・始めた・終えた時刻を記録する。
+def mark_full_cycle(task_name: str, event: str, *, now: float | None = None) -> None:
+    if event not in FULL_CYCLE_EVENTS:
+        raise ValueError(f"unknown full cycle event: {event}")
+    path = full_cycle_path(task_name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = load_full_cycle(task_name)
+    payload["task"] = task_name
+    stamp = time.time() if now is None else now
+    payload[f"{event}_at"] = datetime.fromtimestamp(stamp, ZoneInfo(DEFAULT_TIMEZONE)).strftime(STATUS_TIME_FORMAT)
+    # 判定は別の worker が毎分読む。書きかけを読ませない。
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+# 全体の周回を最後に積んだ・始めた・終えた時刻のうち、いちばん新しいもの。
+# 積んだ時刻も入れるのは、積んでから worker が受け取るまでの間に毎分の判定が
+# もう 1 回積まないようにするため。
+def last_full_cycle_timestamp(task_name: str) -> float | None:
+    payload = load_full_cycle(task_name)
+    candidates = [
+        parsed
+        for parsed in (parse_status_timestamp(payload.get(f"{event}_at")) for event in FULL_CYCLE_EVENTS)
+        if parsed is not None
+    ]
+    return max(candidates) if candidates else None
 
 
 # 指定秒数後まで周期投入を抑制する retry marker を保存する。
@@ -305,13 +346,14 @@ def cycle_is_due(
     # 2. まだ生きている実行中タスクがあれば待つ
     # 3. レジストリ差分で新しい対象が許可されたら即時投入する
     # 4. 未完了が残っていれば短い周期、なければ通常周期で判定する
+    #    （時刻は全体の周回の記録で測る。絞った周回では起き直さない）
     if retry_marker_active(task_name):
         return False
     if task_is_running(task_name, stale_seconds=stale_seconds):
         return False
     if force_due:
         return True
-    latest = latest_status_timestamp(task_name)
+    latest = last_full_cycle_timestamp(task_name)
     if latest is None:
         return True
     due_seconds = schedule_seconds

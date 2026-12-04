@@ -4614,6 +4614,12 @@ function homepage_task_status_summary(
         'finished_at',
         $stateClass === 'task-summary-running'
     );
+    // 「完了」は自治体を絞った取り直しでも動く。全体を回り直しているかは別に出す。
+    $fullCycle = null;
+    if (in_array($taskKey, ['gijiroku', 'reiki'], true)) {
+        $fullCycle = background_task_full_cycle_state(background_task_full_cycle($taskKey));
+        $stats[] = ['label' => '全体の巡回', 'value' => $fullCycle['value'], 'warning' => $fullCycle['overdue']];
+    }
 
     return [
         'task_key' => $taskKey,
@@ -4623,6 +4629,7 @@ function homepage_task_status_summary(
         'state_label' => $stateLabel,
         'state_class' => $stateClass,
         'stats' => $stats,
+        'full_cycle' => $fullCycle,
         'index_summary' => homepage_task_status_index_summary_from_baseline(
             $taskKey,
             $taskStatus,

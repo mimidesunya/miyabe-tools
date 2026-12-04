@@ -1024,7 +1024,7 @@
                         <span class="${escapeHtml(summary?.state_class || '')}">${escapeHtml(summary?.state_label || '')}</span>
                     </div>
                     <div class="operation-stats">
-                        ${stats.map((stat) => `<span><b>${escapeHtml(stat.label || '')}</b>${escapeHtml(stat.value || '')}</span>`).join('')}
+                        ${stats.map((stat) => `<span${stat.warning === true ? ' class="operation-stat-warning"' : ''}><b>${escapeHtml(stat.label || '')}</b>${escapeHtml(stat.value || '')}</span>`).join('')}
                     </div>
                 </article>
             `.trim();

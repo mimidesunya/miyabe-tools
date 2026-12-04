@@ -10,6 +10,7 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 from deploy.scraper_runtime.celery.app import app, GIJIROKU_INDEX_QUEUE, NEWS_QUEUE, REIKI_INDEX_QUEUE
 from deploy.scraper_runtime.celery import index_enqueue
+from deploy.scraper_runtime.celery import runtime as celery_runtime
 
 
 TASK_CHOICES = {
@@ -87,6 +88,9 @@ def main() -> int:
             )
             return 0
     result = app.send_task(task_name, kwargs=kwargs, queue=queue_name)
+    if args.task in CYCLE_TASKS and not kwargs.get("name_filter"):
+        # 毎分の判定が、worker が受け取る前にもう 1 回積まないように。
+        celery_runtime.mark_full_cycle(args.task.removesuffix("-cycle"), "dispatched")
     print(
         json.dumps(
             {

@@ -528,6 +528,7 @@ def dispatch_gijiroku_cycle() -> dict[str, object]:
     ):
         return {"enqueued": False, "task": "gijiroku", "reason": "not_due"}
     result = app.send_task("deploy.scraper_runtime.celery.tasks.run_gijiroku_cycle", queue="gijiroku")
+    celery_runtime.mark_full_cycle("gijiroku", "dispatched")
     return {"enqueued": True, "task": "gijiroku", "task_id": result.id}
 
 
@@ -539,6 +540,7 @@ def dispatch_reiki_cycle() -> dict[str, object]:
     if not celery_runtime.cycle_is_due("reiki", schedule_seconds):
         return {"enqueued": False, "task": "reiki", "reason": "not_due"}
     result = app.send_task("deploy.scraper_runtime.celery.tasks.run_reiki_cycle", queue="reiki")
+    celery_runtime.mark_full_cycle("reiki", "dispatched")
     return {"enqueued": True, "task": "reiki", "task_id": result.id}
 
 
@@ -549,8 +551,12 @@ def run_gijiroku_cycle(
 ) -> dict[str, object]:
     # 実際の会議録スクレイピングを起動する Celery タスク。
     # 失敗時は retry marker を置き、beat からの重複投入も同じ待ち時間だけ抑える。
+    # 自治体を絞らない回だけを全体の周回として記録する（周回の待ちはこれで測る）。
+    full_cycle = not str(name_filter or "").strip()
     try:
         celery_runtime.clear_retry_marker("gijiroku")
+        if full_cycle:
+            celery_runtime.mark_full_cycle("gijiroku", "started")
         _recover_stale_metadata("gijiroku")
         _run_gijiroku_scrape_impl(
             retry_failed=bool(retry_failed),
@@ -558,6 +564,8 @@ def run_gijiroku_cycle(
             force=bool(force),
         )
         celery_runtime.clear_retry_marker("gijiroku")
+        if full_cycle:
+            celery_runtime.mark_full_cycle("gijiroku", "finished")
         return {"ok": True, "task": "gijiroku_cycle", "filter": str(name_filter or "")}
     except Exception as exc:
         delay_seconds = celery_runtime.env_int("SCRAPER_FAIL_SLEEP_SECONDS", 15 * 60, minimum=60)
@@ -593,8 +601,11 @@ def run_reiki_cycle(
 ) -> dict[str, object]:
     # 実際の例規集スクレイピングを起動する Celery タスク。
     # 会議録と同じ失敗時クールダウンで、連続失敗時の負荷を抑える。
+    full_cycle = not str(name_filter or "").strip()
     try:
         celery_runtime.clear_retry_marker("reiki")
+        if full_cycle:
+            celery_runtime.mark_full_cycle("reiki", "started")
         _recover_stale_metadata("reiki")
         _run_reiki_scrape_impl(
             retry_failed=bool(retry_failed),
@@ -602,6 +613,8 @@ def run_reiki_cycle(
             force=bool(force),
         )
         celery_runtime.clear_retry_marker("reiki")
+        if full_cycle:
+            celery_runtime.mark_full_cycle("reiki", "finished")
         return {"ok": True, "task": "reiki_cycle", "filter": str(name_filter or "")}
     except Exception as exc:
         delay_seconds = celery_runtime.env_int("SCRAPER_FAIL_SLEEP_SECONDS", 15 * 60, minimum=60)

@@ -69,6 +69,60 @@ function background_task_is_stale(array $taskStatus, int $staleSeconds = 900): b
     return (time() - $updatedAt) > $staleSeconds;
 }
 
+// 全体の周回（自治体を絞らない周回）が、終わってからこれだけたつと遅れとみなす。
+// 周回は 24 時間おき。会議録の全体の周回は 2026-11-03 から 1 か月走らず、
+// 誰も気づかなかった（TECH-20261204-006）。
+const BACKGROUND_TASK_FULL_CYCLE_OVERDUE_SECONDS = 3 * 24 * 60 * 60;
+// 始めたまま終わらないとき。全体の周回が 1 週間かかることはない。
+const BACKGROUND_TASK_FULL_CYCLE_STUCK_SECONDS = 7 * 24 * 60 * 60;
+
+// celery が書く全体の周回の記録（deploy/scraper_runtime/celery/runtime.py の full_cycle_path）。
+function background_task_full_cycle(string $task): array
+{
+    $task = basename(trim($task));
+    if ($task === '') {
+        return [];
+    }
+    $path = data_path('background_tasks/celery_full_cycles/' . $task . '.json');
+    if (!is_file($path)) {
+        return [];
+    }
+    $decoded = json_decode((string)@file_get_contents($path), true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+// 全体の周回の様子を、状況の頁の 1 行に直す。遅れていれば overdue。
+//
+// @return array{started_at: string, finished_at: string, running: bool, overdue: bool, value: string}
+function background_task_full_cycle_state(array $record, ?int $now = null): array
+{
+    $now ??= time();
+    $startedText = trim((string)($record['started_at'] ?? ''));
+    $finishedText = trim((string)($record['finished_at'] ?? ''));
+    $started = $startedText === '' ? null : app_parse_timestamp_tokyo_unix($startedText);
+    $finished = $finishedText === '' ? null : app_parse_timestamp_tokyo_unix($finishedText);
+    $running = $started !== null && ($finished === null || $started > $finished);
+    $state = [
+        'started_at' => $startedText,
+        'finished_at' => $finishedText,
+        'running' => $running,
+        'overdue' => true,
+        'value' => '記録なし',
+    ];
+    $age = static function (int $at) use ($now): string {
+        $days = intdiv(max(0, $now - $at), 86400);
+        return $days >= 1 ? "（{$days} 日前）" : '';
+    };
+    if ($running) {
+        $state['overdue'] = ($now - $started) > BACKGROUND_TASK_FULL_CYCLE_STUCK_SECONDS;
+        $state['value'] = substr($startedText, 0, 16) . ' から実行中' . $age($started);
+    } elseif ($finished !== null) {
+        $state['overdue'] = ($now - $finished) > BACKGROUND_TASK_FULL_CYCLE_OVERDUE_SECONDS;
+        $state['value'] = substr($finishedText, 0, 16) . ' に終了' . $age($finished);
+    }
+    return $state;
+}
+
 function background_task_item_progress_numbers(array $item): array
 {
     $currentRaw = $item['progress_current'] ?? null;

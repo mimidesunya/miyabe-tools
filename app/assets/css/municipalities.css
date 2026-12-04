@@ -345,6 +345,11 @@ a.source-note {
     color: var(--muted);
 }
 
+.operation-stats .operation-stat-warning,
+.operation-stats .operation-stat-warning b {
+    color: var(--bad);
+}
+
 .running-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
