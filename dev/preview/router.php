@@ -149,6 +149,14 @@ if (str_starts_with($path, '/api/')) {
     return true;
 }
 
+// /notes/<名前>/ は index.php?slug= へ（nginx の書き換えと同じ）。手元では下書き（draft: true）も出す。
+putenv('MIYABE_NOTES_SHOW_DRAFTS=1');
+if (preg_match('#^/notes/([a-z0-9][a-z0-9-]*)/?$#', $path, $m) === 1) {
+    $_GET['slug'] = $m[1];
+    require dirname(__DIR__, 2) . '/app/notes/index.php';
+    return true;
+}
+
 // /boards/<slug>/ は index.php?slug= へ（nginx の書き換えと同じ）。
 if (preg_match('#^/boards/([a-z0-9_-]+)/?$#', $path, $m) === 1) {
     $_GET['slug'] = $m[1];

@@ -780,6 +780,111 @@ mark {
     margin-top: 12px;
 }
 
+/* ---- 調査メモ（/notes/） ---- */
+
+.notes-crumb {
+    margin: 0 0 8px;
+    font-size: 0.875rem;
+}
+
+.notes-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
+.notes-draft {
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--wait-tint);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.notes-body {
+    display: grid;
+    gap: 12px;
+    padding: 8px 0 24px;
+    border-bottom: 1px solid var(--line);
+}
+
+.notes-body h2 {
+    margin: 20px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 1.1875rem;
+}
+
+.notes-body h2:first-child {
+    margin-top: 8px;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.notes-body h3 {
+    margin: 8px 0 0;
+    font-size: 1.0625rem;
+}
+
+.notes-body p,
+.notes-body ul,
+.notes-body ol {
+    margin: 0;
+}
+
+.notes-body table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.notes-body th,
+.notes-body td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.notes-body th {
+    background: var(--ground);
+    white-space: nowrap;
+}
+
+.notes-body td:first-child {
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.notes-list {
+    list-style: none;
+    padding-left: 0 !important;
+    gap: 0 !important;
+}
+
+.notes-list li {
+    display: grid;
+    gap: 4px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.notes-list li > a {
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+.notes-list li p {
+    margin: 0;
+}
+
+.notes-empty {
+    padding: 24px 0;
+}
+
 @media (min-width: 700px) {
     .docs-choice-grid {
         grid-template-columns: repeat(2, 1fr);

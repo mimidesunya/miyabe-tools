@@ -11,6 +11,7 @@
 - [gyosei.md](gyosei.md) — 行政文書（`/gyosei/`）。情報公開請求で得た文書を I:\行政文書 から選んで、PDF を画像にして作り直し、頁ごとの文字と一緒に置く。台帳 `tools/gyosei/publish.json`、本番への送り方、残り（検索・受付）
 - [gikai-live.md](gikai-live.md) — 議会中継の録音と書き起こし。JFIT の生中継から部屋ごとに音声だけを録る常駐の容器 `gikai-live`、録っている途中から gpt-transcribe で書き起こし gpt-6-luna で要約する `gikai-live-transcribe`（区間の切り方・費用・歯止め）、置き場の形、管理者だけが聞ける `/gikai-live/recordings/`
 - [mcp.md](mcp.md) — MCP 連携。`/mcp` エンドポイント、ツール定義、設定項目
+- [notes.md](notes.md) — 調査メモ（`/notes/`）。会議録などを調べて分かったことを短くまとめる記事。記事の置き場 `lib/notes/`、頭の欄、下書き、書き方の決まり（事実と指摘を分ける・実名は公人だけ）、公開の手順
 
 ## 設計・運用
 

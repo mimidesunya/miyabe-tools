@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+
+// 調査メモ（/notes/）。会議録などを調べて分かったことを、ときどき短くまとめて載せる。
+//
+// 記事は lib/notes/<名前>.md に 1 本ずつ置く。頭に「---」で挟んだ欄（title・date など）を書き、
+// その下に本文を Markdown で書く。書き方の決まりは doc/notes.md。
+// 本文の Markdown は、ここで扱う書き方（見出し・段落・箇条書き・表・注記・太字・リンク）だけを HTML にし、
+// それ以外の文字はすべてエスケープする。
+
+const NOTES_SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{0,80}$/';
+
+function notes_dir(): string
+{
+    $override = getenv('MIYABE_NOTES_DIR');
+    return is_string($override) && $override !== '' ? $override : __DIR__ . DIRECTORY_SEPARATOR . 'notes';
+}
+
+/** 下書き（draft: true）も出すか。手元の確かめ（dev/preview/router.php）だけが付ける。本番では出さない。 */
+function notes_show_drafts(): bool
+{
+    return getenv('MIYABE_NOTES_SHOW_DRAFTS') === '1';
+}
+
+function notes_h(?string $value): string
+{
+    return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * 頭の欄と本文に分ける。欄は「名前: 値」の 1 行ずつ。
+ *
+ * @return array{meta: array<string, string>, body: string}
+ */
+function notes_parse(string $text): array
+{
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    if (str_starts_with($text, "\u{FEFF}")) {
+        $text = substr($text, 3);
+    }
+    $meta = [];
+    if (preg_match('/^---\n(.*?)\n---\n?/s', $text, $m) === 1) {
+        foreach (explode("\n", $m[1]) as $line) {
+            if (preg_match('/^([a-z_]+):\s*(.*)$/', trim($line), $kv) === 1) {
+                $meta[$kv[1]] = trim($kv[2]);
+            }
+        }
+        $text = substr($text, strlen($m[0]));
+    }
+    return ['meta' => $meta, 'body' => $text];
+}
+
+/**
+ * 1 本を読む。無い・名前がおかしい・下書きで出さないときは null。
+ *
+ * @return array{slug: string, title: string, date: string, updated: string, place: string, municipality: string, summary: string, draft: bool, body: string}|null
+ */
+function notes_load(string $slug): ?array
+{
+    if (preg_match(NOTES_SLUG_PATTERN, $slug) !== 1) {
+        return null;
+    }
+    $file = notes_dir() . DIRECTORY_SEPARATOR . $slug . '.md';
+    if (!is_file($file)) {
+        return null;
+    }
+    $parsed = notes_parse((string)file_get_contents($file));
+    $meta = $parsed['meta'];
+    $note = [
+        'slug' => $slug,
+        'title' => (string)($meta['title'] ?? $slug),
+        'date' => (string)($meta['date'] ?? ''),
+        'updated' => (string)($meta['updated'] ?? ''),
+        'place' => (string)($meta['place'] ?? ''),
+        'municipality' => (string)($meta['municipality'] ?? ''),
+        'summary' => (string)($meta['summary'] ?? ''),
+        'draft' => in_array(strtolower((string)($meta['draft'] ?? '')), ['true', 'yes', '1'], true),
+        'body' => $parsed['body'],
+    ];
+    if ($note['draft'] && !notes_show_drafts()) {
+        return null;
+    }
+    return $note;
+}
+
+/**
+ * 載せる記事を新しい順に。
+ *
+ * @return list<array{slug: string, title: string, date: string, updated: string, place: string, municipality: string, summary: string, draft: bool, body: string}>
+ */
+function notes_all(): array
+{
+    $notes = [];
+    foreach (glob(notes_dir() . DIRECTORY_SEPARATOR . '*.md') ?: [] as $file) {
+        $note = notes_load(basename($file, '.md'));
+        if ($note !== null) {
+            $notes[] = $note;
+        }
+    }
+    usort($notes, static fn(array $a, array $b): int => [$b['date'], $b['slug']] <=> [$a['date'], $a['slug']]);
+    return $notes;
+}
+
+/** 2026-12-04 → 2026年12月4日。形が違えばそのまま。 */
+function notes_format_date(string $date): string
+{
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) !== 1) {
+        return $date;
+    }
+    return $m[1] . '年' . (int)$m[2] . '月' . (int)$m[3] . '日';
+}
+
+/** 行の中の書き方。太字（**…**）とリンク（[文字](URL)）だけ。URL は http(s) かサイト内（/ で始まる）に限る。 */
+function notes_render_inline(string $text): string
+{
+    $html = notes_h($text);
+    $html = preg_replace_callback(
+        '/\[([^\[\]]+)\]\(((?:https?:\/\/|\/)[^\s()]*)\)/u',
+        static function (array $m): string {
+            $external = !str_starts_with($m[2], '/');
+            return '<a href="' . $m[2] . '"' . ($external ? ' target="_blank" rel="noopener"' : '') . '>' . $m[1] . '</a>';
+        },
+        $html
+    ) ?? $html;
+    return preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $html) ?? $html;
+}
+
+/**
+ * 本文の Markdown を HTML にする。扱うのは次だけ。
+ * 「## 」「### 」の見出し、段落（続く行はそのままつなぐ。日本語の文なので空白を挟まない）、
+ * 「- 」の箇条書き、「1. 」の番号付き、「|」で始まる表（2 行目が区切りなら 1 行目を見出しにする）、
+ * 「> 」の注記。
+ */
+function notes_render_markdown(string $markdown): string
+{
+    $out = [];
+    $paragraph = [];
+    $list = null; // ['tag' => 'ul'|'ol', 'items' => list<string>]
+    $table = [];
+    $quote = [];
+
+    $flush = static function () use (&$out, &$paragraph, &$list, &$table, &$quote): void {
+        if ($paragraph !== []) {
+            $out[] = '<p>' . notes_render_inline(implode('', $paragraph)) . '</p>';
+            $paragraph = [];
+        }
+        if ($list !== null) {
+            $items = array_map(static fn(string $item): string => '<li>' . notes_render_inline($item) . '</li>', $list['items']);
+            $out[] = '<' . $list['tag'] . '>' . implode('', $items) . '</' . $list['tag'] . '>';
+            $list = null;
+        }
+        if ($table !== []) {
+            $rows = array_map(static fn(string $line): array => array_map('trim', explode('|', trim(trim($line), '|'))), $table);
+            $head = null;
+            if (count($rows) >= 2 && preg_match('/^:?-{1,}:?$/', $rows[1][0] ?? '') === 1) {
+                $head = $rows[0];
+                $rows = array_slice($rows, 2);
+            }
+            $html = '<div class="table-scroll"><table>';
+            if ($head !== null) {
+                $html .= '<thead><tr>' . implode('', array_map(static fn(string $cell): string => '<th scope="col">' . notes_render_inline($cell) . '</th>', $head)) . '</tr></thead>';
+            }
+            $html .= '<tbody>';
+            foreach ($rows as $cells) {
+                $html .= '<tr>' . implode('', array_map(static fn(string $cell): string => '<td>' . notes_render_inline($cell) . '</td>', $cells)) . '</tr>';
+            }
+            $out[] = $html . '</tbody></table></div>';
+            $table = [];
+        }
+        if ($quote !== []) {
+            $out[] = '<div class="docs-note">' . notes_render_inline(implode('', $quote)) . '</div>';
+            $quote = [];
+        }
+    };
+
+    foreach (preg_split('/\R/u', $markdown) ?: [] as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            $flush();
+            continue;
+        }
+        if (preg_match('/^(#{2,3})\s+(.+)$/u', $trimmed, $m) === 1) {
+            $flush();
+            $tag = strlen($m[1]) === 2 ? 'h2' : 'h3';
+            $out[] = '<' . $tag . '>' . notes_render_inline($m[2]) . '</' . $tag . '>';
+            continue;
+        }
+        if (str_starts_with($trimmed, '|')) {
+            if ($table === []) {
+                $flush();
+            }
+            $table[] = $trimmed;
+            continue;
+        }
+        if (preg_match('/^>\s?(.*)$/u', $trimmed, $m) === 1) {
+            if ($quote === []) {
+                $flush();
+            }
+            $quote[] = $m[1];
+            continue;
+        }
+        if (preg_match('/^(?:([-*])|\d+\.)\s+(.+)$/u', $trimmed, $m) === 1) {
+            $tag = $m[1] !== '' ? 'ul' : 'ol';
+            if ($list === null || $list['tag'] !== $tag) {
+                $flush();
+                $list = ['tag' => $tag, 'items' => []];
+            }
+            $list['items'][] = $m[2];
+            continue;
+        }
+        if ($list !== null || $table !== [] || $quote !== []) {
+            $flush();
+        }
+        $paragraph[] = $trimmed;
+    }
+    $flush();
+    return implode("\n", $out);
+}
