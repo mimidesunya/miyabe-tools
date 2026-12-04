@@ -40,6 +40,18 @@ services:
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
       PORT: 3000
 
+  # 議会中継の録音。手元ではふだん動かさない（`docker compose --profile gikai-live up gikai-live`）。
+  gikai-live:
+    build:
+      context: ./docker/gikai-live
+    image: miyabe-tools-gikai-live-local
+    restart: "no"
+    init: true
+    profiles: ["gikai-live"]
+    volumes:
+      - ./tools/gikai_live:/workspace/tools/gikai_live:ro
+      - ./work/gikai-live:/data
+
   php:
     build:
       context: .

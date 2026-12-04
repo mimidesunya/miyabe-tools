@@ -58,6 +58,38 @@ if (preg_match('#^/data/gyosei/([a-z0-9][a-z0-9-]*)/([0-9]{2,3}\.pdf)$#', $path,
     return true;
 }
 
+// 議会中継の録音の画面（/gikai-live/recordings/）は管理者だけが開ける。手元で確かめるときは
+// MIYABE_PREVIEW_GIKAI_LIVE=1 を付けて起動する。手元の data/config.json の最初の管理者としてログインした扱いにし、
+// 録音は MIYABE_GIKAI_LIVE_ROOT（無ければ work/gikai-live）から読む。nginx の X-Accel-Redirect の代わりに
+// ここでファイルを出す。このルーターは本番へ送らない（deploy は dev/ を同期しない）。
+if (getenv('MIYABE_PREVIEW_GIKAI_LIVE') === '1' && str_starts_with($path, '/gikai-live/recordings/')) {
+    require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'municipalities.php';
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+    $admins = load_config()['ADMIN_LINE_IDS'] ?? [];
+    $_SESSION['user'] = ['provider' => 'line', 'id' => (string)($admins[0] ?? ''), 'name' => 'プレビュー'];
+    if ($path === '/gikai-live/recordings/audio.php') {
+        ob_start();
+        require dirname(__DIR__, 2) . '/app/gikai-live/recordings/audio.php';
+        ob_end_clean();
+        foreach (headers_list() as $line) {
+            if (stripos($line, 'X-Accel-Redirect: /_gikai_live/') === 0) {
+                header_remove('X-Accel-Redirect');
+                $file = gikai_live_root() . '/' . substr($line, strlen('X-Accel-Redirect: /_gikai_live/'));
+                header('Content-Length: ' . (string)filesize($file));
+                readfile($file);
+            }
+        }
+        return true;
+    }
+    if ($path === '/gikai-live/recordings/' || $path === '/gikai-live/recordings/index.php') {
+        require dirname(__DIR__, 2) . '/app/gikai-live/recordings/index.php';
+        return true;
+    }
+    return false;
+}
+
 if (str_starts_with($path, '/api/')) {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
         http_response_code(405);

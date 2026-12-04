@@ -771,7 +771,7 @@ def sync_files(config, dest_dir, shared_data_dir, dry_run=False):
     # Ensure remote directories exist
     ssh_exec(
         config,
-        f"mkdir -p {dest_dir}/app {dest_dir}/lib {dest_dir}/domains {dest_dir}/nginx {dest_dir}/docker/php {dest_dir}/deploy/scraper_runtime {dest_dir}/tools {dest_dir}/data {dest_dir}/data/boards {dest_dir}/data/background_tasks {dest_dir}/data/municipalities {dest_dir}/work {dest_dir}/work/celery {shared_data_dir} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news"
+        f"mkdir -p {dest_dir}/app {dest_dir}/lib {dest_dir}/domains {dest_dir}/nginx {dest_dir}/docker/php {dest_dir}/deploy/scraper_runtime {dest_dir}/tools {dest_dir}/data {dest_dir}/data/boards {dest_dir}/data/background_tasks {dest_dir}/data/municipalities {dest_dir}/work {dest_dir}/work/celery {shared_data_dir} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news {shared_data_dir}/work/gikai-live"
     )
 
     # Use rsync for better handling of large number of files
@@ -1059,6 +1059,10 @@ fi
     # OpenSearch のデータ置き場は deploy.json の opensearch_data_dir で差し替えられる
     # （HDD の shared_data_dir から NVMe へ移すときは設定 1 行で切り替える）。
     opensearch_data_dir = str(config.get('opensearch_data_dir') or f"{shared_data_dir}/opensearch-data")
+    # 議会中継の録音（gikai-live）は、録った物を web・php が読めるよう、サーバーの利用者の uid:gid で書く
+    # （置き場 work は群 www-data・setgid なので、群は引き継がれる）。録音は管理者だけが
+    # /gikai-live/recordings/ から聞く。nginx は work を出さない。
+    gikai_live_uid, gikai_live_gid = remote_user_ids(config)
     # nginx のログは web が nginx-logs ボリュームへ日ごとに書き、log-pruner が30日以内に消す
     # （プライバシーポリシーの保存期間）。日ごとのアクセスログはワーカー（nginx ユーザー）が
     # 開くので、web は置き場所の持ち主を nginx にしてから起動する。
@@ -1093,6 +1097,19 @@ services:
     volumes:
       - ./nginx/prune-logs.sh:/prune-logs.sh:ro
       - nginx-logs:/var/log/nginx/site
+
+  gikai-live:
+    build:
+      context: ./docker/gikai-live
+    image: miyabe-tools-gikai-live
+    restart: unless-stopped
+    init: true
+    user: "{gikai_live_uid}:{gikai_live_gid}"
+    cpus: "0.5"
+    stop_grace_period: 2m
+    volumes:
+      - ./tools/gikai_live:/workspace/tools/gikai_live:ro
+      - {shared_data_dir}/work/gikai-live:/data
 
   mcp:
     build:
@@ -1201,6 +1218,10 @@ volumes:
             "docker compose restart php && sleep 2 && "
             "docker compose up -d web log-pruner && docker compose restart web"
         )
+        # 議会中継の録音。像か設定が替わったときだけ作り直す（中継の最中に起こし直すと数秒抜ける。
+        # 5 分以内なら窓から取り戻す）。プログラムだけの変更は、録っていない間に自分で読み直す。
+        print("=== Starting council live recorder (gikai-live) ===")
+        ssh_exec(config, f"cd {dest_dir} && docker compose up -d --build gikai-live")
 
     if args.skip_prewarm:
         print("=== Skipping runtime cache prewarm ===")

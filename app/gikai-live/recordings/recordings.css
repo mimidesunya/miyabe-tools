@@ -1,0 +1,128 @@
+/* 議会中継の録音（管理者だけの画面） */
+
+.recordings-empty {
+    color: var(--ink-soft);
+}
+
+.recordings-day {
+    margin-top: 28px;
+}
+
+.recordings-day h2 {
+    font-size: 1.1rem;
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-strong);
+}
+
+.recording {
+    display: grid;
+    gap: 8px;
+    padding: 14px 0 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.recording-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+
+.recording-head h3 {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.recording-status {
+    margin: 0;
+    font-size: 0.85rem;
+    padding: 1px 8px;
+    border-radius: var(--radius-small);
+    background: var(--off-tint);
+    color: var(--ink-soft);
+}
+
+.recording-recording .recording-status {
+    background: var(--bad-tint);
+    color: var(--bad);
+    font-weight: 700;
+}
+
+.recording-done .recording-status {
+    background: var(--ok-tint);
+    color: var(--ok);
+}
+
+.recording-failed .recording-status,
+.recording-error {
+    color: var(--bad);
+}
+
+.recording-title,
+.recording-note,
+.recording-error,
+.recording-links {
+    margin: 0;
+}
+
+.recording-note {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+}
+
+.recording-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.recording-facts div {
+    display: flex;
+    gap: 6px;
+}
+
+.recording-facts dt {
+    color: var(--muted);
+}
+
+.recording-facts dd {
+    margin: 0;
+}
+
+.recording audio {
+    width: 100%;
+    max-width: 560px;
+}
+
+.recording-playtext summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.recording-playtext ol {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.recording-playtext li {
+    display: grid;
+    grid-template-columns: 3.5em 1fr;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+
+.recording-playtext time {
+    color: var(--muted);
+}
+
+.recording-playtext pre {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: inherit;
+}
