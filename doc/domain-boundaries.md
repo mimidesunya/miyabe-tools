@@ -32,8 +32,10 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - 全国自治体コード、自治体名、都道府県
 - canonical slug とそのalias解決
 - 共通のサイトブランド・静的アセットURL生成
-- LINE ログインと管理者の判定（`ADMIN_LINE_IDS`）。管理者だけが開ける画面に限る（議会中継の録音
-  `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）。掲示場のユーザー DB には触らない
+- LINE ログインと管理者の判定（`ADMIN_LINE_IDS`）。ログインの入口とログイン後のポータル `/login/`
+  （全ページのヘッダーの右端からリンク）と、管理者だけが開ける画面に限る（議会中継の録音
+  `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）。掲示場のユーザー DB には触らない。
+  LINE から戻る先（`callback.php` の `login_return_path`）は、この二つだけを許す
 
 トップページから掲示場への独立リンクは置けますが、`/api/home.php` の自治体一覧には
 掲示場の機能・状態・集計を含めません。掲示場の一覧と操作は `/boards/` 以下で完結させます。

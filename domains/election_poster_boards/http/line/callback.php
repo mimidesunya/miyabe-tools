@@ -117,10 +117,10 @@ $_SESSION['user'] = [
     'avatar' => $picture,
 ];
 
-// 管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
+// ログインのポータル（/login/）や管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
 $returnPath = (string)($_SESSION['login_return_path'] ?? '');
 unset($_SESSION['login_return_path']);
-if ($returnPath === '/gikai-live/recordings/') {
+if (in_array($returnPath, ['/login/', '/gikai-live/recordings/'], true)) {
     header('Location: ' . $returnPath);
     exit;
 }

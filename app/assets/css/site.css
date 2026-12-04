@@ -262,6 +262,28 @@ svg {
     height: 24px;
 }
 
+/* ヘッダーの右端のログイン。スマホでは下の移動の帯に入れず（6 つで埋まっている）、ヘッダーに置く */
+.site-login {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.site-login:hover,
+.site-login[aria-current="page"] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
 /* 幅 360px 未満（一つ 60px 未満）は字を 10px にして、言葉を 1 行に収める */
 @media (max-width: 359px) {
     .site-nav a {
@@ -319,6 +341,35 @@ svg {
     .site-nav svg {
         width: 20px;
         height: 20px;
+    }
+
+    .site-nav {
+        margin-left: auto;
+    }
+}
+
+/* 移動の 6 つとログインの字が 1 行に収まらない幅では、ログインを印だけにし、すき間も詰める
+   （幅 860px・スクロールバーを引いて 842px に、名前 156・移動 約 600・印 42 が収まる） */
+@media (min-width: 860px) and (max-width: 979px) {
+    .site-header-inner {
+        gap: 8px;
+    }
+
+    .site-nav a {
+        padding-inline: 6px;
+    }
+
+    .site-login {
+        padding-inline: 10px;
+    }
+
+    .site-login span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 }
 

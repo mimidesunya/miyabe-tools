@@ -146,6 +146,11 @@ function site_render_header(string $current = ''): string
         . '    <div class="site-header-inner">' . "\n"
         . '        ' . site_render_brand('/') . "\n"
         . '        <nav class="site-nav" aria-label="サイト内の移動">' . $links . '</nav>' . "\n"
+        // ログインはだれにでも同じリンクにする（頁ごとにセッションを開かず、控えにも載せられる）。ログイン中かは /login/ で出す。
+        . '        <a class="site-login" href="/login/"' . ($current === 'login' ? ' aria-current="page"' : '') . '>'
+        . '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"'
+        . ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/>'
+        . '<path d="M5 19.5c1.2-3.5 3.8-5.5 7-5.5s5.8 2 7 5.5"/></svg><span>ログイン</span></a>' . "\n"
         . '    </div>' . "\n"
         . '</header>';
 }
