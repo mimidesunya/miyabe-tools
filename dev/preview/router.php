@@ -149,6 +149,19 @@ if (str_starts_with($path, '/api/')) {
     return true;
 }
 
+// 公開の書き起こしはログイン不要。id の形は lib/gikai_live.php と nginx に合わせる。
+if (preg_match('#^/gikai-live/([0-9A-Za-z-]+/[0-9]{4}-[0-9]{2}-[0-9]{2}/room[0-9]{2}-[0-9]{6})/?$#', $path, $m) === 1) {
+    $_GET['id'] = $m[1];
+    require dirname(__DIR__, 2) . '/app/gikai-live/index.php';
+    return true;
+}
+// php -S が不正な子パスでも親の index.php を返すのを防ぐ。
+if (str_starts_with($path, '/gikai-live/') && !str_starts_with($path, '/gikai-live/recordings/')
+    && !in_array($path, ['/gikai-live/', '/gikai-live/index.php', '/gikai-live/gikai-live.css'], true)) {
+    http_response_code(404);
+    return true;
+}
+
 // /notes/<名前>/ は index.php?slug= へ（nginx の書き換えと同じ）。手元では下書き（draft: true）も出す。
 putenv('MIYABE_NOTES_SHOW_DRAFTS=1');
 if (preg_match('#^/notes/([a-z0-9][a-z0-9-]*)/?$#', $path, $m) === 1) {

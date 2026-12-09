@@ -1,0 +1,38 @@
+.gikai-live-page {
+    overflow-wrap: anywhere;
+}
+
+.gikai-live-back,
+.gikai-live-jump {
+    margin-block: 12px;
+}
+
+.gikai-live-meta {
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.gikai-live-page .gikai-live-list,
+.gikai-live-page .gikai-live-transcript {
+    list-style: none;
+    padding-left: 0;
+    gap: 24px;
+}
+
+.gikai-live-list li,
+.gikai-live-transcript li,
+.gikai-live-topic {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.gikai-live-topic {
+    padding-block: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.gikai-live-text {
+    white-space: pre-line;
+}

@@ -167,6 +167,7 @@ function site_render_footer(): string
         . '<a href="/api-guide/">AIで調べる</a>'
         . '<a href="/status/">収集状況</a>'
         . '<a href="/notes/">調査メモ</a>'
+        . '<a href="/gikai-live/">議会中継の要約</a>'
         . '<a href="/support/">お問い合わせ</a>'
         . '<a href="/terms/">利用規約</a>'
         . '<a href="/privacy/">プライバシー</a>'

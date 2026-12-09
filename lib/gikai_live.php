@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * 議会中継の録音（tools/gikai_live/recorder.py が work/gikai-live に書く物）と、その書き起こし・要約
- * （transcriber.py が同じ置き場に足す物）を読む。管理者の画面（/gikai-live/recordings/）だけが使う。録音は配らない。
+ * （transcriber.py が同じ置き場に足す物）を読む。公開側は gikai_live_public.php を通す。録音は管理者だけに出す。
  *
  * 置き場: <root>/<団体>/<YYYY-MM-DD>/room<NN>-<HHMMSS>/{meta.json, events.jsonl, part-NNN.mp4|ts, audio.m4a,
  *         transcript.jsonl, summary.json, transcribe.json}
