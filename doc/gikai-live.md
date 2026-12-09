@@ -28,6 +28,7 @@
 - 東が 5 回続けて読めなければ西へ替える。番号は東西で違うので、配信の時刻（PROGRAM-DATE-TIME）で重ならない所から取る。
 - 頁の `playtext`（会議名と、いま話している人・項目）を 1 分ごとに見て、変わったら `events.jsonl` に書く。書き起こしで話者を付ける手がかりにする。
 - 頁から中継が消え、区切りが 45 秒増えなければ閉じる。頁では中継中なのに 10 分増えなくても閉じる。閉じたら ffmpeg で part をつないで `audio.m4a`（faststart）にする。part の形（入れ物・標本化）がそろっていれば写すだけ、違えば音声を作り直してつなぐ。
+- part が 1 本なら、まとめる前の形の確認（ffprobe）を省く。ffprobe・ffmpeg の時間切れは 900 秒。起動時には「まとめられない」で `failed` になった録音も、残っている part からまとめ直す。
 - 同じ日・同じ部屋・同じ会議名（`playtext` の 1 行目）の中継が 2 時間以内に再開したら（昼の休憩など）、同じ録音に続ける（`resumed`）。プロセスを起こし直したときも同じで、5 分以内なら抜けなく続く。
 - 空きが 2GB を切ったら新しく録り始めない。
 
@@ -49,7 +50,7 @@
 ## 書き起こしと要約（`tools/gikai_live/transcriber.py`）
 
 録音とは別の常駐（同じ像の容器 `gikai-live-transcribe`）。台帳で `"transcribe": true` の団体の録音だけを扱う（今は川崎市）。
-15 秒ごとに置き場を見て、録っている途中の物を先に、4 つまで並べて書き起こす。
+15 秒ごとに置き場を見て、録っている途中の物を先に、5 つまで並べて書き起こす。
 
 - **区間の切り方**: `segments.jsonl` から録音の中の時刻（秒、`audio.m4a` の位置と同じ）を組み、区切りのバイトを part から読み出して ffmpeg で 16 kHz・1 声にする。2 分半（`CHUNK_MAX`）たまったら、1〜2 分半の間で音のいちばん小さい 0.5 秒（息継ぎ・間）を探して切る（2 分に近い所ほど良い）。part が替わる所・区切りの番号が飛ぶ所（途切れ）では必ず切る。録音が閉じたら残りも書き起こす。
 - **書き起こし**: OpenAI の `gpt-transcribe`（1 分 $0.0045。1 時間 約 $0.27）に FLAC で送る。`languages` は `ja`。`prompt` に議会と部屋の名前・その時刻に中継の頁に出ていた文字（会議名・話している人）・直前の区間の終わり 200 字、`keywords` に頁の文字から拾った議員の名前と台帳の `keywords`。手がかりで断られたら（400）、手がかりなしでもう 1 度。2 分ぶんが 5 秒ほどで返るので、速報の遅れは 2〜3 分。
@@ -82,7 +83,8 @@ python tools/gikai_live/transcriber.py --session work/gikai-live/14130/2026-12-0
 
 - 容器 `gikai-live`（録る）と `gikai-live-transcribe`（書き起こす）。像は同じ（`docker/gikai-live/Dockerfile`、python:3.12-slim と ffmpeg）。本番の `docker-compose.yml`（`deploy/deploy.py` が作る）に入っていて、`deploy.py` のたびに `docker compose up -d --build gikai-live gikai-live-transcribe` する。像か設定が替わったときだけ作り直す。
 - プログラムは `tools/gikai_live` を読み取り専用で mount する。替わったら、手が空いたとき（録っている部屋が無い・書き起こしている録音が無い）に自分で起こし直す。
-- 置き場は HDD の `/mnt/big/miyabe-tools/work/gikai-live`（web・php からは `/var/www/work/gikai-live`）。サーバーの利用者の uid:gid で書く。
+- 置き場は `deploy.json` の `gikai_live_data_dir` で指定する。既定は `{shared_data_dir}/work/gikai-live`（本番では HDD の `/mnt/big/miyabe-tools/work/gikai-live`）。NVMe へ移すときは `/mnt/fast/services/miyabe-tools/gikai-live` を指定する。配備時に置き場を作り、群を `web_group`（既定 `www-data`）、権限を `2775` にする。サーバーの利用者の uid:gid で書く（本番の `miyabe` は `www-data` 群に所属）。
+- 録音・書き起こしの容器にはその置き場を `/data` として見せる。web・php には従来の `/var/www/work` の mount に重ねて `/var/www/work/gikai-live` を読み取り専用で見せる。nginx の `work` 非公開と、管理者だけが使える内部の音声配信は変えない。録音の CPU 上限は同時 5 部屋に備えて `1.0`（書き起こしは `0.5`）。
 - 止める合図（SIGTERM）を受けたら、録っている部屋を閉じて m4a にまとめてから終わる（`stop_grace_period` 2 分）。
 
 ```sh
@@ -90,6 +92,27 @@ docker compose logs -f gikai-live          # 見張りの様子
 docker compose logs -f gikai-live-transcribe   # 書き起こしの様子
 docker compose restart gikai-live          # 起こし直す（録っている最中なら 5 分以内に）
 ```
+
+### HDD から NVMe への移し替え（1 回だけの手作業）
+
+録音の無い時間に行う。配備処理は既存の録音を自動では移さない。
+
+1. サーバーの配備先（`docker-compose.yml` のある場所）で両方の容器を止め、停止を確認する。
+
+   ```sh
+   docker compose stop gikai-live gikai-live-transcribe
+   docker compose ps -a gikai-live gikai-live-transcribe
+   ```
+
+2. サーバーで新しい置き場を用意し、旧置き場の中身を写す。末尾の `/` を付け、録音だけでなく台帳・書き起こし・使用量の記録も全部写す。作成に管理者権限が要る場合は、先に新しい置き場を `miyabe` が書けるようにする。
+
+   ```sh
+   mkdir -p /mnt/fast/services/miyabe-tools/gikai-live
+   rsync -a /mnt/big/miyabe-tools/work/gikai-live/ /mnt/fast/services/miyabe-tools/gikai-live/
+   ```
+
+3. 手元の `deploy.json` に `"gikai_live_data_dir": "/mnt/fast/services/miyabe-tools/gikai-live"` を追加し、リポジトリのルートで `python deploy/deploy.py deploy.json` を実行する。新しい置き場の権限を整え、web・php・録音・書き起こしの mount を切り替える。
+4. 新しい置き場で録音・書き起こしが続き、管理者の `/gikai-live/recordings/` から以前の録音・要約が見え、音声を再生できることを確かめる。**旧置き場を消すのは、ユーザーが確認してから**。確認前は控えとして残す。
 
 手元では `docker compose --profile gikai-live up gikai-live gikai-live-transcribe`（`./work/gikai-live` に書く）。1 本だけ録って試すときは:
 

@@ -257,6 +257,44 @@ def test_load_sources_and_skip_rooms(tmp_path: Path, monkeypatch: pytest.MonkeyP
         r.load_sources(bad)
 
 
+def test_settle_failed_single_part_skips_input_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    directory = tmp_path / "14130" / "2026-12-09" / "room01-100000"
+    directory.mkdir(parents=True)
+    part = directory / "part-001.mp4"
+    part.write_bytes(b"recorded audio")
+    ended_at = "2026-12-09T16:00:00+09:00"
+    r.write_json(directory / "meta.json", {
+        "status": "failed", "error": "まとめられない: ffprobe timed out",
+        "ended_at": ended_at, "parts": [{"name": part.name}],
+    })
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        commands.append(command)
+        assert kwargs["timeout"] == 900
+        if command[0] == "ffmpeg":
+            assert command[command.index("-c:a") + 1] == "copy"
+            Path(command[-1]).write_bytes(b"finalized audio")
+            return subprocess.CompletedProcess(command, 0)
+        # 完成した m4a の長さだけを調べる。part の形を調べたら失敗する。
+        assert command[0] == "ffprobe"
+        assert command[command.index("-show_entries") + 1] == "format=duration"
+        assert command[-1] == str(directory / "audio.m4a")
+        return subprocess.CompletedProcess(command, 0, stdout="21600.0\n")
+
+    monkeypatch.setattr(r.subprocess, "run", fake_run)
+    r.settle_unfinished(tmp_path)
+    meta = r.read_json(directory / "meta.json")
+    assert meta["status"] == "done" and meta["error"] is None
+    assert meta["audio_duration"] == 21600.0 and meta["ended_at"] == ended_at
+    assert (directory / "audio.m4a").read_bytes() == b"finalized audio"
+    assert part.read_bytes() == b"recorded audio"
+    event = json.loads((directory / "events.jsonl").read_text(encoding="utf-8"))
+    assert event["type"] == "refinalize" and event["status"] == "done"
+    r.settle_unfinished(tmp_path)
+    assert [command[0] for command in commands] == ["ffmpeg", "ffprobe"]
+
+
 @pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None, reason="ffmpeg が無い")
 def test_finalize_audio_joins_parts(tmp_path: Path) -> None:
     def tone(name: str, seconds: int, rate: int, container: list[str]) -> None:

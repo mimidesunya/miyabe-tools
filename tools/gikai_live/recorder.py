@@ -342,7 +342,9 @@ def finalize_audio(directory: Path, meta: dict) -> float | None:
     tail = ["-movflags", "+faststart", "-f", "mp4", str(temporary)]
     # 入れ物と音声の形（符号・標本化・声の数）がそろっていれば、つないで写すだけ。配信先を替えたなどで
     # 違えば、音声を作り直してつなぐ（写すだけだと、つなぎ目で中身の並びが食い違って後ろが落ちる）。
-    kinds = {(Path(name).suffix, *probe_audio(directory / name)) for name in parts}
+    # part が 1 本ならそろえる相手が無いので調べない（6 時間の fMP4 は区切りが 1 万を超え、
+    # HDD が混むと ffprobe だけで 2 分を超えた。2026-12-09 の本会議）。
+    kinds = {(Path(name).suffix, *probe_audio(directory / name)) for name in parts} if len(parts) > 1 else {("",)}
     if len(kinds) == 1:
         listing = directory / "parts.txt"
         listing.write_text("".join(f"file '{name}'\n" for name in parts), encoding="utf-8")
@@ -360,7 +362,7 @@ def finalize_audio(directory: Path, meta: dict) -> float | None:
 def probe_audio(path: Path) -> tuple[str, ...]:
     result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
                              "stream=codec_name,sample_rate,channels", "-of", "csv=p=0", str(path)],
-                            capture_output=True, text=True, timeout=120)
+                            capture_output=True, text=True, timeout=FINALIZE_TIMEOUT_SECONDS)
     first = next((line for line in result.stdout.splitlines() if line.strip()), "")
     return tuple(first.strip().split(","))
 
@@ -368,7 +370,7 @@ def probe_audio(path: Path) -> tuple[str, ...]:
 def probe_duration(path: Path) -> float | None:
     try:
         result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                                check=True, capture_output=True, text=True, timeout=120)
+                                check=True, capture_output=True, text=True, timeout=FINALIZE_TIMEOUT_SECONDS)
         return round(float(result.stdout.strip()), 3)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -694,10 +696,25 @@ def discover(source: dict, busy: set[int] | frozenset[int] = frozenset()) -> lis
 
 
 def settle_unfinished(data_root: Path) -> None:
-    """前のプロセスが録っている途中で止まった録音を閉じる（続きは、また中継が見つかれば同じ置き場へ）。"""
+    """前のプロセスが録っている途中で止まった録音を閉じる（続きは、また中継が見つかれば同じ置き場へ）。
+    m4a にまとめられずに終わった録音も、ここでまとめ直す（part は残っている）。"""
     for directory in session_dirs(data_root):
         meta = read_json(directory / "meta.json")
-        if meta.get("status") not in ("recording", "finalizing"):
+        retry = meta.get("status") == "failed" and str(meta.get("error") or "").startswith("まとめられない")
+        if meta.get("status") not in ("recording", "finalizing") and not retry:
+            continue
+        if retry:
+            try:
+                duration = finalize_audio(directory, meta)
+                meta["audio_duration"] = duration
+                meta["status"] = "done" if duration is not None else "empty"
+                meta["error"] = None
+            except (OSError, subprocess.SubprocessError) as error:
+                meta["error"] = f"まとめられない: {error}"
+            meta["updated_at"] = iso(now_jst())
+            write_json(directory / "meta.json", meta)
+            append_jsonl(directory / "events.jsonl", {"at": iso(now_jst()), "type": "refinalize", "status": meta["status"]})
+            log(f"まとめ直した {directory} {meta['status']}")
             continue
         try:
             duration = finalize_audio(directory, meta)

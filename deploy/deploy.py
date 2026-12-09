@@ -612,6 +612,16 @@ if [ -d {shared_data_dir}/work ]; then find {shared_data_dir}/work -type f ! -pe
 """
     ssh_exec(config, permission_cmd)
 
+def ensure_remote_gikai_live_data_permissions(config, gikai_live_data_dir):
+    """Prepare the recorder directory even when shared-data maintenance is skipped."""
+    web_group = str(config.get('web_group', 'www-data')).strip() or 'www-data'
+    ssh_exec(config, f"""
+mkdir -p {gikai_live_data_dir}
+chgrp {web_group} {gikai_live_data_dir}
+chmod 2775 {gikai_live_data_dir}
+""")
+
+
 def ensure_remote_service_data_permissions(config, dest_dir):
     """Ensures service-local poster-board data remains writable."""
     web_group = str(config.get('web_group', 'www-data')).strip() or 'www-data'
@@ -771,7 +781,7 @@ def sync_files(config, dest_dir, shared_data_dir, dry_run=False):
     # Ensure remote directories exist
     ssh_exec(
         config,
-        f"mkdir -p {dest_dir}/app {dest_dir}/lib {dest_dir}/domains {dest_dir}/nginx {dest_dir}/docker/php {dest_dir}/deploy/scraper_runtime {dest_dir}/tools {dest_dir}/data {dest_dir}/data/boards {dest_dir}/data/background_tasks {dest_dir}/data/municipalities {dest_dir}/work {dest_dir}/work/celery {shared_data_dir} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news {shared_data_dir}/work/gikai-live"
+        f"mkdir -p {dest_dir}/app {dest_dir}/lib {dest_dir}/domains {dest_dir}/nginx {dest_dir}/docker/php {dest_dir}/deploy/scraper_runtime {dest_dir}/tools {dest_dir}/data {dest_dir}/data/boards {dest_dir}/data/background_tasks {dest_dir}/data/municipalities {dest_dir}/work {dest_dir}/work/celery {shared_data_dir} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news"
     )
 
     # Use rsync for better handling of large number of files
@@ -1059,8 +1069,11 @@ fi
     # OpenSearch のデータ置き場は deploy.json の opensearch_data_dir で差し替えられる
     # （HDD の shared_data_dir から NVMe へ移すときは設定 1 行で切り替える）。
     opensearch_data_dir = str(config.get('opensearch_data_dir') or f"{shared_data_dir}/opensearch-data")
+    # 録音も gikai_live_data_dir で NVMe などへ移せる。未指定なら従来の置き場を使う。
+    gikai_live_data_dir = str(config.get('gikai_live_data_dir') or f"{shared_data_dir}/work/gikai-live")
+    ensure_remote_gikai_live_data_permissions(config, gikai_live_data_dir)
     # 議会中継の録音（gikai-live）は、録った物を web・php が読めるよう、サーバーの利用者の uid:gid で書く
-    # （置き場 work は群 www-data・setgid なので、群は引き継がれる）。録音は管理者だけが
+    # （録音の置き場は群 web_group・setgid に整え、群を引き継ぐ）。録音は管理者だけが
     # /gikai-live/recordings/ から聞く。nginx は work を出さない。
     gikai_live_uid, gikai_live_gid = remote_user_ids(config)
     # nginx のログは web が nginx-logs ボリュームへ日ごとに書き、log-pruner が30日以内に消す
@@ -1082,6 +1095,7 @@ services:
       - {shared_data_dir}/reiki:/var/www/data/reiki
       - {shared_data_dir}/gijiroku:/var/www/data/gijiroku
       - {shared_data_dir}/work:/var/www/work
+      - {gikai_live_data_dir}:/var/www/work/gikai-live:ro
       - ./app:/var/www/html
       - ./lib:/var/www/lib
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
@@ -1105,11 +1119,11 @@ services:
     restart: unless-stopped
     init: true
     user: "{gikai_live_uid}:{gikai_live_gid}"
-    cpus: "0.5"
+    cpus: "1.0"
     stop_grace_period: 2m
     volumes:
       - ./tools/gikai_live:/workspace/tools/gikai_live:ro
-      - {shared_data_dir}/work/gikai-live:/data
+      - {gikai_live_data_dir}:/data
 
   gikai-live-transcribe:
     build:
@@ -1123,7 +1137,7 @@ services:
     command: ["python3", "tools/gikai_live/transcriber.py", "--data-root", "/data", "--config", "/config/config.json"]
     volumes:
       - ./tools/gikai_live:/workspace/tools/gikai_live:ro
-      - {shared_data_dir}/work/gikai-live:/data
+      - {gikai_live_data_dir}:/data
       - ./data/config.json:/config/config.json:ro
 
   mcp:
@@ -1156,6 +1170,7 @@ services:
       - {shared_data_dir}/gijiroku:/var/www/data/gijiroku
       - {shared_data_dir}/news:/var/www/data/news:ro
       - {shared_data_dir}/work:/var/www/work
+      - {gikai_live_data_dir}:/var/www/work/gikai-live:ro
       - ./app:/var/www/html
       - ./lib:/var/www/lib
       - ./domains:/var/www/domains:ro
