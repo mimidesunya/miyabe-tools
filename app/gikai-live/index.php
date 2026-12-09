@@ -5,16 +5,20 @@ require_once dirname(__DIR__, 2) . '/lib/site_assets.php';
 require_once dirname(__DIR__, 2) . '/lib/gikai_live_public.php';
 
 $h = 'gikai_live_public_h';
+$query = gikai_live_public_query($_GET['q'] ?? null);
+$isSearch = array_key_exists('q', $_GET);
+$hasTerms = gikai_live_public_terms($query) !== [];
 $isDetail = array_key_exists('id', $_GET);
 $id = is_string($_GET['id'] ?? null) ? $_GET['id'] : '';
 $session = $isDetail ? gikai_live_public_session($id) : null;
-$sessions = $isDetail ? ($session !== null ? [$session] : []) : gikai_live_public_sessions();
+$sessions = $isDetail ? ($session !== null ? [$session] : []) : gikai_live_public_sessions(null, $hasTerms);
+$results = $hasTerms ? gikai_live_public_search($sessions, $query) : null;
 $notFound = $isDetail && $session === null;
 if ($notFound) {
     http_response_code(404);
 }
 header('Content-Type: text/html; charset=utf-8');
-header('Cache-Control: ' . ($notFound ? 'public, max-age=60' : gikai_live_public_cache_control($sessions)));
+header('Cache-Control: ' . ($notFound ? 'public, max-age=60' : gikai_live_public_cache_control($sessions, $isSearch)));
 $title = $session !== null
     ? trim($session['council'] . ' ' . $session['room_label'] . ' ' . $session['title']) . ' の書き起こしと要約'
     : ($notFound ? '見つかりません' : '議会中継の書き起こしと要約');
@@ -33,7 +37,7 @@ foreach ($sessions as $item) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo $h($title . '｜自治体マップ'); ?></title>
     <?php echo site_render_page_meta($title, $description, $canonical); ?>
-    <?php if ($notFound): ?><meta name="robots" content="noindex"><?php endif; ?>
+    <?php if ($notFound || $isSearch): ?><meta name="robots" content="noindex"><?php endif; ?>
     <?php echo site_render_favicon_links(); ?>
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo $h(site_asset_url('gikai-live/gikai-live.css')); ?>">
@@ -50,6 +54,40 @@ foreach ($sessions as $item) {
         <?php endif; ?>
     </header>
     <?php echo gikai_live_public_notice(); ?>
+<?php if (!$notFound): ?>
+    <form method="get" action="<?php echo $h($canonical); ?>" class="gikai-live-search" role="search">
+        <label for="gikai-live-q"><?php echo $isDetail ? 'この会議の書き起こしと要約を探す' : '書き起こしと要約を探す'; ?></label>
+        <div class="gikai-live-search-controls">
+            <input type="search" id="gikai-live-q" name="q" maxlength="100" value="<?php echo $h($query); ?>" aria-describedby="gikai-live-search-help">
+            <button type="submit">検索</button>
+        </div>
+        <p id="gikai-live-search-help" class="gikai-live-meta">空白で区切ると、すべての言葉を含む区間を探します。100字まで。</p>
+    </form>
+    <?php if ($results !== null): ?>
+    <section class="docs-section" aria-labelledby="search-results">
+        <h2 id="search-results">「<?php echo $h($query); ?>」の検索結果</h2>
+        <p><?php echo $results['count']; ?>件（書き起こし <?php echo $results['transcript_count']; ?>区間・要約 <?php echo $results['summary_count']; ?>件） ／ <?php echo count($results['groups']); ?>会議</p>
+        <p class="gikai-live-meta">時刻は配信の日本時間です。分からない場合は録音内の位置を示します。</p>
+        <?php if ($results['truncated']): ?><p>結果が多いため、要約を含めて200件まで表示しています。言葉を足すと絞り込めます。</p><?php endif; ?>
+        <?php if ($results['count'] === 0): ?><p>一致する書き起こしや要約はありません。</p><?php endif; ?>
+        <?php foreach ($results['groups'] as $group): $meeting = $group['session']; ?>
+        <section class="gikai-live-topic">
+            <h3><a href="/gikai-live/<?php echo $h($meeting['id']); ?>/"><?php echo $h(gikai_live_public_clock($meeting['day'], 'Y年n月j日') . ' ' . trim($meeting['council'] . ' ' . $meeting['room_label'] . ' ' . $meeting['title'])); ?></a></h3>
+            <?php if ($meeting['updating']): ?><p class="gikai-live-meta"><?php echo $h(gikai_live_public_progress($meeting)); ?></p><?php endif; ?>
+            <ul class="gikai-live-list">
+            <?php foreach ($group['hits'] as $hit): ?>
+                <li>
+                    <p><a href="/gikai-live/<?php echo $h($meeting['id']); ?>/#<?php echo $h($hit['anchor']); ?>"><?php echo $hit['kind'] === 'summary' ? '要約' : '書き起こし'; ?><?php if ($hit['time'] !== ''): ?> ／ <?php echo $h($hit['time']); ?><?php endif; ?></a></p>
+                    <p class="gikai-live-text"><?php echo $hit['excerpt']; ?></p>
+                </li>
+            <?php endforeach; ?>
+            </ul>
+        </section>
+        <?php endforeach; ?>
+        <p><a href="<?php echo $h($canonical); ?>">検索を解除</a></p>
+    </section>
+    <?php endif; ?>
+<?php endif; ?>
 <?php if ($notFound): ?>
     <p>この書き起こしは見つかりません。<a href="/gikai-live/">一覧</a>から探してください。</p>
 <?php elseif ($session !== null): ?>
@@ -64,8 +102,8 @@ foreach ($sessions as $item) {
         <?php if (!$summary['complete'] || $session['updating']): ?><p class="gikai-live-meta">録音の<?php echo (int)floor($summary['until'] / 60); ?>分までの要約。あとで書き直されます。</p><?php endif; ?>
         <?php if ($summary['headline'] !== ''): ?><h3><?php echo $h($summary['headline']); ?></h3><?php endif; ?>
         <?php if ($summary['overview'] !== ''): ?><p class="gikai-live-text"><?php echo $h($summary['overview']); ?></p><?php endif; ?>
-        <?php foreach ($summary['topics'] as $topic): ?>
-        <section class="gikai-live-topic">
+        <?php foreach ($summary['topics'] as $topicIndex => $topic): ?>
+        <section id="summary-topic-<?php echo $topicIndex; ?>" class="gikai-live-topic">
             <p class="gikai-live-meta">配信時刻 <?php echo $h(gikai_live_public_time($topic)); ?></p>
             <h3><?php echo $h($topic['title']); ?></h3>
             <?php if ($topic['speakers'] !== []): ?><p>発言した人：<?php echo $h(implode('、', $topic['speakers'])); ?></p><?php endif; ?>
@@ -83,11 +121,11 @@ foreach ($sessions as $item) {
         <p>録音の<?php echo (int)floor($session['until'] / 60); ?>分まで。時刻は配信の日本時間です。時刻が分からない区間は録音内の位置を示します。声のない区間や読み取れなかった区間は省いています。</p>
         <ol class="gikai-live-transcript">
         <?php foreach ($session['transcript'] as $line): ?>
-            <li><p class="gikai-live-meta"><?php echo $h(gikai_live_public_time($line)); ?></p><p class="gikai-live-text"><?php echo $h($line['text']); ?></p></li>
+            <li id="<?php echo $h($line['anchor']); ?>"><p class="gikai-live-meta"><?php echo $h(gikai_live_public_time($line)); ?></p><p class="gikai-live-text"><?php echo $h($line['text']); ?></p></li>
         <?php endforeach; ?>
         </ol>
     </section>
-<?php else: ?>
+<?php elseif (!$hasTerms): ?>
     <?php if ($days === []): ?><p>まだ書き起こしはありません。</p><?php endif; ?>
     <?php foreach ($days as $day => $items): ?>
     <section class="docs-section">

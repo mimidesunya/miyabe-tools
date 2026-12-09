@@ -100,14 +100,7 @@ function gikai_live_read_jsonl(string $id, string $name, ?string $root = null): 
     if (!gikai_live_valid_id($id)) {
         return [];
     }
-    $rows = [];
-    foreach (@file(($root ?? gikai_live_root()) . '/' . $id . '/' . $name, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-        $row = json_decode($line, true);
-        if (is_array($row)) {
-            $rows[] = $row;
-        }
-    }
-    return $rows;
+    return gikai_live_cached_data(($root ?? gikai_live_root()) . '/' . $id . '/' . $name, true) ?? [];
 }
 
 /** @return array<string, mixed>|null */
@@ -116,8 +109,50 @@ function gikai_live_read_json(string $id, string $name, ?string $root = null): ?
     if (!gikai_live_valid_id($id)) {
         return null;
     }
-    $value = json_decode((string)@file_get_contents(($root ?? gikai_live_root()) . '/' . $id . '/' . $name), true);
-    return is_array($value) ? $value : null;
+    return gikai_live_cached_data(($root ?? gikai_live_root()) . '/' . $id . '/' . $name, false);
+}
+
+/** 更新時刻とサイズで読み直す。APCu が無ければ、このリクエスト内だけ保持する。 */
+function gikai_live_cached_data(string $path, bool $jsonl): ?array
+{
+    static $cache = [];
+    clearstatcache(true, $path);
+    $stat = @stat($path);
+    if ($stat === false) {
+        unset($cache[$path]);
+        return null;
+    }
+    $version = $stat['mtime'] . ':' . $stat['size'];
+    if (isset($cache[$path]) && $cache[$path]['version'] === $version) {
+        return $cache[$path]['data'];
+    }
+    $key = 'gikai-live:v1:' . sha1((realpath($path) ?: $path) . ':' . (int)$jsonl . ':' . $version);
+    $apcu = function_exists('apcu_enabled') && apcu_enabled();
+    $found = false;
+    $data = $apcu ? apcu_fetch($key, $found) : null;
+    if (!$found) {
+        $contents = @file_get_contents($path);
+        if ($contents === false) {
+            return null;
+        }
+        if ($jsonl) {
+            $data = [];
+            foreach (explode("\n", $contents) as $line) {
+                $row = json_decode($line, true);
+                if (is_array($row)) {
+                    $data[] = $row;
+                }
+            }
+        } else {
+            $value = json_decode($contents, true);
+            $data = is_array($value) ? $value : null;
+        }
+        if ($apcu) {
+            apcu_store($key, $data, 60);
+        }
+    }
+    $cache[$path] = ['version' => $version, 'data' => $data];
+    return $data;
 }
 
 /** 聞かせてよいファイルなら、置き場からの相対の道（<id>/<名前>）を返す。 */

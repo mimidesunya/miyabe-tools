@@ -156,6 +156,85 @@ check('要約なしでも途中の全文を読める', str_contains($render(['id
 foreach (['../x', '14130/2026-12-11/room04-100000', '14130/2026-12-11/room05-100000', '14130/2026-12-30/room01-100000', []] as $missing) {
     check('非公開・不正・存在しないidは404', $render(['id' => $missing])['status'] === 404);
 }
+
+check('検索語は100字まで、配列は受け付けない', mb_strlen(gikai_live_public_query(str_repeat('税', 101)), 'UTF-8') === 100 && gikai_live_public_query(['税']) === '');
+check('全角・半角の英数字と空白、大文字小文字をそろえる', gikai_live_public_terms("ＡｂＣ１２３　税\tABC123") === ['abc123', '税']);
+check('空白だけでは検索しない', gikai_live_public_terms(" 　\t\n") === []);
+$terms = gikai_live_public_terms('abc123 副市長');
+check('ANDは同じ区間にすべての語が必要', gikai_live_public_matches('副市長がＡＢＣ１２３を説明', $terms) && !gikai_live_public_matches('副市長のみ', $terms));
+check('幅をそろえて元の表記をmarkで囲みHTMLを逃がす', gikai_live_public_excerpt('前 <script>ＡＢＣ１２３</script> & "後"', ['abc123', '<script>']) === '前 <mark>&lt;script&gt;</mark><mark>ＡＢＣ１２３</mark>&lt;/script&gt; &amp; &quot;後&quot;');
+check('正規表現の記号は文字として探す', gikai_live_public_excerpt('税 C++ [x]', ['c++', '[x]']) === '税 <mark>C++</mark> <mark>[x]</mark>');
+$excerpt = gikai_live_public_excerpt(str_repeat('前', 100) . '副市長' . str_repeat('中', 200) . '納税' . str_repeat('後', 100), ['副市長', '納税']);
+check('離れたAND語も前後を短く抜き出す', str_contains($excerpt, '<mark>副市長</mark>') && str_contains($excerpt, '<mark>納税</mark>') && mb_strlen($excerpt, 'UTF-8') < 260 && str_starts_with($excerpt, '…') && str_ends_with($excerpt, '…'));
+
+$searchRows = [
+    ['start' => 0, 'end' => 120, 'at' => '2026-12-10T01:00:00Z', 'text' => '副市長がＡＢＣ１２３とふるさと納税を説明。<script>alert(1)</script>'],
+    ['start' => 120, 'end' => 121, 'text' => '副市長だけ'],
+    ['start' => 121, 'end' => 122, 'text' => 'ABC123だけ'],
+    ['start' => 122, 'end' => 123, 'text' => '声なし専用 副市長 ABC123', 'silent' => true],
+    ['start' => 123, 'end' => 124, 'text' => '失敗専用 副市長 ABC123', 'error' => 'PRIVATE_ERROR'],
+    ['start' => 124, 'end' => 125, 'text' => ''],
+    ['start' => 125.1, 'end' => 125.4, 'text' => '同じ秒'],
+    ['start' => 125.5, 'end' => 126, 'text' => '同じ秒'],
+];
+$writeTranscript($liveId, $searchRows);
+$searchSessions = gikai_live_public_sessions($root, true);
+$found = gikai_live_public_search($searchSessions, 'ＡｂＣ１２３　副市長');
+check('区間単位のAND・声なしと読めなかった区間を除く', $found['count'] === 1 && $found['transcript_count'] === 1 && $found['groups'][$liveId]['hits'][0]['anchor'] === 't-0');
+check('検索結果に配信の日本時間', $found['groups'][$liveId]['hits'][0]['time'] === '10:00:00');
+check('声なし・失敗の本文を検索しない', gikai_live_public_search($searchSessions, '声なし専用')['count'] === 0 && gikai_live_public_search($searchSessions, '失敗専用')['count'] === 0);
+check('非公開会議は検索しない', gikai_live_public_search($searchSessions, '委員会')['count'] === 1);
+$ordered = gikai_live_public_search(array_reverse($searchSessions), 'script');
+check('会議を新しい順にまとめる', array_keys($ordered['groups']) === ['14130/2026-12-11/room03-100000', $liveId]);
+$summaryHit = gikai_live_public_search($searchSessions, '本会議 市長');
+check('要約の見出しとあらましもANDで検索', $summaryHit['count'] === 1 && $summaryHit['summary_count'] === 1 && $summaryHit['groups'][$closedId]['hits'][0]['anchor'] === 'summary');
+$topicHit = gikai_live_public_search($searchSessions, '議案 市長 説明');
+check('要約の話題・話者・要旨を検索', $topicHit['summary_count'] === 1 && $topicHit['groups'][$closedId]['hits'][0]['anchor'] === 'summary-topic-0');
+check('空の検索は0件', gikai_live_public_search($searchSessions, '　')['count'] === 0);
+check('検索結果は完了会議だけでも60秒', gikai_live_public_cache_control([$closed], true) === 'public, max-age=60');
+$searchHtml = $render(['q' => 'abc123 副市長'])['html'];
+check('検索欄・件数・mark・区間リンクを表示', str_contains($searchHtml, 'name="q"') && str_contains($searchHtml, '1件（書き起こし 1区間・要約 0件）') && str_contains($searchHtml, '<mark>ＡＢＣ１２３</mark>') && str_contains($searchHtml, '/gikai-live/' . $liveId . '/#t-0'));
+check('検索頁はnoindex・注意を出す', str_contains($searchHtml, 'name="robots" content="noindex"') && str_contains($searchHtml, '公式の会議録ではありません') && str_contains($searchHtml, '誤りを含みます'));
+$attackHtml = $render(['q' => '<script>'])['html'];
+check('検索語と本文のscriptは実行されない', !str_contains($attackHtml, '<script>') && str_contains($attackHtml, 'value="&lt;script&gt;"') && str_contains($attackHtml, '<mark>&lt;script&gt;</mark>'));
+$quoteHtml = $render(['q' => '"><script>alert(1)</script>'])['html'];
+check('検索語は属性から抜け出さない', str_contains($quoteHtml, 'value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"'));
+$onlyMeeting = $render(['id' => $closedId, 'q' => '副市長'])['html'];
+check('個別頁ではその会議だけを探す', str_contains($onlyMeeting, '0件（') && str_contains($onlyMeeting, 'この会議の書き起こしと要約を探す'));
+$detailWithAnchors = $render(['id' => $liveId])['html'];
+check('同じ整数秒の区間でもアンカーを重ねない', str_contains($detailWithAnchors, 'id="t-125"') && str_contains($detailWithAnchors, 'id="t-125-2"'));
+check('要約のリンク先がある', str_contains($render(['id' => $closedId])['html'], 'id="summary-topic-0"'));
+check('検索で要約と分かる表示', str_contains($render(['q' => '市長 説明'])['html'], '/#summary-topic-0">要約 ／ 09:58:10'));
+
+$manyRows = [];
+for ($i = 0; $i < 201; $i++) {
+    $manyRows[] = ['start' => $i * 120, 'end' => ($i + 1) * 120, 'text' => '打ち切り用の税'];
+}
+$writeTranscript($liveId, $manyRows);
+$limited = gikai_live_public_search(gikai_live_public_sessions($root, true), '打ち切り用');
+check('201区間は200区間で打ち切る', $limited['count'] === 200 && count($limited['groups'][$liveId]['hits']) === 200 && $limited['truncated']);
+check('打ち切りを頁で知らせる', str_contains($render(['q' => '打ち切り用'])['html'], '200件まで表示しています'));
+$writeTranscript($liveId, array_slice($manyRows, 0, 200));
+$exact = gikai_live_public_search(gikai_live_public_sessions($root, true), '打ち切り用');
+check('ちょうど200区間は打ち切りではない', $exact['count'] === 200 && !$exact['truncated']);
+$capSessions = gikai_live_public_sessions($root, true);
+foreach ($capSessions as &$capSession) {
+    if ($capSession['id'] === $liveId) {
+        $capSession['transcript'] = array_slice($capSession['transcript'], 0, 199);
+        $capSession['summary']['headline'] = '打ち切り用の要約';
+    } elseif ($capSession['id'] === $closedId) {
+        $capSession['summary']['headline'] = '打ち切り用の古い要約';
+    }
+}
+unset($capSession);
+$combinedCap = gikai_live_public_search($capSessions, '打ち切り用');
+check('会議をまたいだ要約も上限200件に含める', $combinedCap['count'] === 200 && $combinedCap['transcript_count'] === 199 && $combinedCap['summary_count'] === 1 && $combinedCap['truncated']);
+$writeTranscript($liveId, [['start' => 0, 'end' => 1, 'text' => '更新前']]);
+touch($root . '/' . $liveId . '/transcript.jsonl', time() - 10);
+$beforeUpdate = gikai_live_transcript($liveId, $root);
+$writeTranscript($liveId, [['start' => 0, 'end' => 1, 'text' => '更新後']]);
+touch($root . '/' . $liveId . '/transcript.jsonl', time() - 5);
+check('同じサイズでもmtimeが替わればキャッシュを読み直す', $beforeUpdate[0]['text'] === '更新前' && gikai_live_transcript($liveId, $root)[0]['text'] === '更新後');
 putenv($previousRoot === false ? 'MIYABE_GIKAI_LIVE_ROOT' : 'MIYABE_GIKAI_LIVE_ROOT=' . $previousRoot);
 $_GET = [];
 

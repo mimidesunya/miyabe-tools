@@ -36,3 +36,35 @@
 .gikai-live-text {
     white-space: pre-line;
 }
+
+.gikai-live-search {
+    display: grid;
+    gap: 8px;
+    margin-block: 24px;
+}
+
+.gikai-live-search-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.gikai-live-search input {
+    flex: 1;
+    min-width: 0;
+}
+
+.gikai-live-search input,
+.gikai-live-search button {
+    padding: 8px;
+    font: inherit;
+}
+
+.gikai-live-page [id^="t-"],
+.gikai-live-page [id^="summary"] {
+    scroll-margin-top: 80px;
+}
+
+.gikai-live-page :target {
+    outline: 2px solid var(--line);
+    outline-offset: 4px;
+}

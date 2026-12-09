@@ -40,6 +40,13 @@ function gikai_live_public_session(string $id, ?string $root = null, ?array $met
         return null;
     }
     usort($transcript, static fn(array $a, array $b): int => $a['start'] <=> $b['start']);
+    $anchors = [];
+    foreach ($transcript as &$line) {
+        $anchor = 't-' . (int)floor($line['start']);
+        $anchors[$anchor] = ($anchors[$anchor] ?? 0) + 1;
+        $line['anchor'] = $anchor . ($anchors[$anchor] > 1 ? '-' . $anchors[$anchor] : '');
+    }
+    unset($line);
     $rawSummary = gikai_live_summary($id, $root) ?? [];
     $summary = [
         'headline' => gikai_live_public_text($rawSummary['headline'] ?? null),
@@ -79,14 +86,15 @@ function gikai_live_public_session(string $id, ?string $root = null, ?array $met
 }
 
 /** @return list<array<string, mixed>> */
-function gikai_live_public_sessions(?string $root = null): array
+function gikai_live_public_sessions(?string $root = null, bool $withTranscript = false): array
 {
     $items = [];
     foreach (gikai_live_sessions($root) as $meta) {
         $item = gikai_live_public_session($meta['id'], $root, $meta);
         if ($item !== null) {
-            // 一覧に全文を保持しない。
-            unset($item['transcript']);
+            if (!$withTranscript) {
+                unset($item['transcript']);
+            }
             $items[] = $item;
         }
     }
@@ -94,14 +102,146 @@ function gikai_live_public_sessions(?string $root = null): array
     return $items;
 }
 
-function gikai_live_public_cache_control(array $sessions): string
+function gikai_live_public_cache_control(array $sessions, bool $search = false): string
 {
+    if ($search) {
+        return 'public, max-age=60';
+    }
     foreach ($sessions as $session) {
         if ($session['updating']) {
             return 'public, max-age=60';
         }
     }
     return 'public, max-age=600';
+}
+
+/** 英数字と空白の幅をそろえる。文字数は変えず、抜粋は元の表記を残す。 */
+function gikai_live_public_normalize(string $text): string
+{
+    return strtolower(mb_convert_kana($text, 'as', 'UTF-8'));
+}
+
+function gikai_live_public_query(mixed $query): string
+{
+    if (!is_string($query)) {
+        return '';
+    }
+    return trim(mb_substr(mb_scrub($query, 'UTF-8'), 0, 100, 'UTF-8'));
+}
+
+/** @return list<string> */
+function gikai_live_public_terms(string $query): array
+{
+    return array_values(array_unique(preg_split('/\s+/u', trim(gikai_live_public_normalize(gikai_live_public_query($query))), -1, PREG_SPLIT_NO_EMPTY) ?: []));
+}
+
+function gikai_live_public_matches(string $text, array $terms): bool
+{
+    if ($terms === []) {
+        return false;
+    }
+    $normalized = gikai_live_public_normalize($text);
+    foreach ($terms as $term) {
+        if (!str_contains($normalized, $term)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** 各検索語の最初の一致の前後を抜き出す。HTML は必ず逃がしてから mark を足す。 */
+function gikai_live_public_excerpt(string $text, array $terms): string
+{
+    $normalized = gikai_live_public_normalize($text);
+    $length = mb_strlen($text, 'UTF-8');
+    $windows = [];
+    foreach ($terms as $term) {
+        $position = mb_strpos($normalized, $term, 0, 'UTF-8');
+        if ($position !== false) {
+            $windows[] = [max(0, $position - 35), min($length, $position + mb_strlen($term, 'UTF-8') + 65)];
+        }
+    }
+    if ($windows === []) {
+        return gikai_live_public_h(mb_substr($text, 0, 100, 'UTF-8')) . ($length > 100 ? '…' : '');
+    }
+    sort($windows);
+    $merged = [];
+    foreach ($windows as [$start, $end]) {
+        $last = count($merged) - 1;
+        if ($last >= 0 && $start <= $merged[$last][1]) {
+            $merged[$last][1] = max($merged[$last][1], $end);
+        } else {
+            $merged[] = [$start, $end];
+        }
+    }
+    usort($terms, static fn(string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+    $pattern = '/' . implode('|', array_map(static fn(string $term): string => preg_quote($term, '/'), $terms)) . '/u';
+    $html = $merged[0][0] > 0 ? '…' : '';
+    foreach ($merged as $index => [$start, $end]) {
+        if ($index > 0) {
+            $html .= '…';
+        }
+        $excerpt = mb_substr($text, $start, $end - $start, 'UTF-8');
+        $normalExcerpt = gikai_live_public_normalize($excerpt);
+        preg_match_all($pattern, $normalExcerpt, $matches, PREG_OFFSET_CAPTURE);
+        $cursor = 0;
+        foreach ($matches[0] as [$match, $byteOffset]) {
+            $offset = mb_strlen(substr($normalExcerpt, 0, $byteOffset), 'UTF-8');
+            $matchLength = mb_strlen($match, 'UTF-8');
+            $html .= gikai_live_public_h(mb_substr($excerpt, $cursor, $offset - $cursor, 'UTF-8'));
+            $html .= '<mark>' . gikai_live_public_h(mb_substr($excerpt, $offset, $matchLength, 'UTF-8')) . '</mark>';
+            $cursor = $offset + $matchLength;
+        }
+        $html .= gikai_live_public_h(mb_substr($excerpt, $cursor, null, 'UTF-8'));
+    }
+    return $html . ($merged[count($merged) - 1][1] < $length ? '…' : '');
+}
+
+/** public_sessions(..., true) または public_session の結果だけを渡す。上限は要約も含む。 */
+function gikai_live_public_search(array $sessions, string $query, int $limit = 200): array
+{
+    $terms = gikai_live_public_terms($query);
+    $result = ['groups' => [], 'count' => 0, 'transcript_count' => 0, 'summary_count' => 0, 'truncated' => false];
+    if ($terms === []) {
+        return $result;
+    }
+    $limit = max(1, min(200, $limit));
+    usort($sessions, static fn(array $a, array $b): int => strcmp($b['day'], $a['day']) ?: strcmp($b['started_at'], $a['started_at']));
+    foreach ($sessions as $session) {
+        $candidates = [];
+        foreach ($session['transcript'] as $line) {
+            $candidates[] = $line + ['kind' => 'transcript'];
+        }
+        $summary = $session['summary'];
+        $candidates[] = ['kind' => 'summary', 'anchor' => 'summary', 'text' => $summary['headline'] . "\n" . $summary['overview']];
+        foreach ($summary['topics'] as $index => $topic) {
+            $candidates[] = $topic + ['kind' => 'summary', 'anchor' => 'summary-topic-' . $index,
+                'text' => implode("\n", [$topic['title'], implode('、', $topic['speakers']), $topic['summary']])];
+        }
+        foreach ($candidates as $candidate) {
+            if (!gikai_live_public_matches($candidate['text'], $terms)) {
+                continue;
+            }
+            if ($result['count'] >= $limit) {
+                $result['truncated'] = true;
+                return $result;
+            }
+            $id = $session['id'];
+            if (!isset($result['groups'][$id])) {
+                $info = $session;
+                unset($info['transcript'], $info['summary']);
+                $result['groups'][$id] = ['session' => $info, 'hits' => []];
+            }
+            $result['groups'][$id]['hits'][] = [
+                'kind' => $candidate['kind'], 'anchor' => $candidate['anchor'],
+                'time' => isset($candidate['start']) ? gikai_live_public_time($candidate) : '',
+                'excerpt' => gikai_live_public_excerpt($candidate['text'], $terms),
+            ];
+            $result['count']++;
+            $result[$candidate['kind'] . '_count']++;
+        }
+    }
+    return $result;
 }
 
 function gikai_live_public_clock(string $value, string $format = 'H:i:s'): string
