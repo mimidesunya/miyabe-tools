@@ -341,23 +341,35 @@ def clock(value: object) -> str:
 
 
 def summary_input(meta: dict, lines: list[dict], events: list[dict], closed: bool) -> str:
+    """要約に渡す文。10 分ごとに作り直すので、前回の文がそのまま頭に残る（足すのは末尾だけ）ように組む。
+    OpenAI は同じ頭の入力を安く数える（キャッシュ）ので、作り直しの費用がおよそ 1 割になる。"""
     head = [
         f"会議: {meta.get('council') or ''} {meta.get('room_label') or ''}",
         f"中継の会議名: {meta.get('title') or ''}",
-        f"状態: {'終わった' if closed else '中継中（ここまでの分）'}",
         "",
-        "中継の画面に出ていた文字（出た時刻）:",
+        "書き起こし（[録音の秒] 配信の時刻: 文字）と、中継の画面に出ていた文字（〔画面〕配信の時刻: 文字）を時刻の順に:",
     ]
+    spoken = [line for line in lines if line.get("text")]
+    last = parse_time(spoken[-1].get("at")) if spoken else None
+    items: list[tuple[datetime, int, str]] = []
     seen: set[str] = set()
     for event in events:
         text = str(event.get("text") or "")
-        if event.get("type") == "playtext" and text not in seen:
-            seen.add(text)
-            head.append(f"[{clock(event.get('at'))}] " + " / ".join(line.strip() for line in text.splitlines() if line.strip())[:500])
-    head += ["", "書き起こし（[録音の秒] 配信の時刻: 文字）:"]
-    body = [f"[{int(line['start'])}] {clock(line.get('at'))}: {line['text']}" for line in lines if line.get("text")]
-    text = "\n".join(head + body)
-    return text if len(text) <= SUMMARY_MAX_CHARS else text[:SUMMARY_MAX_CHARS] + "\n（長すぎるので、ここで切った）"
+        moment = parse_time(event.get("at"))
+        # 書き起こしの最後より後の画面の文字は、次の回に回す（後から前に割り込ませない）
+        if event.get("type") != "playtext" or text in seen or moment is None or last is None or moment > last:
+            continue
+        seen.add(text)
+        flat = " / ".join(part.strip() for part in text.splitlines() if part.strip())[:500]
+        items.append((moment, 0, f"〔画面〕{clock(event.get('at'))}: {flat}"))
+    for line in spoken:
+        moment = parse_time(line.get("at")) or datetime.min.replace(tzinfo=last.tzinfo if last else None)
+        items.append((moment, 1, f"[{int(line['start'])}] {clock(line.get('at'))}: {line['text']}"))
+    items.sort(key=lambda item: (item[0], item[1]))
+    text = "\n".join(head + [item[2] for item in items])
+    if len(text) > SUMMARY_MAX_CHARS:
+        text = text[:SUMMARY_MAX_CHARS] + "\n（長すぎるので、ここで切った）"
+    return text + f"\n\n状態: {'終わった' if closed else '中継中（ここまでの分）'}"
 
 
 def summary_due(summary: dict, lines: list[dict], closed: bool, pending: bool) -> bool:
