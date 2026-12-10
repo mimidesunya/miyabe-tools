@@ -876,6 +876,40 @@ class _DateCandidate:
     source: str
 
 
+# ページの「更新日：2026年11月24日更新」のような、ページを直した日・載せた日。
+# 会議の日ではない。新居浜市の会議録ページは頭にこの行があり、すぐあとの目次に
+# 「出席議員」「開議」が並ぶので、開議行（+18）とみなされて本当の会議日
+# （「令和８年９月９日（水曜日）」）に勝っていた。候補にしない。
+_PAGE_STAMP_LEADS = ("更新日", "掲載日", "公開日")
+_PAGE_STAMP_TAILS = ("更新", "掲載", "公開")
+
+
+def _is_page_stamp_date(haystack: str, start: int, end: int) -> bool:
+    lead = _MARKER_SPACE_RE.sub("", haystack[max(0, start - 12) : start]).rstrip("：:")
+    if lead.endswith(_PAGE_STAMP_LEADS):
+        return True
+    tail = _MARKER_SPACE_RE.sub("", haystack[end : end + 6])
+    return tail.startswith(_PAGE_STAMP_TAILS)
+
+
+# 「令和８年」のように、月が続かない年だけの書き方。「令和6年度」は会計年度
+# なので見ない。
+BARE_ERA_YEAR_RE = re.compile(
+    r"(昭和|平成|令和)\s*([元\d０-９]+)\s*年(?!\s*度)(?!\s*[\d０-９]{1,2}\s*月)"
+)
+
+
+def _bare_era_year_in_head(raw_text: str) -> int | None:
+    """ページの頭に出る年だけの見出しの年。違う年が混じるなら使わない。"""
+    head = normalize_compatibility_forms(str(raw_text or "")[:6000])
+    years = {
+        year
+        for match in BARE_ERA_YEAR_RE.finditer(head)
+        if (year := era_to_gregorian(match.group(1), match.group(2))) is not None
+    }
+    return years.pop() if len(years) == 1 else None
+
+
 def _candidates_from_text(raw_text: str) -> list[_DateCandidate]:
     text = normalize_compatibility_forms(raw_text)
     found: list[_DateCandidate] = []
@@ -894,6 +928,8 @@ def _candidates_from_text(raw_text: str) -> list[_DateCandidate]:
     # 20 行で切ると、目次のあとに開議行が来る本文で日付が読めなかった。
     haystack = normalize_compatibility_forms(str(text or "")[:6000])
     for match in ERA_DATE_RE.finditer(haystack):
+        if _is_page_stamp_date(haystack, match.start(), match.end()):
+            continue
         add(
             era_to_gregorian(match.group(1), match.group(2)),
             int(to_ascii_digits(match.group(3))),
@@ -902,6 +938,8 @@ def _candidates_from_text(raw_text: str) -> list[_DateCandidate]:
             "era",
         )
     for match in WESTERN_DATE_RE.finditer(haystack):
+        if _is_page_stamp_date(haystack, match.start(), match.end()):
+            continue
         add(
             int(match.group(1)),
             int(to_ascii_digits(match.group(2))),
@@ -910,6 +948,8 @@ def _candidates_from_text(raw_text: str) -> list[_DateCandidate]:
             "western",
         )
     for match in ISO_DATE_RE.finditer(haystack):
+        if _is_page_stamp_date(haystack, match.start(), match.end()):
+            continue
         add(int(match.group(1)), int(match.group(2)), int(match.group(3)), None, "iso")
     return found
 
@@ -1024,6 +1064,8 @@ def _month_days_before_opening(text: str) -> set[tuple[int, int]]:
             lead = head[max(0, match.start() - 24) : match.start()]
             if any(word in lead for word in ("招集", "告示", "公示", "通知")):
                 continue
+            if _is_page_stamp_date(head, match.start(), match.end()):
+                continue
             tail = head[match.end() : match.end() + 60]
             squeezed = _MARKER_SPACE_RE.sub("", tail)
             # 「閉議」「散会」が続く日付は、その会議が終わった日である。
@@ -1088,7 +1130,13 @@ def extract_plausible_held_on(
     candidates.extend(filename_candidates)
     # ファイル名（URL を含む）が指す月日。題名と一致するなら、それが会議の日である。
     filename_month_days = {(c.month, c.day) for c in filename_candidates}
-    if expected_year is not None:
+    # 年ラベルにも題名にも年が無いときは、ページの頭にある年だけの見出し
+    # （パンくずの「令和８年」）を、題名の月日に付ける年にする。和泊町は題名が
+    # `９月９日（一般質問：…）` で年ラベルが「不明」、本文にも年つきの日付が無い。
+    # 更新日を候補から外したので、これが無いと開催日が空になる。
+    # 年の絞り込み（YEAR_LABEL_GAP）や加点には使わない。
+    title_year = expected_year if expected_year is not None else _bare_era_year_in_head(text)
+    if title_year is not None:
         seen = {(c.month, c.day) for c in candidates}
         for month, day in month_days_in_text(title):
             if (month, day) in seen:
@@ -1098,7 +1146,7 @@ def extract_plausible_held_on(
             # 2月20日 は 2025 年）。推測した年でそれを上書きしない。
             if (month, day) in filename_month_days:
                 continue
-            candidates.append(_DateCandidate(expected_year, month, day, None, "title"))
+            candidates.append(_DateCandidate(title_year, month, day, None, "title"))
             seen.add((month, day))
     opening_month_days = _month_days_before_opening(text)
 

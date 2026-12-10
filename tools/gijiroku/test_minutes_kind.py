@@ -139,6 +139,65 @@ class HeldOnWeekdayTest(unittest.TestCase):
         self.assertIsNone(held_on)
 
 
+class HeldOnPageStampTest(unittest.TestCase):
+    # 新居浜市の会議録ページは頭に「更新日：…更新」があり、すぐあとの目次に
+    # 「出席議員」「開議」が並ぶ。更新日が開議行とみなされ、会議日に勝っていた。
+    NIIHAMA_HEAD = (
+        "令和８年第４回新居浜市議会定例会会議録第３号\n"
+        "ページID：0171531\n"
+        "更新日：2026年11月24日更新\n"
+        "印刷用ページを表示する\n"
+        "目次\n議事日程\n本日の会議に付した事件\n出席議員\n欠席議員\n"
+        "開議（午前１０時００分）\n日程第１会議録署名議員の指名\n"
+        "本文\n"
+        "令和８年９月９日（水曜日）\n"
+        "議事日程第３号\n第１会議録署名議員の指名\n"
+        "午前１０時００分開議\n"
+    )
+
+    def test_page_update_date_is_not_the_meeting_date(self) -> None:
+        held_on = minutes_kind.extract_plausible_held_on(
+            self.NIIHAMA_HEAD,
+            title="令和８年第４回新居浜市議会定例会会議録 第３号",
+            year_label="令和8年",
+            filename="https://www.city.niihama.lg.jp/site/gikai/kaigiroku2026-4-3.html",
+            today=date(2026, 12, 9),
+        )
+        self.assertEqual(held_on, "2026-09-09")
+
+    def test_title_month_day_takes_the_year_from_the_breadcrumb(self) -> None:
+        # 和泊町: 年ラベルは「不明」、題名は月日だけ、本文に年つきの日付が無い。
+        # 年はパンくずの「令和８年」にしかない。
+        held_on = minutes_kind.extract_plausible_held_on(
+            "ホーム\n>\n議会議事録\n>\n令和８年\n>\n令和8年第3回定例会\n"
+            "> ９月９日（一般質問：中村むつ子議員）\n"
+            "更新日：2026年11月24日\nここから本文です。\n"
+            "再開午後1時30分\n○議長（永野利則）\n休憩前に引き続き会議を開きます。\n",
+            title="９月９日（一般質問：中村むつ子議員）",
+            year_label="不明",
+            filename="https://www.town.wadomari.lg.jp/gikai/r8_3_teirei/r8-3-10.html",
+            today=date(2026, 12, 9),
+        )
+        self.assertEqual(held_on, "2026-09-09")
+
+    def test_breadcrumb_with_two_years_is_not_used(self) -> None:
+        held_on = minutes_kind.extract_plausible_held_on(
+            "令和７年\n令和８年\n更新日：2026年11月24日\n",
+            title="９月９日",
+            year_label="不明",
+            today=date(2026, 12, 9),
+        )
+        self.assertIsNone(held_on)
+
+    def test_update_stamp_alone_gives_no_date(self) -> None:
+        held_on = minutes_kind.extract_plausible_held_on(
+            "更新日：2026年11月24日更新\n目次\n出席議員\n開議\n",
+            year_label="令和8年",
+            today=date(2026, 12, 9),
+        )
+        self.assertIsNone(held_on)
+
+
 class CleanPdfLabelTest(unittest.TestCase):
     def test_fullwidth_pdf_file_note_is_stripped(self) -> None:
         self.assertEqual(
