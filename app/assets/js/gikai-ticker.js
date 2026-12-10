@@ -55,7 +55,7 @@
         update(item, live) {
             this.link.href = item.url;
             this.link.querySelector('.gikai-ticker-label').textContent =
-                `${live ? '● 中継中' : '前回 ' + item.day} ${[item.room_label, item.title].filter(Boolean).join(' ')}`;
+                `${live ? '● 中継中' : '前回 ' + item.day} ${item.room_label || item.title}`;
             // 既存の文字や移動量を変えず、新しい区間（修正文を含む）だけ末尾へ足す。
             for (const line of item.lines) {
                 if (!this.seen.has(key(line))) this.append(line);

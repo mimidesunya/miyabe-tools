@@ -163,7 +163,7 @@ function gikai_live_public_ticker(array $latest): string
     $html = '<div class="gikai-ticker" data-gikai-ticker>'
         . '<div class="gikai-ticker-rows">';
     foreach ($items as $item) {
-        $label = ($live ? '● 中継中' : '前回 ' . $item['day']) . ' ' . trim($item['room_label'] . ' ' . $item['title']);
+        $label = ($live ? '● 中継中' : '前回 ' . $item['day']) . ' ' . ($item['room_label'] !== '' ? $item['room_label'] : $item['title']);
         $html .= '<a class="gikai-ticker-row" href="' . $h($item['url']) . '" data-id="' . $h($item['id'])
             . '" data-lines="' . $h(json_encode($item['lines'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) . '">'
             . '<span class="gikai-ticker-label">' . $h($label) . '</span>'
