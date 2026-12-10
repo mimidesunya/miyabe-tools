@@ -300,6 +300,7 @@ function gikai_live_public_search(array $sessions, string $query, int $limit = 2
             }
             $result['groups'][$id]['hits'][] = [
                 'kind' => $candidate['kind'], 'anchor' => $candidate['anchor'],
+                'start' => $candidate['start'] ?? null, 'at' => $candidate['at'] ?? '',
                 'time' => isset($candidate['start']) ? gikai_live_public_time($candidate) : '',
                 'excerpt' => gikai_live_public_excerpt($candidate['text'], $terms),
             ];

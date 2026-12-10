@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gikai_live.php';
 require_once dirname(__DIR__) . '/lib/gikai_live_public.php';
+require_once dirname(__DIR__) . '/lib/gikai_live_api.php';
 
 // 頁の描画も同じプロセスで確かめるので、HTTP ヘッダーより前の出力を控える。
 ob_start();
@@ -206,11 +207,76 @@ check('同じ整数秒の区間でもアンカーを重ねない', str_contains(
 check('要約のリンク先がある', str_contains($render(['id' => $closedId])['html'], 'id="summary-topic-0"'));
 check('検索で要約と分かる表示', str_contains($render(['q' => '市長 説明'])['html'], '/#summary-topic-0">要約 ／ 09:58:10'));
 
+// APIの検索は公開頁と同じ公開条件・AND・正規化。
+$apiSearch = gikai_live_api_search(['q' => 'ＡｂＣ１２３　副市長'], $root);
+check('APIのANDと正規化は公開頁と同じ', $apiSearch['total'] === 1 && $apiSearch['items'][0]['id'] === $liveId);
+check('APIの抜粋は原文のまま、markを付けない', $apiSearch['items'][0]['excerpt'] === $searchRows[0]['text']);
+check('APIの区間は開始秒・配信時刻・公開URLを返す', $apiSearch['items'][0]['start'] === 0.0
+    && $apiSearch['items'][0]['at'] === $searchRows[0]['at'] && $apiSearch['items'][0]['url'] === 'https://tools.miya.be/gikai-live/' . $liveId . '/#t-0');
+$apiSummary = gikai_live_api_search(['q' => '本会議 市長'], $root)['items'][0];
+check('APIは要約の見出しも含み時刻を創作しない', $apiSummary['kind'] === 'summary' && $apiSummary['start'] === null
+    && $apiSummary['at'] === '' && str_ends_with($apiSummary['url'], '/#summary'));
+$apiTopic = gikai_live_api_search(['q' => '議案 市長 説明'], $root)['items'][0];
+check('APIは話題に当たった場合も要約へのリンクと時刻を返す', $apiTopic['kind'] === 'summary'
+    && (float)$apiTopic['start'] === 0.0 && str_ends_with($apiTopic['url'], '/#summary-topic-0'));
+$sameSecond = gikai_live_api_search(['q' => '同じ秒', 'page' => 2, 'per_page' => 1], $root);
+check('APIはページ分割と同じ秒の連番を保つ', $sameSecond['total'] === 2 && count($sameSecond['items']) === 1
+    && $sameSecond['items'][0]['start'] === 125.5 && str_ends_with($sameSecond['items'][0]['url'], '#t-125-2'));
+check('APIの空結果と範囲外ページ', gikai_live_api_search(['q' => '存在しない専用語'], $root)['items'] === []
+    && gikai_live_api_search(['q' => '同じ秒', 'page' => 200], $root)['items'] === []);
+$apiFull = gikai_live_api_session(['id' => $liveId], $root);
+$apiCut = gikai_live_api_session(['id' => $liveId, 'max_chars' => 5], $root);
+check('APIは既定30000字で全行を返す', $apiFull['max_chars'] === 30000 && !$apiFull['truncated'] && count($apiFull['session']['lines']) === 5);
+check('APIは日本語を文字数で途中の行も切る', $apiCut['truncated'] && count($apiCut['session']['lines']) === 1
+    && $apiCut['session']['lines'][0]['text'] === mb_substr($searchRows[0]['text'], 0, 5, 'UTF-8'));
+$fullLength = array_sum(array_map(static fn(array $line): int => mb_strlen($line['text'], 'UTF-8'), $apiFull['session']['lines']));
+check('APIはちょうど上限ならtruncatedを付けない', !gikai_live_api_session(['id' => $liveId, 'max_chars' => $fullLength], $root)['truncated']);
+check('APIは0字なら要約だけ', gikai_live_api_session(['id' => $closedId, 'max_chars' => 0], $root)['session']['lines'] === []
+    && gikai_live_api_session(['id' => $closedId, 'max_chars' => 0], $root)['truncated']);
+$apiClosed = gikai_live_api_session(['id' => $closedId], $root);
+check('APIの会議状態と要約の公開項目', !$apiClosed['session']['live'] && $apiFull['session']['live']
+    && $apiClosed['session']['summary']['headline'] === $closed['summary']['headline']
+    && array_keys($apiClosed['session']['summary']) === ['headline', 'overview', 'topics', 'decisions']);
+$apiList = gikai_live_api_session(['limit' => 1], $root);
+check('APIはid省略で公開会議の新しい順の一覧', $apiList['total'] === count($searchSessions) && count($apiList['items']) === 1
+    && $apiList['items'][0]['id'] === $searchSessions[0]['id'] && !isset($apiList['items'][0]['lines']));
+$apiJson = json_encode([$apiSearch, $apiFull, $apiClosed, $apiList]);
+check('APIは内部の情報を出さない', !str_contains($apiJson, 'PRIVATE_') && !str_contains($apiJson, 'audio.m4a')
+    && !str_contains($apiJson, 'recordings/') && !str_contains($apiJson, 'events') && !str_contains($apiJson, 'usage'));
+check('APIの行は公開3項目だけ', array_keys($apiFull['session']['lines'][0]) === ['start', 'at', 'text']);
+
+// 入口のJSONとHTTPステータスも検証する。
+$apiRender = static function (string $action, array $query): array {
+    $_GET = $query;
+    http_response_code(200);
+    ob_start();
+    gikai_live_api_handle('gikai_live_api_' . $action);
+    $body = (string)ob_get_clean();
+    return ['status' => http_response_code(), 'payload' => json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
+};
+check('API入口は同じ検索結果をJSONで返す', $apiRender('search', ['q' => 'ＡｂＣ１２３　副市長'])['payload'] == $apiSearch);
+check('API入口は同じ会議をJSONで返す', $apiRender('session', ['id' => $closedId])['payload'] == $apiClosed);
+foreach ([[], ['q' => '　'], ['q' => ['税']], ['q' => '税', 'per_page' => 51], ['q' => '税', 'page' => 0]] as $badQuery) {
+    $bad = $apiRender('search', $badQuery);
+    check('API検索の不正な入力は400', $bad['status'] === 400 && $bad['payload']['status'] === 'invalid_request');
+}
+foreach (['../x', '', '14130%2F2026-12-10%2Froom03-100000', '14130/2026-12-10/room03-100000/audio.m4a'] as $badId) {
+    check('APIの不正なidは400', $apiRender('session', ['id' => $badId])['status'] === 400);
+}
+foreach ([['id' => []], ['max_chars' => 200001], ['max_chars' => -1], ['max_chars' => '1.5'], ['limit' => 51]] as $badQuery) {
+    check('API会議の不正な入力は400', $apiRender('session', $badQuery)['status'] === 400);
+}
+check('APIはemptyと無音だけの会議を404にする', $apiRender('session', ['id' => '14130/2026-12-11/room04-100000'])['status'] === 404
+    && $apiRender('session', ['id' => '14130/2026-12-11/room05-100000'])['status'] === 404);
+check('APIで公開されていない会議は404', $apiRender('session', ['id' => '14130/2026-01-01/room01-000000'])['status'] === 404);
+
 $manyRows = [];
 for ($i = 0; $i < 201; $i++) {
     $manyRows[] = ['start' => $i * 120, 'end' => ($i + 1) * 120, 'text' => '打ち切り用の税'];
 }
 $writeTranscript($liveId, $manyRows);
+$apiLimited = gikai_live_api_search(['q' => '打ち切り用', 'page' => 4, 'per_page' => 50], $root);
+check('API検索は200件で打ち切り4ページ目に50件', $apiLimited['total'] === 200 && $apiLimited['truncated'] && count($apiLimited['items']) === 50);
 $limited = gikai_live_public_search(gikai_live_public_sessions($root, true), '打ち切り用');
 check('201区間は200区間で打ち切る', $limited['count'] === 200 && count($limited['groups'][$liveId]['hits']) === 200 && $limited['truncated']);
 check('打ち切りを頁で知らせる', str_contains($render(['q' => '打ち切り用'])['html'], '200件まで表示しています'));
@@ -251,6 +317,8 @@ $otherMeta = ['status' => 'recording', 'started_at' => '2026-12-12T10:00:00+09:0
     'audio' => 'PRIVATE_AUDIO', 'last_error' => 'PRIVATE_ERROR', 'cost' => 'PRIVATE_COST'];
 $make($otherLiveId, $otherMeta, [], [['url' => 'PRIVATE_EVENT']]);
 $writeTranscript($otherLiveId, [['start' => 0, 'end' => 120, 'text' => '別の部屋の発言']]);
+$privateCheck = json_encode([gikai_live_api_search(['q' => '発言'], $root), gikai_live_api_session(['id' => $otherLiveId], $root), gikai_live_api_session([], $root)]);
+check('両APIと一覧はmetaの音声・失敗・費用とeventsを漏らさない', !str_contains($privateCheck, 'PRIVATE_'));
 $latest = gikai_live_public_latest($root);
 check('latestは中継中の部屋ごとに返しrecentはnull', array_column($latest['live'], 'id') === [$otherLiveId, $liveId] && $latest['recent'] === null);
 check('latestは発言のある最新6行を録音順で返す', array_column($latest['live'][1]['lines'], 'start') === [240.0, 360.0, 480.0, 600.0, 720.0, 840.0]);

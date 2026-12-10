@@ -105,6 +105,11 @@ if (getenv('MIYABE_PREVIEW_GIKAI_LIVE') === '1' && str_starts_with($path, '/gika
     return false;
 }
 
+// 公開の議会中継APIは公開頁と同じ手元の録音を読む。
+if (in_array($path, ['/api/gikai-live-search.php', '/api/gikai-live-session.php'], true)) {
+    return false;
+}
+
 if (str_starts_with($path, '/api/')) {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
         http_response_code(405);

@@ -146,6 +146,10 @@ python tools/gikai_live/recorder.py --data-root work/gikai-live --url "<m3u8 か
 - URL の書き換えは `nginx/default.conf` と `dev/preview/router.php`。手元では `.claude/launch.json` の `php-site`（管理者用の環境変数は不要）で開く。置き場は既定の `work/gikai-live`、または `MIYABE_GIKAI_LIVE_ROOT`。
 - 試験は `php tests/gikai_live_test.php`。本番への配備は別途、ユーザーの指示があってから。
 
+## MCP・公開API
+
+`search_council_live` と `get_council_live_session` で、公開頁と同じ書き起こし・要約を検索・取得できる。互換用のAPIは `/api/gikai-live-search.php`（`q`・`page`・`per_page`）と `/api/gikai-live-session.php`（`id`・`max_chars`、id省略で `limit` 件の一覧）。仕様と注意は [MCP連携](mcp.md#議会中継)。掲示板用の `latest.php` は変更しない。
+
 ## 最新の書き起こしと電光掲示板
 
 - `/gikai-live/latest.php` は `live`（公開できる中継の配列）と `recent`（中継が無い場合の最新の公開録音1件、それ以外は null）を返す。書き起こしが全く無い場合は `live: []`・`recent: null`。公開頁と同じく `empty`・発言本文の無い録音は除く。

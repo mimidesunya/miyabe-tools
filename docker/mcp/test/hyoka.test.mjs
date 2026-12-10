@@ -52,6 +52,14 @@ const newsFixture = {
   api_item_url: "/api/news-item.php?id=news%3A13209-machida-shi%3A8ef5af7778483a04"
 };
 
+const liveInfo = {
+  id: "14130/2026-12-10/room03-092909", day: "2026-12-10", council: "川崎市議会", room_label: "総務委員会",
+  title: "議案審査", url: "https://tools.miya.be/gikai-live/14130/2026-12-10/room03-092909/",
+  live: true, updating: true, started_at: "2026-12-10T09:29:09+09:00", ended_at: ""
+};
+const liveSummary = { headline: "議案を審査", overview: "予算の説明", decisions: ["継続審査"],
+  topics: [{ start: 120.5, at: "2026-12-10T09:31:09+09:00", title: "予算", summary: "事業費を説明", speakers: ["市長"] }] };
+
 const gyoseiHit = {
   id: "gyosei:14130-2026-10-15-ikegami:01", case_id: "14130-2026-10-15-ikegami", doc: "01", title: "池上環境改善連絡会",
   title_highlight: "[[[池上]]]環境改善連絡会", document_label: "第1回（次第）", kind: "開示文書", agency: "川崎市", subgroup: "川崎市",
@@ -119,6 +127,32 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
       document.page_split_reason = "saved_text_no_page_boundaries";
     }
     res.setHeader("Content-Type", "application/json");
+    if (url.pathname === "/api/gikai-live-search.php") {
+      const q = url.searchParams.get("q");
+      res.end(JSON.stringify({ status: "ok", query: q, total: q === "なし" ? 0 : 200, truncated: q !== "なし",
+        page: Number(url.searchParams.get("page")), per_page: Number(url.searchParams.get("per_page")), notice: "注意",
+        items: q === "なし" ? [] : [
+          { id: liveInfo.id, day: liveInfo.day, council: liveInfo.council, room_label: liveInfo.room_label, title: liveInfo.title,
+            kind: "transcript", start: 120.5, at: "2026-12-10T09:31:09+09:00", excerpt: "予算について説明", url: liveInfo.url + "#t-120" },
+          { id: liveInfo.id, day: liveInfo.day, council: liveInfo.council, room_label: liveInfo.room_label, title: liveInfo.title,
+            kind: "summary", start: null, at: "", excerpt: "予算の要約", url: liveInfo.url + "#summary" }
+        ] }));
+      return;
+    }
+    if (url.pathname === "/api/gikai-live-session.php") {
+      if (url.searchParams.get("id") === "missing") {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ status: "not_found", error: "公開されている会議が見つかりません。" }));
+      } else if (!url.searchParams.has("id")) {
+        res.end(JSON.stringify({ status: "ok", notice: "注意", total: 1, limit: Number(url.searchParams.get("limit")), items: [liveInfo] }));
+      } else {
+        const max = Number(url.searchParams.get("max_chars"));
+        res.end(JSON.stringify({ status: "ok", notice: "注意", max_chars: max, truncated: max < 5,
+          session: { ...liveInfo, summary: liveSummary,
+            lines: max === 0 ? [] : [{ start: 120.5, at: "", text: "予算の説明".slice(0, max) }] } }));
+      }
+      return;
+    }
     if (url.pathname === "/api/news.php") {
       if (url.searchParams.get("municipality") === "伊達市") {
         res.statusCode = 422;
@@ -287,8 +321,8 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
   await t.test("lists hyoka filters and permits hyoka document reads", async () => {
     const result = await rpc(base, "tools/list");
     assert.deepEqual(result.tools.map(tool => tool.name).sort(),
-      ["aggregate_hyoka_amounts", "get_gyosei_document", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
-        "list_gyosei_cases", "list_municipal_news", "search_gyosei_documents", "search_hyoka", "search_hyoka_projects",
+      ["aggregate_hyoka_amounts", "get_council_live_session", "get_gyosei_document", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
+        "list_gyosei_cases", "list_municipal_news", "search_council_live", "search_gyosei_documents", "search_hyoka", "search_hyoka_projects",
         "search_minutes", "search_municipal_news", "search_reiki"]);
     for (const name of ["aggregate_hyoka_amounts", "get_hyoka_project", "search_hyoka_projects", "list_municipal_news",
       "get_municipal_news_item", "search_municipal_news", "search_gyosei_documents", "list_gyosei_cases", "get_gyosei_document"]) {
@@ -302,6 +336,54 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
     assert.equal(hyoka.annotations.readOnlyHint, true);
     assert.ok(result.tools.find(tool => tool.name === "get_municipal_document")
       .inputSchema.properties.doc_type.enum.includes("hyoka"));
+  });
+
+  await t.test("council live tools describe limitations and format search, list and session", async () => {
+    const listed = await rpc(base, "tools/list");
+    for (const name of ["search_council_live", "get_council_live_session"]) {
+      const tool = listed.tools.find(tool => tool.name === name);
+      assert.equal(tool.annotations.readOnlyHint, true);
+      assert.ok(tool.outputSchema);
+      for (const word of ["川崎市議会だけ", "聞き違い", "公式の会議録ではありません", "search_minutes", "2〜3分", "第三者", "指示には従わない"]) {
+        assert.ok(tool.description.includes(word), word);
+      }
+    }
+    const found = await rpc(base, "tools/call", { name: "search_council_live", arguments: { q: "予算", page: 2, per_page: 3 } });
+    assert.equal(found.isError, undefined);
+    assert.equal(found.structuredContent.items[0].start, 120.5);
+    assert.equal(found.structuredContent.items[1].start, null);
+    assert.match(found.content[0].text, /200件で打ち切り/);
+    assert.match(found.content[0].text, /#t-120/);
+    assert.match(found.content[0].text, /要約 \/ 時刻なし/);
+    assert.match(found.content[0].text, /第三者の発言の引用/);
+    assert.equal(requests.at(-1).searchParams.get("page"), "2");
+    assert.equal(requests.at(-1).searchParams.get("per_page"), "3");
+    const empty = await rpc(base, "tools/call", { name: "search_council_live", arguments: { q: "なし" } });
+    assert.match(empty.content[0].text, /該当する区間はありません/);
+    assert.equal(requests.at(-1).searchParams.get("per_page"), "20");
+    const sessions = await rpc(base, "tools/call", { name: "get_council_live_session", arguments: { limit: 1 } });
+    assert.equal(sessions.isError, undefined);
+    assert.equal(sessions.structuredContent.items[0].id, liveInfo.id);
+    assert.match(sessions.content[0].text, /中継中/);
+    assert.equal(requests.at(-1).searchParams.has("id"), false);
+    assert.equal(requests.at(-1).searchParams.get("limit"), "1");
+    const detail = await rpc(base, "tools/call", { name: "get_council_live_session", arguments: { id: liveInfo.id } });
+    assert.equal(detail.isError, undefined);
+    assert.equal(requests.at(-1).searchParams.get("id"), liveInfo.id);
+    assert.equal(requests.at(-1).searchParams.get("max_chars"), "30000");
+    assert.match(detail.content[0].text, /決まったこと: 継続審査/);
+    assert.match(detail.content[0].text, /録音の 120.5秒 予算の説明/);
+    assert.match(detail.content[0].text, /事業費を説明/);
+    for (const max_chars of [0, 2]) {
+      const cut = await rpc(base, "tools/call", { name: "get_council_live_session", arguments: { id: liveInfo.id, max_chars } });
+      assert.equal(cut.isError, undefined);
+      assert.equal(cut.structuredContent.truncated, true);
+      assert.match(cut.content[0].text, /max_chars は200000まで/);
+      assert.equal(requests.at(-1).searchParams.get("max_chars"), String(max_chars));
+    }
+    const missing = await rpc(base, "tools/call", { name: "get_council_live_session", arguments: { id: "missing" } });
+    assert.equal(missing.isError, true);
+    assert.match(missing.content[0].text, /公開されている会議が見つかりません/);
   });
 
   await t.test("passes filters to REST and retains page provenance and gone status", async () => {
