@@ -75,7 +75,7 @@ function site_render_brand(string $href = '/'): string
         . '<a href="' . $brandHref . '" aria-label="自治体マップ トップへ"><img src="' . $mascotUrl . '" alt=""></a>'
         . '<span>'
         . '<a href="' . $brandHref . '"><strong>自治体マップ</strong></a>'
-        . '<small><a href="https://tatsuhiko.miya.be/" target="_blank" rel="noopener">宮部たつひこ</a></small>'
+        . '<small><a href="https://tatsuhiko.miya.be/" target="_blank" rel="noopener">宮部たつひこ＠川崎市</a></small>'
         . '</span>'
         . '</span>';
 }
@@ -172,7 +172,7 @@ function site_render_footer(): string
         . '<a href="/terms/">利用規約</a>'
         . '<a href="/privacy/">プライバシー</a>'
         . '</nav>' . "\n"
-        . '        <p class="site-footer-owner">運営: <a href="https://tatsuhiko.miya.be/" target="_blank" rel="noopener">宮部たつひこ</a></p>' . "\n"
+        . '        <p class="site-footer-owner">運営: <a href="https://tatsuhiko.miya.be/" target="_blank" rel="noopener">宮部たつひこ＠川崎市</a></p>' . "\n"
         . '    </div>' . "\n"
         . '</footer>';
 }

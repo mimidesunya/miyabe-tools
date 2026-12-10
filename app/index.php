@@ -251,6 +251,11 @@ $homeExamples = [
 
     <section class="section more-ways" aria-label="ほかの調べ方">
         <div class="more-way">
+            <h2>川崎市議会の中継の書き起こし</h2>
+            <p>川崎市議会のインターネット中継を、AI で書き起こして要約しています。中継中のものも、書き起こせた分から読めて、言葉で探せます。公式の会議録ではありません。</p>
+            <a class="button-quiet" href="/gikai-live/">書き起こしと要約を見る</a>
+        </div>
+        <div class="more-way">
             <h2>AIに調べてもらう</h2>
             <p>Claude や ChatGPT にこのサイトをつなぐと、「〇〇市の議会で、空き家について何が話されたか調べて」のように頼めます。</p>
             <a class="button-quiet" href="/api-guide/">つなぎ方を見る</a>
