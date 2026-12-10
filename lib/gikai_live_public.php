@@ -128,7 +128,10 @@ function gikai_live_public_latest(?string $root = null): array
             'title' => $session['title'], 'url' => '/gikai-live/' . $session['id'] . '/',
             'lines' => array_map(static fn(array $line): array => [
                 'start' => $line['start'], 'at' => $line['at'], 'text' => $line['text'],
-            ], array_slice($session['transcript'], -6)),
+            ], array_slice($session['transcript'], -6)) ?: [
+                // 始まったばかりで書き起こしがまだ無い会議も、掲示板に出す
+                ['start' => 0, 'at' => (string)($session['started_at'] ?? ''), 'text' => '書き起こしを待っています（2〜3 分遅れで出ます）'],
+            ],
         ];
     };
     $live = [];
@@ -141,29 +144,19 @@ function gikai_live_public_latest(?string $root = null): array
             $live[] = $project($session);
         }
     }
-    $recent = null;
-    if ($live === []) {
-        foreach ($metas as $meta) {
-            $session = gikai_live_public_session($meta['id'], $root, $meta);
-            if ($session !== null) {
-                $recent = $project($session);
-                break;
-            }
-        }
-    }
-    return ['live' => $live, 'recent' => $recent];
+    // 掲示板は開催中（中継中）の会議だけを全部出す。終わった会議は出さない（recent は互換のため null で残す）
+    return ['live' => $live, 'recent' => null];
 }
 
 /** SSR と JSON で同じ公開データを使う。動く文字は読み上げ対象から外す。 */
 function gikai_live_public_ticker(array $latest): string
 {
-    $live = $latest['live'] !== [];
-    $items = $live ? $latest['live'] : ($latest['recent'] === null ? [] : [$latest['recent']]);
+    $items = $latest['live'];
     $h = 'gikai_live_public_h';
-    $html = '<div class="gikai-ticker" data-gikai-ticker>'
+    $html = '<div class="gikai-ticker" data-gikai-ticker' . ($items === [] ? ' hidden' : '') . '>'
         . '<div class="gikai-ticker-rows">';
     foreach ($items as $item) {
-        $label = ($live ? '● 中継中' : '前回 ' . $item['day']) . ' ' . ($item['room_label'] !== '' ? $item['room_label'] : $item['title']);
+        $label = '● 中継中 ' . ($item['room_label'] !== '' ? $item['room_label'] : $item['title']);
         $html .= '<a class="gikai-ticker-row" href="' . $h($item['url']) . '" data-id="' . $h($item['id'])
             . '" data-lines="' . $h(json_encode($item['lines'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) . '">'
             . '<span class="gikai-ticker-label">' . $h($label) . '</span>'

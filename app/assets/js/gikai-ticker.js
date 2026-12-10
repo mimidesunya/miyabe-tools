@@ -52,10 +52,10 @@
             }
         }
 
-        update(item, live) {
+        update(item) {
             this.link.href = item.url;
             this.link.querySelector('.gikai-ticker-label').textContent =
-                `${live ? '● 中継中' : '前回 ' + item.day} ${item.room_label || item.title}`;
+                `● 中継中 ${item.room_label || item.title}`;
             // 既存の文字や移動量を変えず、新しい区間（修正文を含む）だけ末尾へ足す。
             for (const line of item.lines) {
                 if (!this.seen.has(key(line))) this.append(line);
@@ -118,8 +118,7 @@
             const data = await response.json();
             if (!Array.isArray(data.live) || !data.live.every(validItem)
                 || (data.recent !== null && !validItem(data.recent))) return;
-            const live = data.live.length > 0;
-            const items = live ? data.live : (data.recent ? [data.recent] : []);
+            const items = data.live; // 開催中の会議だけを全部出す
             for (const state of states) {
                 const container = state.board.querySelector('.gikai-ticker-rows');
                 for (const [id, row] of state.rows) {
@@ -142,8 +141,9 @@
                         row = new Row(link, item.lines);
                         state.rows.set(item.id, row);
                     }
-                    row.update(item, live);
+                    row.update(item);
                 }
+                state.board.hidden = !items.length;
                 state.board.querySelector('.gikai-ticker-note').hidden = !items.length;
                 state.board.querySelector('.gikai-ticker-toggle').hidden = !items.length;
             }

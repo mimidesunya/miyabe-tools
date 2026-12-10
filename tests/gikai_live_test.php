@@ -343,8 +343,8 @@ file_put_contents($root . '/' . $liveId . '/meta.json', json_encode(['status' =>
 $otherMeta['status'] = 'done';
 file_put_contents($root . '/' . $otherLiveId . '/meta.json', json_encode($otherMeta));
 $recent = gikai_live_public_latest($root);
-check('中継中が無いときは最新の公開録音1件をrecentに返す', $recent['live'] === [] && $recent['recent']['id'] === $otherLiveId);
-check('前回は日付と会議名を出す', str_contains(gikai_live_public_ticker($recent), '前回 2026-12-12') && !str_contains(gikai_live_public_ticker($recent), '● 中継中'));
+check('中継中が無いときは終わった会議を出さない', $recent === ['live' => [], 'recent' => null]);
+check('中継中が無いときは掲示板を隠す', str_contains(gikai_live_public_ticker($recent), 'data-gikai-ticker hidden') && !str_contains(gikai_live_public_ticker($recent), '前回'));
 check('公開録音が無ければ空配列とnull', gikai_live_public_latest($root . '/missing') === ['live' => [], 'recent' => null]);
 check('空の掲示板も後から中継を読み込める', str_contains(gikai_live_public_ticker(['live' => [], 'recent' => null]), 'data-gikai-ticker'));
 putenv($previousRoot === false ? 'MIYABE_GIKAI_LIVE_ROOT' : 'MIYABE_GIKAI_LIVE_ROOT=' . $previousRoot);
