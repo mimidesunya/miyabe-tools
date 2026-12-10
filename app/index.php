@@ -155,6 +155,30 @@ $homeExamples = [
     </div>
     </div>
 
+    <section class="section home-kawasaki" aria-labelledby="home-kawasaki-title">
+        <div class="section-head">
+            <h2 id="home-kawasaki-title">川崎市</h2>
+            <p>このサイトは川崎市から始めました。川崎市は、ほかの自治体より多くのことを載せています。</p>
+        </div>
+        <div class="home-kawasaki-ways">
+            <div class="more-way">
+                <h3>議会の中継の書き起こし</h3>
+                <p>川崎市議会のインターネット中継を、AI で書き起こして要約しています。中継中のものも、書き起こせた分から読めて、言葉で探せます。公式の会議録ではありません。</p>
+                <a class="button-quiet" href="/gikai-live/">書き起こしと要約を見る</a>
+            </div>
+            <div class="more-way">
+                <h3>議会の会議録</h3>
+                <p>川崎市議会の会議録から、議会で話されたことを探せます。</p>
+                <a class="button-quiet" href="/search/?slug=14130-kawasaki-shi">川崎市の会議録を探す</a>
+            </div>
+            <div class="more-way">
+                <h3>選挙ポスター掲示場の地図</h3>
+                <p>市内 1,326 か所の掲示場を地図で見られます（2026 年 2 月の衆院選で市が公表した一覧）。</p>
+                <a class="button-quiet" href="/boards/?slug=14130-kawasaki-shi">掲示場の地図を開く</a>
+            </div>
+        </div>
+    </section>
+
     <?php if ($homeNews !== null): ?>
     <section class="section news-latest" aria-labelledby="home-news-title" data-home-news>
         <div class="section-head">
@@ -250,11 +274,6 @@ $homeExamples = [
     </section>
 
     <section class="section more-ways" aria-label="ほかの調べ方">
-        <div class="more-way">
-            <h2>川崎市議会の中継の書き起こし</h2>
-            <p>川崎市議会のインターネット中継を、AI で書き起こして要約しています。中継中のものも、書き起こせた分から読めて、言葉で探せます。公式の会議録ではありません。</p>
-            <a class="button-quiet" href="/gikai-live/">書き起こしと要約を見る</a>
-        </div>
         <div class="more-way">
             <h2>AIに調べてもらう</h2>
             <p>Claude や ChatGPT にこのサイトをつなぐと、「〇〇市の議会で、空き家について何が話されたか調べて」のように頼めます。</p>

@@ -889,13 +889,30 @@
     color: var(--ink-soft);
 }
 
+.home-kawasaki-ways {
+    display: grid;
+    gap: 24px;
+}
+
+.home-kawasaki-ways h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+@media (min-width: 860px) {
+    .home-kawasaki-ways {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+    }
+}
+
 .home-boards-note {
     margin-top: 28px;
 }
 
 @media (min-width: 860px) {
     .more-ways {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 32px;
     }
 }
