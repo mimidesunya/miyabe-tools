@@ -157,7 +157,7 @@ if (preg_match('#^/gikai-live/([0-9A-Za-z-]+/[0-9]{4}-[0-9]{2}-[0-9]{2}/room[0-9
 }
 // php -S が不正な子パスでも親の index.php を返すのを防ぐ。
 if (str_starts_with($path, '/gikai-live/') && !str_starts_with($path, '/gikai-live/recordings/')
-    && !in_array($path, ['/gikai-live/', '/gikai-live/index.php', '/gikai-live/gikai-live.css'], true)) {
+    && !in_array($path, ['/gikai-live/', '/gikai-live/index.php', '/gikai-live/latest.php', '/gikai-live/gikai-live.css'], true)) {
     http_response_code(404);
     return true;
 }

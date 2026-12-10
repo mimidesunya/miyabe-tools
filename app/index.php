@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATO
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'news.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'hyoka_display.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei_submit.php';
+require_once dirname(__DIR__) . '/lib/gikai_live_public.php';
 
 function home_h(?string $value): string
 {
@@ -65,6 +66,8 @@ $homeExamples = [
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo home_h(site_asset_url('assets/css/home.css')); ?>">
+    <link rel="stylesheet" href="<?php echo home_h(site_asset_url('assets/css/gikai-ticker.css')); ?>">
+    <script defer src="<?php echo home_h(site_asset_url('assets/js/gikai-ticker.js')); ?>"></script>
 <?php if ($homePostToken !== null): ?>
     <?php echo gyosei_post_assets(); ?>
 <?php endif; ?>
@@ -160,6 +163,7 @@ $homeExamples = [
             <h2 id="home-kawasaki-title">川崎市</h2>
             <p>このサイトは川崎市から始めました。川崎市は、ほかの自治体より多くのことを載せています。</p>
         </div>
+        <?php echo gikai_live_public_ticker(gikai_live_public_latest()); ?>
         <div class="home-kawasaki-ways">
             <div class="more-way">
                 <h3>議会の中継の書き起こし</h3>

@@ -115,6 +115,72 @@ function gikai_live_public_cache_control(array $sessions, bool $search = false):
     return 'public, max-age=600';
 }
 
+/** 公開できる中継を優先し、無ければ最新の公開録音を返す。内部の項目を引き継がない。 */
+function gikai_live_public_latest(?string $root = null): array
+{
+    $metas = gikai_live_sessions($root);
+    usort($metas, static fn(array $a, array $b): int => strcmp(explode('/', $b['id'])[1], explode('/', $a['id'])[1])
+        ?: strcmp((string)($b['started_at'] ?? ''), (string)($a['started_at'] ?? '')));
+    $project = static function (array $session): array {
+        return [
+            'id' => $session['id'], 'day' => $session['day'],
+            'council' => $session['council'], 'room_label' => $session['room_label'],
+            'title' => $session['title'], 'url' => '/gikai-live/' . $session['id'] . '/',
+            'lines' => array_map(static fn(array $line): array => [
+                'start' => $line['start'], 'at' => $line['at'], 'text' => $line['text'],
+            ], array_slice($session['transcript'], -6)),
+        ];
+    };
+    $live = [];
+    foreach ($metas as $meta) {
+        if (($meta['status'] ?? '') !== 'recording') {
+            continue;
+        }
+        $session = gikai_live_public_session($meta['id'], $root, $meta);
+        if ($session !== null) {
+            $live[] = $project($session);
+        }
+    }
+    $recent = null;
+    if ($live === []) {
+        foreach ($metas as $meta) {
+            $session = gikai_live_public_session($meta['id'], $root, $meta);
+            if ($session !== null) {
+                $recent = $project($session);
+                break;
+            }
+        }
+    }
+    return ['live' => $live, 'recent' => $recent];
+}
+
+/** SSR と JSON で同じ公開データを使う。動く文字は読み上げ対象から外す。 */
+function gikai_live_public_ticker(array $latest): string
+{
+    $live = $latest['live'] !== [];
+    $items = $live ? $latest['live'] : ($latest['recent'] === null ? [] : [$latest['recent']]);
+    $h = 'gikai_live_public_h';
+    $html = '<div class="gikai-ticker" data-gikai-ticker>'
+        . '<div class="gikai-ticker-rows">';
+    foreach ($items as $item) {
+        $label = ($live ? '● 中継中' : '前回 ' . $item['day']) . ' ' . trim($item['room_label'] . ' ' . $item['title']);
+        $html .= '<a class="gikai-ticker-row" href="' . $h($item['url']) . '" data-id="' . $h($item['id'])
+            . '" data-lines="' . $h(json_encode($item['lines'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) . '">'
+            . '<span class="gikai-ticker-label">' . $h($label) . '</span>'
+            . '<span class="gikai-ticker-window" aria-hidden="true"><span class="gikai-ticker-track">'
+            . $h(implode(' ◆ ', array_column($item['lines'], 'text'))) . '</span>'
+            . '<span class="gikai-ticker-still">' . $h($item['lines'][count($item['lines']) - 1]['text']) . '</span></span>'
+            . '<span class="gikai-ticker-readable"><span>' . $h($item['council']) . '</span>';
+        foreach ($item['lines'] as $line) {
+            $html .= '<span>' . $h(gikai_live_public_time($line) . ' ' . $line['text']) . '</span>';
+        }
+        $html .= '</span></a>';
+    }
+    return $html . '</div><p class="gikai-ticker-note"' . ($items === [] ? ' hidden' : '')
+        . '>機械の書き起こしで、聞き違いを含みます。公式の会議録ではありません。</p>'
+        . '<button class="gikai-ticker-toggle" type="button" hidden>停止</button></div>';
+}
+
 /** 英数字と空白の幅をそろえる。文字数は変えず、抜粋は元の表記を残す。 */
 function gikai_live_public_normalize(string $text): string
 {

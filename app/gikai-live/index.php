@@ -41,6 +41,10 @@ foreach ($sessions as $item) {
     <?php echo site_render_favicon_links(); ?>
     <?php echo site_render_stylesheet(); ?>
     <link rel="stylesheet" href="<?php echo $h(site_asset_url('gikai-live/gikai-live.css')); ?>">
+    <?php if (!$isDetail): ?>
+    <link rel="stylesheet" href="<?php echo $h(site_asset_url('assets/css/gikai-ticker.css')); ?>">
+    <script defer src="<?php echo $h(site_asset_url('assets/js/gikai-ticker.js')); ?>"></script>
+    <?php endif; ?>
 </head>
 <body>
 <?php echo site_render_header(''); ?>
@@ -48,6 +52,7 @@ foreach ($sessions as $item) {
     <?php if ($isDetail): ?><p class="gikai-live-back"><a href="/gikai-live/">議会中継の一覧</a></p><?php endif; ?>
     <header class="docs-hero">
         <h1><?php echo $h($title); ?></h1>
+        <?php if (!$isDetail): echo gikai_live_public_ticker(gikai_live_public_latest()); endif; ?>
         <?php if (!$isDetail): ?><p>川崎市議会の中継の書き起こしと要約を、新しい日から載せています。中継中のものも、書き起こせた分から読めます。</p><?php endif; ?>
         <?php if ($session !== null): ?>
         <p><?php echo $h(gikai_live_public_clock($session['day'], 'Y年n月j日')); ?> ／ <?php echo $h(gikai_live_public_clock($session['started_at'], 'H:i') . '〜' . gikai_live_public_clock($session['ended_at'], 'H:i')); ?>（日本時間） ／ 長さ <?php echo $h(gikai_live_format_duration($session['duration'])); ?></p>

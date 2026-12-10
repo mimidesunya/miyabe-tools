@@ -235,6 +235,50 @@ $beforeUpdate = gikai_live_transcript($liveId, $root);
 $writeTranscript($liveId, [['start' => 0, 'end' => 1, 'text' => '更新後']]);
 touch($root . '/' . $liveId . '/transcript.jsonl', time() - 5);
 check('同じサイズでもmtimeが替わればキャッシュを読み直す', $beforeUpdate[0]['text'] === '更新前' && gikai_live_transcript($liveId, $root)[0]['text'] === '更新後');
+$tickerRows = [];
+for ($i = 0; $i < 8; $i++) {
+    $tickerRows[] = ['start' => $i * 120, 'end' => ($i + 1) * 120, 'at' => '2026-12-10T01:00:00Z',
+        'text' => '発言' . $i . ' <img src=x onerror="alert(1)"> & 原文', 'usage' => 'PRIVATE_USAGE'];
+}
+$tickerRows[] = ['start' => 960, 'end' => 980, 'text' => 'PRIVATE_SILENT', 'silent' => true];
+$tickerRows[] = ['start' => 980, 'end' => 1000, 'text' => 'PRIVATE_FAILED', 'error' => 'PRIVATE_ERROR'];
+$tickerRows[] = ['start' => 1000, 'end' => 1020, 'text' => '  '];
+$tickerRows[] = ['start' => -1, 'end' => 5, 'text' => 'PRIVATE_INVALID'];
+$writeTranscript($liveId, array_reverse($tickerRows));
+$otherLiveId = '14130/2026-12-12/room04-100000';
+$otherMeta = ['status' => 'recording', 'started_at' => '2026-12-12T10:00:00+09:00',
+    'council' => '川崎市議会', 'room_label' => '<b>文教委員会</b>', 'title' => '会議 " & <script>alert(1)</script>',
+    'audio' => 'PRIVATE_AUDIO', 'last_error' => 'PRIVATE_ERROR', 'cost' => 'PRIVATE_COST'];
+$make($otherLiveId, $otherMeta, [], [['url' => 'PRIVATE_EVENT']]);
+$writeTranscript($otherLiveId, [['start' => 0, 'end' => 120, 'text' => '別の部屋の発言']]);
+$latest = gikai_live_public_latest($root);
+check('latestは中継中の部屋ごとに返しrecentはnull', array_column($latest['live'], 'id') === [$otherLiveId, $liveId] && $latest['recent'] === null);
+check('latestは発言のある最新6行を録音順で返す', array_column($latest['live'][1]['lines'], 'start') === [240.0, 360.0, 480.0, 600.0, 720.0, 840.0]);
+check('latestは配信時刻と原文を保持する', $latest['live'][1]['lines'][0]['at'] === '2026-12-10T01:00:00Z' && $latest['live'][1]['lines'][0]['text'] === $tickerRows[2]['text']);
+check('latestの録音と行は公開項目だけ', array_keys($latest['live'][0]) === ['id', 'day', 'council', 'room_label', 'title', 'url', 'lines']
+    && array_keys($latest['live'][1]['lines'][0]) === ['start', 'at', 'text']);
+check('latestのリンクは公開頁', $latest['live'][0]['url'] === '/gikai-live/' . $otherLiveId . '/');
+ob_start();
+require dirname(__DIR__) . '/app/gikai-live/latest.php';
+$latestJson = (string)ob_get_clean();
+check('latest.phpは同じ公開データのJSONを返す', json_decode($latestJson, true) == $latest);
+check('latestのJSONに内部情報が混ざらない', !str_contains($latestJson, 'PRIVATE_') && !str_contains($latestJson, 'recordings/') && !str_contains($latestJson, 'audio.m4a'));
+check('latestのJSONはタグをエスケープし原文を復元できる', !str_contains($latestJson, '<script>') && !str_contains($latestJson, '<img')
+    && json_decode($latestJson, true)['live'][0]['title'] === $otherMeta['title']);
+$tickerHtml = gikai_live_public_ticker($latest);
+check('掲示板は部屋ごとのリンクとサーバー側本文を持つ', substr_count($tickerHtml, 'class="gikai-ticker-row"') === 2 && str_contains($tickerHtml, '発言7') && str_contains($tickerHtml, '● 中継中'));
+check('掲示板の会議名・本文・属性はHTMLをエスケープする', !str_contains($tickerHtml, '<script>') && !str_contains($tickerHtml, '<img') && !str_contains($tickerHtml, '<b>')
+    && str_contains($tickerHtml, '&lt;img') && str_contains($tickerHtml, '&quot;') && str_contains($tickerHtml, '&amp;'));
+check('掲示板は読み上げ用本文を別に持ちaria-liveを使わない', str_contains($tickerHtml, 'class="gikai-ticker-readable"') && str_contains($tickerHtml, 'aria-hidden="true"') && !str_contains($tickerHtml, 'aria-live'));
+check('一覧だけに掲示板を置く', str_contains($render([])['html'], 'data-gikai-ticker') && !str_contains($render(['id' => $liveId])['html'], 'data-gikai-ticker'));
+file_put_contents($root . '/' . $liveId . '/meta.json', json_encode(['status' => 'done']));
+$otherMeta['status'] = 'done';
+file_put_contents($root . '/' . $otherLiveId . '/meta.json', json_encode($otherMeta));
+$recent = gikai_live_public_latest($root);
+check('中継中が無いときは最新の公開録音1件をrecentに返す', $recent['live'] === [] && $recent['recent']['id'] === $otherLiveId);
+check('前回は日付と会議名を出す', str_contains(gikai_live_public_ticker($recent), '前回 2026-12-12') && !str_contains(gikai_live_public_ticker($recent), '● 中継中'));
+check('公開録音が無ければ空配列とnull', gikai_live_public_latest($root . '/missing') === ['live' => [], 'recent' => null]);
+check('空の掲示板も後から中継を読み込める', str_contains(gikai_live_public_ticker(['live' => [], 'recent' => null]), 'data-gikai-ticker'));
 putenv($previousRoot === false ? 'MIYABE_GIKAI_LIVE_ROOT' : 'MIYABE_GIKAI_LIVE_ROOT=' . $previousRoot);
 $_GET = [];
 

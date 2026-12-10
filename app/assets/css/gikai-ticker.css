@@ -1,0 +1,117 @@
+.gikai-ticker {
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 16px;
+}
+
+.gikai-ticker-rows {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.gikai-ticker .gikai-ticker-row {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    border: 2px solid #45331d;
+    border-radius: 4px;
+    background: #100f0c;
+    color: #ffb441;
+    text-decoration: none;
+    text-shadow: 0 0 5px #ff950066;
+    font-family: ui-monospace, "BIZ UDGothic", "Yu Gothic", monospace;
+    line-height: 1.6;
+}
+
+.gikai-ticker-row:focus-visible {
+    outline: 3px solid #b66800;
+    outline-offset: 3px;
+}
+
+.gikai-ticker-label {
+    flex: 0 0 30%;
+    max-width: 19rem;
+    padding: 10px 12px;
+    border-right: 1px solid #725125;
+    background: #17130c;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.gikai-ticker-window {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    padding-block: 10px;
+    overflow: hidden;
+    background-image: radial-gradient(#ffae2812 0.7px, transparent 0.9px);
+    background-size: 4px 4px;
+    align-self: center;
+}
+
+.gikai-ticker-track {
+    display: block;
+    padding-inline: 12px;
+    overflow-wrap: anywhere;
+}
+
+.gikai-ticker-moving .gikai-ticker-track {
+    display: flex;
+    width: max-content;
+    padding: 0;
+    white-space: nowrap;
+    will-change: transform;
+}
+
+.gikai-ticker-track > span {
+    flex: none;
+}
+
+.gikai-ticker-still {
+    display: none;
+    padding-inline: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.gikai-ticker-readable {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.gikai-ticker-readable > span {
+    display: block;
+}
+
+.gikai-ticker .gikai-ticker-note {
+    margin: 6px 0 0;
+    color: var(--ink-soft, #555);
+    font-size: 0.75rem;
+    line-height: 1.6;
+}
+
+.gikai-ticker-toggle {
+    margin-top: 4px;
+    padding: 3px 10px;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gikai-ticker .gikai-ticker-track,
+    .gikai-ticker-toggle {
+        display: none;
+    }
+    .gikai-ticker-still {
+        display: block;
+    }
+}

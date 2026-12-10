@@ -146,6 +146,15 @@ python tools/gikai_live/recorder.py --data-root work/gikai-live --url "<m3u8 か
 - URL の書き換えは `nginx/default.conf` と `dev/preview/router.php`。手元では `.claude/launch.json` の `php-site`（管理者用の環境変数は不要）で開く。置き場は既定の `work/gikai-live`、または `MIYABE_GIKAI_LIVE_ROOT`。
 - 試験は `php tests/gikai_live_test.php`。本番への配備は別途、ユーザーの指示があってから。
 
+## 最新の書き起こしと電光掲示板
+
+- `/gikai-live/latest.php` は `live`（公開できる中継の配列）と `recent`（中継が無い場合の最新の公開録音1件、それ以外は null）を返す。書き起こしが全く無い場合は `live: []`・`recent: null`。公開頁と同じく `empty`・発言本文の無い録音は除く。
+- 各録音は `id`・`day`・`council`・`room_label`・`title`・`url` と `lines`。`url` は `/gikai-live/<id>/`、`lines` は発言のある最新6区間を録音の秒順に並べた `start`（秒）・`at`（配信時刻、無ければ空文字）・`text`。音声・管理画面・events・失敗理由・費用は返さない。`Cache-Control: public, max-age=10`、`X-Robots-Tag: noindex`。
+- 一覧の見出し直下とトップの「川崎市」に、共通の `assets/js/gikai-ticker.js`・`assets/css/gikai-ticker.css` で表示する。中継が無いときは前回の日付・会議を出す。中継が複数あれば録音ごとに1段。最初の文字と公開頁へのリンクは PHP で出し、JS が無くても読める。
+- 15秒ごとに取得し、新しい区間は流れている文の末尾に追加する。同じ区間を重ねず、修正された本文は追加する。38px/秒で流し、ホバー・フォーカス・停止ボタンで停止。`prefers-reduced-motion: reduce` では最新1行を固定表示する。読み上げ用の時刻つき本文を別に持ち、`aria-live` は使わない。通信失敗時は表示済みの文字を保つ。
+- JSON は `/api/search`・`/api/document`・MCP とは独立した掲示板用の口。検索の公開 API 契約は変更しない。
+- 手元のルーターは `latest.php` の許可が必要。書き込み不可のため、変更を `work/ticker-router.patch` に残した。
+
 ## 著作権・注意
 
 - 中継の頁には「著作権は川崎市に帰属」「著作権法の範囲内で」とある。録音と映像は配らない。
