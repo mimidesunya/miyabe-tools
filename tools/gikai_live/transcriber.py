@@ -375,6 +375,8 @@ def summary_input(meta: dict, lines: list[dict], events: list[dict], closed: boo
 def summary_due(summary: dict, lines: list[dict], closed: bool, pending: bool) -> bool:
     transcribed = float(lines[-1]["end"]) if lines else 0.0
     until = float(summary.get("until") or 0) if summary else 0.0
+    if summary and not closed and not any(line.get("text") and float(line.get("end") or 0) > until + 0.5 for line in lines):
+        return False  # 前の要約から声が増えていない（休憩中など）。作り直しても同じなので問わない
     if closed:
         return not pending and bool(lines) and (not summary or transcribed > until + 0.5)
     return transcribed - until >= (SUMMARY_EVERY if summary else SUMMARY_FIRST)
