@@ -25,6 +25,7 @@ check('設定の ID は空か G- の形', SITE_GA_MEASUREMENT_ID === '' || preg_
 $tag = site_render_analytics('G-TEST123');
 check('ID があればタグを出す', str_contains($tag, '"id":"G-TEST123"') && str_contains($tag, 'googletagmanager.com/gtag/js'));
 check('自動のページビューは止める（URL の検索語を送らない）', str_contains($tag, 'send_page_view: false'));
+check("どのイベントも絞った URL を使う（set）", str_contains($tag, "gtag(\"set\", { page_location: url"));
 check('本番のホストのときだけ読み込む', str_contains($tag, '"host":"tools.miya.be"'));
 check('Google シグナルと広告の個人化は使わない', str_contains($tag, 'allow_google_signals: false') && str_contains($tag, 'allow_ad_personalization_signals: false'));
 
