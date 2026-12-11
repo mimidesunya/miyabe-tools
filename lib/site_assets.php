@@ -113,7 +113,7 @@ function site_render_analytics(?string $measurementId = null): string
     // 落とす引数（検索語など）が付いた URL で開いたページでは、GA も AdSense も読み込まない。
     // gtag.js の「履歴イベントに基づくページの変更」が、読み込み直後のページビューに実際の URL を
     // 載せていた（2026-12-11、管理画面でオフにしても配られる gtag.js にしばらく残る）。
-    return "\n" . '    <script>' . "\n"
+    return "\n" . '    <script id="site-analytics">' . "\n"
         . '    (function (c) {' . "\n"
         . '        if (location.hostname !== c.host) return;' . "\n"
         . '        if (c.skipped.some(function (p) { return location.pathname.indexOf(p) === 0; })) return;' . "\n"
