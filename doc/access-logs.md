@@ -27,3 +27,19 @@ docker compose exec web tail -n 50 /var/log/nginx/site/error.log
 
 - 検索語の解析結果のキャッシュ（`data/background_tasks/japanese_search_query_cache/`）。利用者と結び付かない。1日を過ぎたものは、検索のついでに消える（`lib/japanese_search.php`）。
 - php-fpm と MCP の標準出力。php-fpm のアクセス記録（公式イメージの既定の書式）に入るのは、前段のプロキシのアドレスと、クエリ文字列を除いたスクリプトのパスだけ。利用者の IP や検索語は入らない。MCP が出すのは起動とエラーだけ。
+
+## Google アナリティクス（2026-12-11〜）
+
+ページの閲覧数は GA4 で数える。プロパティは示現舎の Google アカウント（tm@jigensha.info）の GA アカウント「示現舎」の下の「自治体マップ（tools.miya.be）」（プロパティ 569171193、ウェブストリーム 16526362514、測定 ID G-PGZ5REPCZB）。
+
+- タグは `lib/site_assets.php` の `site_render_analytics()` が、`site_render_favicon_links()` と一緒に全ページの head に出す。
+  測定 ID は同じファイルの `SITE_GA_MEASUREMENT_ID`。空のあいだはタグを出さない。試験は `php tests/site_analytics_test.php`。
+- 本番のホスト（tools.miya.be）のときだけ読み込む。自動のページビューは止め、URL の引数を `SITE_GA_ALLOWED_PARAMS` に絞って 1 回だけ送る。
+  検索語（`q`）、ログインの `state`・`code`、掲示場の位置は送らない。`/login`・`/boards`・`/line` では読み込まない。
+  ほかのサイトからの参照元は、ドメインだけにして送る。
+- プライバシーポリシーの「アクセス解析（Google アナリティクス）と外部送信」は、上の決まりが前提。送る引数や数えないページを変えるときは、ポリシーも直す。
+- GA の管理画面で揃えておく設定（ポリシーに書いたこと。2026-12-11 に設定済み）:
+  - データ保持: イベントデータ・ユーザーデータとも 2 か月
+  - Google シグナル: 無効
+  - 拡張計測機能のうち「サイト内検索」と「ブラウザの履歴イベントに基づくページの変更」: 無効
+    （有効のままだと、検索ページが書き換える URL の `q` を GA が自分で拾う）

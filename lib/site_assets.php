@@ -62,7 +62,85 @@ function site_render_favicon_links(): string
     return '<link rel="icon" type="image/png" href="' . $faviconUrl . '">' . "\n"
         . '    <link rel="shortcut icon" href="' . $faviconUrl . '">' . "\n"
         . '    <link rel="apple-touch-icon" href="' . $faviconUrl . '">' . "\n"
-        . '    <meta name="theme-color" content="#173845">';
+        . '    <meta name="theme-color" content="#173845">'
+        . site_render_analytics();
+}
+
+// ---- Google Analytics（GA4） ----
+//
+// 測定 ID は示現舎の Google アカウントのプロパティ。空のあいだはタグを出さない。
+// ID はページの HTML に出る値なので、秘密ではない。
+const SITE_GA_MEASUREMENT_ID = 'G-PGZ5REPCZB';
+
+// Google へ送る URL に残してよい引数。検索語（q）、ログインの state・token、
+// 掲示場の位置（lat・lng）などは送らない。プライバシーポリシー（/privacy/）の
+// 「外部送信」の記述はこの一覧が前提なので、足すときはポリシーも見直す。
+const SITE_GA_ALLOWED_PARAMS = [
+    'id', 'slug', 'prefecture', 'pref', 'feature', 'status',
+    'doc_type', 'doctype', 'year', 'tag', 'page', 'sort',
+];
+
+// 数えないページ。ログインと、選挙ポスター掲示場の作業の画面。
+const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line'];
+
+function site_render_analytics(?string $measurementId = null): string
+{
+    $id = $measurementId ?? SITE_GA_MEASUREMENT_ID;
+    if (preg_match('/^G-[A-Z0-9]+$/', $id) !== 1) {
+        return '';
+    }
+    $config = json_encode(
+        [
+            'id' => $id,
+            'host' => parse_url(site_base_url(), PHP_URL_HOST),
+            'allowed' => SITE_GA_ALLOWED_PARAMS,
+            'skipped' => SITE_GA_SKIPPED_PATH_PREFIXES,
+        ],
+        JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+    );
+    // 本番のホストのときだけ読み込む（手元の開発やプレビューを数えない）。
+    // 自動のページビューは止め、引数を絞った URL で 1 回だけ送る。
+    // 検索ページは URL の q を書き換えるので、自動のままだと検索語が Google に渡る。
+    return "
+" . '    <script>' . "
+"
+        . '    (function (c) {' . "
+"
+        . '        if (location.hostname !== c.host) return;' . "
+"
+        . '        if (c.skipped.some(function (p) { return location.pathname.indexOf(p) === 0; })) return;' . "
+"
+        . '        var src = new URLSearchParams(location.search), kept = new URLSearchParams();' . "
+"
+        . '        c.allowed.forEach(function (k) { src.getAll(k).forEach(function (v) { kept.append(k, v); }); });' . "
+"
+        . '        var qs = kept.toString(), url = location.origin + location.pathname + (qs ? "?" + qs : "");' . "
+"
+        . '        var ref = "";' . "
+"
+        . '        try { if (document.referrer && new URL(document.referrer).hostname !== c.host) ref = new URL(document.referrer).origin + "/"; } catch (e) {}' . "
+"
+        . '        window.dataLayer = window.dataLayer || [];' . "
+"
+        . '        window.gtag = function () { dataLayer.push(arguments); };' . "
+"
+        . '        gtag("js", new Date());' . "
+"
+        . '        gtag("config", c.id, { send_page_view: false, page_location: url, page_referrer: ref, allow_google_signals: false, allow_ad_personalization_signals: false });' . "
+"
+        . '        gtag("event", "page_view", { page_location: url, page_referrer: ref, page_title: document.title });' . "
+"
+        . '        var s = document.createElement("script");' . "
+"
+        . '        s.async = true;' . "
+"
+        . '        s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(c.id);' . "
+"
+        . '        document.head.appendChild(s);' . "
+"
+        . '    })(' . $config . ');' . "
+"
+        . '    </script>';
 }
 
 // ロゴとサイト名はトップへ、運営者名は tatsuhiko.miya.be へ。入れ子アンカーを避けるため
