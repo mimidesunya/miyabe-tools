@@ -31,7 +31,7 @@ function privacy_h(?string $value): string
                 このページは、「自治体マップ」と、その検索APIをAIやGPTから利用する場合の
                 個人情報の取り扱いについて説明するものです。
             </p>
-            <p>制定日: 2026年5月18日<br>改定日: 2026年10月1日（保存期間、提供先、利用者が選べることを追記）<br>改定日: 2026年11月30日（行政文書の受付で預かる情報を追記）<br>改定日: 2026年12月4日（LINEでのログインで預かる情報を追記）<br>改定日: 2026年12月11日（Google アナリティクスによるアクセス解析を追記）</p>
+            <p>制定日: 2026年5月18日<br>改定日: 2026年10月1日（保存期間、提供先、利用者が選べることを追記）<br>改定日: 2026年11月30日（行政文書の受付で預かる情報を追記）<br>改定日: 2026年12月4日（LINEでのログインで預かる情報を追記）<br>改定日: 2026年12月11日（Google アナリティクスによるアクセス解析を追記）<br>改定日: 2026年12月11日（Google AdSense による広告を追記）</p>
         </section>
 
         <?php echo site_render_service_identity(); ?>
@@ -125,7 +125,7 @@ function privacy_h(?string $value): string
             <p>
                 検索語、ログインのページ、選挙ポスター掲示場の作業のページは送りません。
                 検索APIと、MCPやGPT ActionsなどAIからの利用では、Google アナリティクスを使いません。
-                広告配信には使わず、Google シグナルと広告のパーソナライズは無効にしています。
+                Google アナリティクスの情報は広告配信には使わず、Google シグナルと広告のパーソナライズは無効にしています。
             </p>
             <p>
                 Google での情報の扱いは、<a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener">Google のサービスを使うサイトやアプリから収集した情報の Google による使用</a>
@@ -133,6 +133,28 @@ function privacy_h(?string $value): string
             </p>
             <p>
                 このほか、LINEでのログインには、上のとおりログインの状態を保つためのCookieを使います。
+            </p>
+        </section>
+
+        <section class="docs-section">
+            <h2 id="ads">広告（Google AdSense）と外部送信</h2>
+            <p>
+                サイトの運営費に充てるため、Google LLC の Google AdSense で広告を出しています。
+                広告を出すページを開くと、ブラウザから Google と、Google が認めた第三者の広告配信事業者へ、次の情報が送られます。
+            </p>
+            <ul>
+                <li>開いたページのURLと、ほかのサイトから来た場合はそのサイトのURL</li>
+                <li>ブラウザと端末の種類、IPアドレス、言語</li>
+                <li>広告の表示やクリックを記録し、利用者の興味に合わせた広告を出すために Cookie などに置く番号</li>
+            </ul>
+            <p>
+                検索語などが付いたページ、ログインのページ、選挙ポスター掲示場の作業のページでは広告を読み込みません。
+                検索APIと、MCPやGPT ActionsなどAIからの利用でも広告は出しません。
+            </p>
+            <p>
+                Google などの第三者配信事業者は Cookie を使い、本サイトやほかのサイトへの過去のアクセスに基づいて広告を出します。
+                Google での情報の扱いは、<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">Google の広告に関するポリシー</a>
+                をご覧ください。
             </p>
         </section>
 
@@ -160,7 +182,7 @@ function privacy_h(?string $value): string
             <p>
                 本サイトは、アクセスログを含め、取得した情報を第三者へ販売または提供することはありません。
                 ただし、法令に基づいて開示を求められた場合を除きます。
-                外部へ送るのは、<a href="#analytics">上の Google アナリティクス</a>へ送る閲覧の情報だけで、広告配信事業者へ情報を送ることはありません。
+                外部へ送るのは、<a href="#analytics">上の Google アナリティクス</a>へ送る閲覧の情報と、<a href="#ads">上の Google AdSense</a>の広告のために送られる情報だけです。
             </p>
         </section>
 
@@ -172,6 +194,10 @@ function privacy_h(?string $value): string
                     Google アナリティクスに閲覧の情報を送りたくないときは、ブラウザで Cookie を拒否するか、
                     <a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener">Google アナリティクス オプトアウト アドオン</a>を使ってください。
                     送らなくても、本サイトはそのまま使えます。
+                </li>
+                <li>
+                    興味に合わせた広告（パーソナライズ広告）を止めたいときは、<a href="https://adssettings.google.com/?hl=ja" target="_blank" rel="noopener">Google の広告設定</a>で無効にできます。
+                    第三者配信事業者の Cookie は、<a href="https://optout.aboutads.info/?lang=ja" target="_blank" rel="noopener">aboutads.info</a> から無効にできます。
                 </li>
                 <li>
                     LINEでのログインで預けた情報を消してほしいときは、<a href="/support/">サポート</a>の窓口へご連絡ください。

@@ -83,6 +83,12 @@ const SITE_GA_ALLOWED_PARAMS = [
 // 数えないページ。ログインと、選挙ポスター掲示場の作業の画面。
 const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line'];
 
+// Google AdSense（示現舎のアカウント）。審査と自動広告のためのタグ。広告の読み込みは
+// ページの URL をそのまま Google へ送るので、上の一覧で落とす引数（検索語など）が
+// 付いたページでは読み込まない。数えないページ（ログイン・掲示場）でも出さない。
+// ads.txt は app/ads.txt（miya.be/ads.txt は Traefik がここへ回す）。
+const SITE_ADSENSE_CLIENT = 'ca-pub-2010141249258384';
+
 function site_render_analytics(?string $measurementId = null): string
 {
     $id = $measurementId ?? SITE_GA_MEASUREMENT_ID;
@@ -95,6 +101,7 @@ function site_render_analytics(?string $measurementId = null): string
             'host' => parse_url(site_base_url(), PHP_URL_HOST),
             'allowed' => SITE_GA_ALLOWED_PARAMS,
             'skipped' => SITE_GA_SKIPPED_PATH_PREFIXES,
+            'ads' => preg_match('/^ca-pub-[0-9]+$/', SITE_ADSENSE_CLIENT) === 1 ? SITE_ADSENSE_CLIENT : '',
         ],
         JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
     );
@@ -122,6 +129,15 @@ function site_render_analytics(?string $measurementId = null): string
         . '        s.async = true;' . "\n"
         . '        s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(c.id);' . "\n"
         . '        document.head.appendChild(s);' . "\n"
+        . '        var all = 0; src.forEach(function () { all++; });' . "\n"
+        . '        var left = 0; kept.forEach(function () { left++; });' . "\n"
+        . '        if (c.ads && all === left) {' . "\n"
+        . '            var a = document.createElement("script");' . "\n"
+        . '            a.async = true;' . "\n"
+        . '            a.crossOrigin = "anonymous";' . "\n"
+        . '            a.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(c.ads);' . "\n"
+        . '            document.head.appendChild(a);' . "\n"
+        . '        }' . "\n"
         . '    })(' . $config . ');' . "\n"
         . '    </script>';
 }
