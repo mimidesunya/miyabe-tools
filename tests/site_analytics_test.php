@@ -38,7 +38,7 @@ foreach (['/login', '/boards'] as $prefix) {
 }
 
 check('AdSense の ID は ca-pub- の形', preg_match('/^ca-pub-[0-9]+$/', SITE_ADSENSE_CLIENT) === 1);
-check('AdSense は落とす引数が無いページだけで読み込む', str_contains($tag, 'adsbygoogle.js') && str_contains($tag, 'if (c.ads && all === left)'));
+check('落とす引数が付いたページでは GA も AdSense も読み込まない', str_contains($tag, 'adsbygoogle.js') && str_contains($tag, 'if (all !== left) return;') && strpos($tag, 'if (all !== left) return;') < strpos($tag, 'gtag("js"'));
 $adsTxt = (string)@file_get_contents(dirname(__DIR__) . '/app/ads.txt');
 check('ads.txt の発行者 ID がタグと同じ', str_contains($adsTxt, 'google.com, ' . substr(SITE_ADSENSE_CLIENT, 3) . ', DIRECT, f08c47fec0942fa0'));
 

@@ -35,7 +35,7 @@ docker compose exec web tail -n 50 /var/log/nginx/site/error.log
 - タグは `lib/site_assets.php` の `site_render_analytics()` が、`site_render_favicon_links()` と一緒に全ページの head に出す。
   測定 ID は同じファイルの `SITE_GA_MEASUREMENT_ID`。空のあいだはタグを出さない。試験は `php tests/site_analytics_test.php`。
 - 本番のホスト（tools.miya.be）のときだけ読み込む。自動のページビューは止め、URL の引数を `SITE_GA_ALLOWED_PARAMS` に絞って 1 回だけ送る。
-  検索語（`q`）、ログインの `state`・`code`、掲示場の位置は送らない。`/login`・`/boards`・`/line` では読み込まない。
+  検索語（`q`）、ログインの `state`・`code`、掲示場の位置は送らない。`/login`・`/boards`・`/line` と、落とす引数（`q` など）が付いた URL で開いたページでは、GA も AdSense も読み込まない（2026-12-11。管理画面で履歴イベントを切っても、配られる gtag.js が読み込み直後のページビューに実際の URL を載せていたため）。
   ほかのサイトからの参照元は、ドメインだけにして送る。
 - プライバシーポリシーの「アクセス解析（Google アナリティクス）と外部送信」は、上の決まりが前提。送る引数や数えないページを変えるときは、ポリシーも直す。
 - GA の管理画面で揃えておく設定（ポリシーに書いたこと。2026-12-11 に設定済み）:

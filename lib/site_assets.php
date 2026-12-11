@@ -110,6 +110,9 @@ function site_render_analytics(?string $measurementId = null): string
     // 拡張計測のイベントは config の page_location を使わずブラウザの URL を送るので、
     // set で全部のイベントの URL を絞る（2026-12-11 に本番で q が出ていた）。
     // 検索ページは URL の q を書き換えるので、自動のままだと検索語が Google に渡る。
+    // 落とす引数（検索語など）が付いた URL で開いたページでは、GA も AdSense も読み込まない。
+    // gtag.js の「履歴イベントに基づくページの変更」が、読み込み直後のページビューに実際の URL を
+    // 載せていた（2026-12-11、管理画面でオフにしても配られる gtag.js にしばらく残る）。
     return "\n" . '    <script>' . "\n"
         . '    (function (c) {' . "\n"
         . '        if (location.hostname !== c.host) return;' . "\n"
@@ -117,6 +120,9 @@ function site_render_analytics(?string $measurementId = null): string
         . '        var src = new URLSearchParams(location.search), kept = new URLSearchParams();' . "\n"
         . '        c.allowed.forEach(function (k) { src.getAll(k).forEach(function (v) { kept.append(k, v); }); });' . "\n"
         . '        var qs = kept.toString(), url = location.origin + location.pathname + (qs ? "?" + qs : "");' . "\n"
+        . '        var all = 0; src.forEach(function () { all++; });' . "\n"
+        . '        var left = 0; kept.forEach(function () { left++; });' . "\n"
+        . '        if (all !== left) return;' . "\n"
         . '        var ref = "";' . "\n"
         . '        try { if (document.referrer && new URL(document.referrer).hostname !== c.host) ref = new URL(document.referrer).origin + "/"; } catch (e) {}' . "\n"
         . '        window.dataLayer = window.dataLayer || [];' . "\n"
@@ -129,9 +135,7 @@ function site_render_analytics(?string $measurementId = null): string
         . '        s.async = true;' . "\n"
         . '        s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(c.id);' . "\n"
         . '        document.head.appendChild(s);' . "\n"
-        . '        var all = 0; src.forEach(function () { all++; });' . "\n"
-        . '        var left = 0; kept.forEach(function () { left++; });' . "\n"
-        . '        if (c.ads && all === left) {' . "\n"
+        . '        if (c.ads) {' . "\n"
         . '            var a = document.createElement("script");' . "\n"
         . '            a.async = true;' . "\n"
         . '            a.crossOrigin = "anonymous";' . "\n"
