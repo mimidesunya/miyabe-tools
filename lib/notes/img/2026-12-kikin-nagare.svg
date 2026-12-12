@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 560" width="480" height="560" font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic','Meiryo',sans-serif" role="img">
+<rect width="480" height="560" fill="#ffffff"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6672"/></marker></defs>
+<rect x="64" y="14" width="352" height="78" rx="8" fill="#f2f4f6" stroke="#5b6672" stroke-width="1.5"/>
+<circle cx="86" cy="38" r="13" fill="#5b6672"/>
+<text x="86" y="43" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">1</text>
+<text x="108" y="44" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">活動や発信で名前が知られる</text>
+<text x="108" y="66" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">本、テレビ、団体の活動、動画</text>
+<line x1="240.0" y1="94" x2="240.0" y2="120" stroke="#5b6672" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="64" y="122" width="352" height="78" rx="8" fill="#f2f4f6" stroke="#5b6672" stroke-width="1.5"/>
+<circle cx="86" cy="146" r="13" fill="#5b6672"/>
+<text x="86" y="151" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">2</text>
+<text x="108" y="152" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">賞や記事で「この分野の人」になる</text>
+<text x="108" y="174" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">民間の基金の受賞、報道での紹介</text>
+<line x1="240.0" y1="202" x2="240.0" y2="228" stroke="#5b6672" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="64" y="230" width="352" height="78" rx="8" fill="#e9f0fa" stroke="#1c4f9c" stroke-width="1.5"/>
+<circle cx="86" cy="254" r="13" fill="#1c4f9c"/>
+<text x="86" y="259" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">3</text>
+<text x="108" y="260" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">国の会議の委員に選ばれる</text>
+<text x="108" y="282" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">大臣などが頼む。議会は人選に関わらない</text>
+<line x1="240.0" y1="310" x2="240.0" y2="336" stroke="#5b6672" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="64" y="338" width="352" height="78" rx="8" fill="#e6f3ec" stroke="#1a6e45" stroke-width="1.5"/>
+<circle cx="86" cy="362" r="13" fill="#1a6e45"/>
+<text x="86" y="367" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">4</text>
+<text x="108" y="368" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">自治体から声がかかる</text>
+<text x="108" y="390" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">「国の会議の委員」「ほかの自治体での実績」</text>
+<text x="108" y="408" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">が、選ぶ側の説明になる</text>
+<line x1="240.0" y1="418" x2="240.0" y2="444" stroke="#5b6672" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="64" y="446" width="352" height="78" rx="8" fill="#e6f3ec" stroke="#1a6e45" stroke-width="1.5"/>
+<circle cx="86" cy="470" r="13" fill="#1a6e45"/>
+<text x="86" y="475" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">5</text>
+<text x="108" y="476" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">委員・アドバイザー・委託として中に入る</text>
+<text x="108" y="498" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">計画づくり、職員や首長の研修、</text>
+<text x="108" y="516" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">事業の中身に関わる</text>
+<path d="M64,53.0 H34 V485.0 H60" fill="none" stroke="#a34d0c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<rect x="23" y="165.0" width="22" height="188" fill="#ffffff"/>
+<text x="34" y="179.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">首</text>
+<text x="34" y="194.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">長</text>
+<text x="34" y="209.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">や</text>
+<text x="34" y="224.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">議</text>
+<text x="34" y="239.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">員</text>
+<text x="34" y="254.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">が</text>
+<text x="34" y="269.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">名</text>
+<text x="34" y="284.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">前</text>
+<text x="34" y="299.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">を</text>
+<text x="34" y="314.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">挙</text>
+<text x="34" y="329.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">げ</text>
+<text x="34" y="344.0" font-size="13" fill="#a34d0c" font-weight="bold" text-anchor="middle">る</text>
+<path d="M416,485.0 H446 V377.0 H420" fill="none" stroke="#1a6e45" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="436" y="368.0" width="20" height="118" fill="#ffffff"/>
+<text x="446" y="381.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">実</text>
+<text x="446" y="395.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">績</text>
+<text x="446" y="409.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">が</text>
+<text x="446" y="423.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">次</text>
+<text x="446" y="437.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">の</text>
+<text x="446" y="451.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">理</text>
+<text x="446" y="465.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">由</text>
+<text x="446" y="479.0" font-size="12" fill="#1a6e45" font-weight="bold" text-anchor="middle">に</text>
+<text x="240.0" y="548" font-size="11.5" fill="#5b6672" font-weight="normal" text-anchor="middle">灰は行政の外、青は国、緑は自治体。点線は近道（例: 群馬県知事が自ら電話）</text>
+</svg>
