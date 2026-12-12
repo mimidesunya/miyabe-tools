@@ -169,6 +169,19 @@ if (str_starts_with($path, '/gikai-live/') && !str_starts_with($path, '/gikai-li
 
 // /notes/<名前>/ は index.php?slug= へ（nginx の書き換えと同じ）。手元では下書き（draft: true）も出す。
 putenv('MIYABE_NOTES_SHOW_DRAFTS=1');
+// 図は lib/notes/img/ から出す（nginx の /notes/img/ と同じ）。
+if (str_starts_with($path, '/notes/img/')) {
+    $figure = dirname(__DIR__, 2) . '/lib/notes/img/' . substr($path, strlen('/notes/img/'));
+    if (preg_match('#^/notes/img/[a-z0-9][a-z0-9-]{0,80}\.(svg|png)$#', $path, $m) !== 1 || !is_file($figure)) {
+        http_response_code(404);
+        return true;
+    }
+    header('Content-Type: ' . ($m[1] === 'svg' ? 'image/svg+xml' : 'image/png'));
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+    readfile($figure);
+    return true;
+}
 if (preg_match('#^/notes/([a-z0-9][a-z0-9-]*)/?$#', $path, $m) === 1) {
     $_GET['slug'] = $m[1];
     require dirname(__DIR__, 2) . '/app/notes/index.php';

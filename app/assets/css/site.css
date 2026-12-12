@@ -886,6 +886,26 @@ mark {
     margin: 0;
 }
 
+/* 本文の図。グリッドの中でも縮むよう min-width を 0 にし、横幅いっぱいまでに収める。 */
+.notes-figure {
+    min-width: 0;
+    margin: 4px 0;
+}
+
+.notes-figure img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+.notes-figure figcaption {
+    margin-top: 6px;
+    color: var(--muted, #555);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
 .notes-body table {
     width: 100%;
     border-collapse: collapse;

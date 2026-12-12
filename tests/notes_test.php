@@ -53,6 +53,17 @@ check('HTML はエスケープ', str_contains($html, '&lt;script&gt;') && !str_c
 check('javascript: のリンクは作らない', !str_contains($html, 'href="javascript'));
 check('外へのリンクは新しいタブ', str_contains($html, '<a href="https://example.com/a" target="_blank" rel="noopener">外</a>'));
 
+// 図
+$figure = notes_render_markdown("前の段落\n![補助金の流れ <b>](hojokin-flow-2.svg)\n後の段落");
+check('図は figure と見出しにし、説明はエスケープ', str_contains($figure, '<figure class="notes-figure"><img src="/notes/img/hojokin-flow-2.svg" alt="補助金の流れ &lt;b&gt;" loading="lazy"><figcaption>補助金の流れ &lt;b&gt;</figcaption></figure>'));
+check('図の前後の段落は分ける', str_contains($figure, '<p>前の段落</p>') && str_contains($figure, '<p>後の段落</p>'));
+check('PNG も図にする', str_contains(notes_render_markdown('![写真](a.png)'), '<img src="/notes/img/a.png"'));
+foreach (['![x](https://example.com/a.svg)', '![x](/data/a.svg)', '![x](../a.svg)', '![x](A.svg)', '![x](a.svg.php)', '![x](a.gif)', '![x](a b.svg)', '文中の ![x](a.svg) は図にしない'] as $bad) {
+    check('図にしない: ' . $bad, !str_contains(notes_render_markdown($bad), '<img'));
+}
+$nginx = (string)file_get_contents(dirname(__DIR__) . '/nginx/default.conf');
+check('nginx は /notes/img/ を lib/notes/img/ から同じ名前の決まりで出す', str_contains($nginx, 'location ^~ /notes/img/') && str_contains($nginx, '[a-z0-9][a-z0-9-]{0,80}\.(?:svg|png))$') && str_contains($nginx, 'alias /var/www/lib/notes/img/$1;'));
+
 // 読み込みと下書き
 $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'notes-test-' . bin2hex(random_bytes(4));
 mkdir($dir);

@@ -9,6 +9,8 @@ declare(strict_types=1);
 // それ以外の文字はすべてエスケープする。
 
 const NOTES_SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{0,80}$/';
+// 本文の図の行（![説明](名前.svg)）。名前は nginx（/notes/img/）と dev/preview/router.php の決まりと同じ。
+const NOTES_FIGURE_PATTERN = '/^!\[([^\[\]]*)\]\(([a-z0-9][a-z0-9-]{0,80}\.(?:svg|png))\)$/u';
 
 function notes_dir(): string
 {
@@ -159,7 +161,7 @@ function notes_render_inline(string $text): string
  * 本文の Markdown を HTML にする。扱うのは次だけ。
  * 「## 」「### 」の見出し、段落（続く行はそのままつなぐ。日本語の文なので空白を挟まない）、
  * 「- 」の箇条書き、「1. 」の番号付き、「|」で始まる表（2 行目が区切りなら 1 行目を見出しにする）、
- * 「> 」の注記。
+ * 「> 」の注記、1 行だけの「![説明](名前.svg)」の図（lib/notes/img/ のファイル。/notes/img/ で配る）。
  */
 function notes_render_markdown(string $markdown): string
 {
@@ -213,6 +215,14 @@ function notes_render_markdown(string $markdown): string
             $flush();
             $tag = strlen($m[1]) === 2 ? 'h2' : 'h3';
             $out[] = '<' . $tag . '>' . notes_render_inline($m[2]) . '</' . $tag . '>';
+            continue;
+        }
+        // 図。ファイル名は lib/notes/img/ の中の名前だけ（外の URL やパスは受け付けず、文字のまま出す）。
+        if (preg_match(NOTES_FIGURE_PATTERN, $trimmed, $m) === 1) {
+            $flush();
+            $alt = notes_h($m[1]);
+            $out[] = '<figure class="notes-figure"><img src="/notes/img/' . $m[2] . '" alt="' . $alt . '" loading="lazy">'
+                . ($alt !== '' ? '<figcaption>' . $alt . '</figcaption>' : '') . '</figure>';
             continue;
         }
         if (str_starts_with($trimmed, '|')) {
