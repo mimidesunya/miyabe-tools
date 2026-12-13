@@ -57,7 +57,32 @@
 }
 
 .groups-form .button,
-.groups-form .button-quiet { justify-self: start; }
+.groups-form .button-quiet,
+.groups-form .button-danger { justify-self: start; }
+
+.groups-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.6;
+}
+
+.groups-check input { margin-top: 0.3em; }
+
+.button-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 10px 20px;
+    border: 2px solid #b42318;
+    border-radius: var(--radius-small);
+    background: var(--paper);
+    color: #b42318;
+    font-weight: 700;
+}
+
+.button-danger:hover { background: #fdecec; }
 
 .groups-choice {
     margin: 0;

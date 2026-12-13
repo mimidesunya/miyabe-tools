@@ -401,3 +401,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .canvass-admin .people form { display: inline; }
 .canvass-admin .settings label { display: block; margin-bottom: 8px; }
 .canvass-admin .settings input { display: block; width: 100%; max-width: 24rem; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.canvass-admin .settings label.check { display: flex; align-items: center; gap: 8px; }
+.canvass-admin .settings label.check input { display: inline; width: auto; min-height: 0; }
+.canvass-admin button.danger { border-color: #b42318; color: #b42318; }
+.canvass-admin .note { color: var(--muted); font-size: 0.875rem; }

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの名簿の世話役の画面。名簿の取り込み、位置の割り出し、設定。
+// 戸別訪問マップの名簿の世話役の画面。名簿の取り込み、位置の割り出し、設定、名簿を消す。
 // 使えるのは名簿のグループの世話役とサイトの管理者だけ。仲間の出入りはグループの画面（/groups/）でする。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
@@ -30,10 +30,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'geocode') {
             canvass_json(canvass_geocode_pending($pdo, 10));
         } elseif ($action === 'settings') {
-            canvass_roster_set_title($gate['registry'], $project, (string)($_POST['title'] ?? ''));
+            canvass_roster_set_title($gate['groups'], $group, $user, $project, (string)($_POST['title'] ?? ''));
             canvass_set_meta($pdo, 'prefix', mb_substr(canvass_norm((string)($_POST['prefix'] ?? '')), 0, 30));
-            $gate['roster'] = canvass_roster_find($gate['registry'], $project);
+            $gate['roster'] = canvass_roster_find($gate['groups'], $project);
             $notice = '設定を保存しました。';
+        } elseif ($action === 'delete') {
+            $rosterTitle = (string)$gate['roster']['title'];
+            // 開いている名簿の DB を閉じてから消す（Windows では開いたファイルを消せない）。
+            $gate['pdo'] = null;
+            $pdo = null;
+            try {
+                canvass_roster_delete($gate['groups'], $group, $user, $project, ($_POST['confirm'] ?? '') === '1');
+            } catch (Throwable $e) {
+                $pdo = canvass_open($project);
+                throw $e;
+            }
+            canvass_page_message('名簿「' . $rosterTitle . '」を消しました。名簿の中身と回った記録は、もう元に戻せません。', 200);
         } elseif ($action === 'import') {
             $file = $_FILES['roster'] ?? null;
             if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$file['tmp_name'])) {
@@ -52,8 +64,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'geocode') {
             canvass_json(['error' => '位置の割り出しに失敗しました'], 500);
         }
-        $error = $e instanceof RuntimeException || $e instanceof InvalidArgumentException ? $e->getMessage() : '処理に失敗しました。';
-        if (!($e instanceof RuntimeException || $e instanceof InvalidArgumentException)) {
+        $shown = ($e instanceof RuntimeException || $e instanceof InvalidArgumentException) && !($e instanceof PDOException);
+        $error = $shown ? $e->getMessage() : '処理に失敗しました。';
+        $pdo ??= canvass_open($project);
+        if (!$shown) {
             error_log('canvass admin failed: ' . $e->getMessage());
         }
     }
@@ -101,7 +115,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
         <h2>名簿を取り込む</h2>
         <p>Excel（.xlsx）を選んでください。シートごとに、1 行目の見出しから「氏名」「フリガナ」「住所１」「住所２」「生年月日」の列を探します（「氏名②」があれば同じ家の人として足します）。
             シートの名前を「どの署名の人か」として記録します。同じ人（名前と生年月日が同じ）は 1 人にまとめ、同じ住所の人は 1 軒にまとめます。
-            何度取り込んでも、回った記録は消えません。</p>
+            何度取り込んでも、回った記録は消えません。1 つの名簿に入れられるのは <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです（超えるときは名簿を分けてください）。</p>
         <form method="post" enctype="multipart/form-data">
             <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
             <input type="hidden" name="action" value="import">
@@ -136,8 +150,22 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
         </form>
         <p><small>住所の頭は、取り込む前に決めてください（取り込んだあとに変えても、取り込み済みの住所は変わりません）。</small></p>
     </section>
+
+    <section>
+        <h2>名簿を消す</h2>
+        <p>名簿の人と家、回った記録と覚えを全部消します。<strong>元に戻せません。</strong>訪問が終わったときなどに使ってください。</p>
+        <form method="post" class="settings" data-confirm="名簿「<?php echo $h($title); ?>」を消します。元に戻せません。">
+            <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
+            <input type="hidden" name="action" value="delete">
+            <label class="check"><input type="checkbox" name="confirm" value="1" required> 元に戻せないことを確かめました</label>
+            <button type="submit" class="danger">名簿を消す</button>
+        </form>
+    </section>
 </main>
 <script>
+document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
+});
 (function () {
     var button = document.getElementById('geocode');
     var status = document.getElementById('geocode-status');

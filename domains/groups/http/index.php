@@ -35,7 +35,7 @@ if ($isPost && !groups_check_csrf($_POST['csrf'] ?? null)) {
 if ($slug === '') {
     if ($action === 'create') {
         try {
-            $created = groups_create($pdo, (string)($_POST['name'] ?? ''), $user);
+            $created = groups_create($pdo, (string)($_POST['name'] ?? ''), $user, ($_POST['agree'] ?? '') === '1');
             header('Location: /groups/?g=' . $created['slug'], true, 303);
             exit;
         } catch (GroupsDenied $e) {
@@ -44,11 +44,14 @@ if ($slug === '') {
     }
     $isAdmin = poster_boards_is_admin($user);
     $groups = groups_for_user($pdo, $user);
+    $createdCount = groups_created_count($pdo, $user);
+    $canCreate = $isAdmin || $createdCount < GROUPS_CREATE_LIMIT;
     ob_start();
     ?>
     <header class="docs-hero">
         <h1>グループ</h1>
-        <p>団体ごとの仲間の集まりです。仲間だけで、戸別訪問マップの名簿などを使います。仲間に入るには、グループの世話役から招待リンクをもらって開いてください。</p>
+        <p>団体ごとの仲間の集まりです。仲間だけで、戸別訪問マップの名簿などを使います。仲間に入るには、グループの世話役から招待リンクをもらって開いてください。
+            自分でグループを作ることもできます（作った人が世話役になります）。</p>
     </header>
     <?php if ($error !== ''): ?><p class="groups-error"><?php echo groups_h($error); ?></p><?php endif; ?>
     <section class="docs-section">
@@ -65,17 +68,23 @@ if ($slug === '') {
             <p><a href="/canvass/">戸別訪問マップ</a></p>
         <?php endif; ?>
     </section>
-    <?php if ($isAdmin): ?>
-        <section class="docs-section">
-            <h2>グループを作る（管理者）</h2>
-            <p class="note">作ったら、グループの画面で世話役の招待リンクを作り、最初の世話役に送ってください。</p>
+    <section class="docs-section">
+        <h2>グループを作る</h2>
+        <p>作った人がグループの世話役になります。作ったら、グループの画面で招待リンクを作り、仲間に LINE などで送ってください。
+            グループは 1 人 <?php echo GROUPS_CREATE_LIMIT; ?> つまで作れます（いま <?php echo $createdCount; ?> つ<?php echo $isAdmin ? '。管理者は上限なし' : ''; ?>）。</p>
+        <?php if ($canCreate): ?>
             <form method="post" class="groups-form">
                 <?php echo groups_form_fields('create'); ?>
-                <label class="field"><span>グループの名前</span><input type="text" name="name" maxlength="<?php echo GROUPS_NAME_MAX; ?>" required></label>
+                <label class="field"><span>グループの名前（団体の名前など）</span><input type="text" name="name" maxlength="<?php echo GROUPS_NAME_MAX; ?>" required></label>
+                <p class="note">グループで扱う名簿は、手に入れることと、その目的で使うことが法令で許されているものだけにしてください。規約に反する使い方や権利侵害の申し出があったときは、運営者がグループを閉じることがあります。</p>
+                <label class="groups-check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>を読んで、同意します</span></label>
                 <button class="button" type="submit">作る</button>
             </form>
-        </section>
-    <?php endif;
+        <?php else: ?>
+            <p>いまは作れません。使わないグループを、そのグループの画面で消してから作ってください。</p>
+        <?php endif; ?>
+    </section>
+    <?php
     groups_render('グループ', (string)ob_get_clean());
 }
 
@@ -118,6 +127,9 @@ if ($action !== '') {
                 groups_rename($pdo, $group, $user, (string)($_POST['name'] ?? ''));
                 $notice = '名前を変えました。';
                 break;
+            case 'delete':
+                groups_delete($pdo, $group, $user, ($_POST['confirm'] ?? '') === '1');
+                groups_render_message('グループ', '「' . $group['name'] . '」を消しました。仲間・招待リンク・記録も消え、元に戻せません。');
             case 'close':
                 groups_close($pdo, $group, $user);
                 $notice = 'グループを閉じました。仲間はグループの画面も道具も開けなくなり、使えるリンクは全部取り消しました。';
@@ -141,6 +153,7 @@ $members = groups_members($pdo, (int)$group['id']);
 $names = array_column($members, 'name', 'line_user_id');
 $leaderCount = count(array_filter($members, static fn(array $m): bool => $m['state'] === 'leader'));
 $invites = $canManage ? groups_invites($pdo, (int)$group['id']) : [];
+$items = groups_items($pdo, (int)$group['id']);
 $events = $canManage ? groups_events($pdo, (int)$group['id']) : [];
 $memberState = groups_member_state($pdo, (int)$group['id'], $meId);
 $self = '/groups/?g=' . $group['slug'];
@@ -171,14 +184,23 @@ ob_start();
 <section class="docs-section">
     <h2>このグループの道具</h2>
     <ul class="groups-list">
-        <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果を仲間と共有します。</span></li>
+        <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果を仲間と共有します。<?php echo $canManage ? '名簿は世話役が戸別訪問マップで作ります。' : ''; ?></span></li>
     </ul>
+    <?php if ($items !== []): ?>
+        <h3>このグループのデータ</h3>
+        <ul class="groups-list">
+            <?php foreach ($items as $item): ?>
+                <li><?php echo groups_h($item['noun']); ?> <a href="<?php echo groups_h($item['url']); ?>"><?php echo groups_h($item['title']); ?></a>
+                    <span class="note"><?php echo groups_h(groups_jst($item['created_at'])); ?> に作った</span></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
 </section>
 
 <section class="docs-section">
     <h2>仲間（<?php echo count($members); ?> 人）</h2>
     <?php if ($members === []): ?>
-        <p>まだ誰もいません。<?php echo $canManage ? '下で世話役の招待リンクを作り、最初の世話役に送ってください。' : ''; ?></p>
+        <p>まだ誰もいません。<?php echo $canManage ? '下で招待リンクを作って送ってください。' : ''; ?></p>
     <?php else: ?>
         <ul class="groups-members">
             <?php foreach ($members as $m): ?>
@@ -288,14 +310,33 @@ ob_start();
     </section>
 <?php endif; ?>
 
-<?php if ($isAdmin): ?>
+<?php if ($canManage): ?>
     <section class="docs-section">
-        <h2>管理者</h2>
+        <h2>グループの設定</h2>
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('rename'); ?>
             <label class="field"><span>グループの名前</span><input type="text" name="name" value="<?php echo groups_h($group['name']); ?>" maxlength="<?php echo GROUPS_NAME_MAX; ?>" required></label>
             <button class="button-quiet" type="submit">名前を変える</button>
         </form>
+        <h3>グループを消す</h3>
+        <?php if ($items !== []): ?>
+            <p>このグループには <?php echo groups_h(implode('、', array_map(static fn(array $i): string => $i['noun'] . '「' . $i['title'] . '」', $items))); ?> が残っています。
+                消すには、先にこれらを消してください（名簿は戸別訪問マップの名簿の世話役の画面で消します）。</p>
+        <?php else: ?>
+            <p>仲間・招待リンク・記録を全部消します。<strong>元に戻せません。</strong></p>
+            <form method="post" class="groups-form" data-confirm="「<?php echo groups_h($group['name']); ?>」を消します。元に戻せません。">
+                <?php echo groups_form_fields('delete'); ?>
+                <label class="groups-check"><input type="checkbox" name="confirm" value="1" required> <span>元に戻せないことを確かめました</span></label>
+                <button class="button-danger" type="submit">グループを消す</button>
+            </form>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<?php if ($isAdmin): ?>
+    <section class="docs-section">
+        <h2>管理者</h2>
+        <p class="note">規約に反する使い方や権利侵害の申し出があったときに閉じます。閉じると世話役も仲間も使えなくなります（消すこともできません）。</p>
         <?php if ($group['status'] === 'active'): ?>
             <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」を閉じます。仲間は使えなくなり、使えるリンクは全部取り消します。記録は消えません。">
                 <?php echo groups_form_fields('close'); ?>

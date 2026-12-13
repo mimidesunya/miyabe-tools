@@ -81,11 +81,11 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                     <a href="/line/profile.php">選挙ポスター掲示場</a>
                     <span class="note">掲示場の地図と、貼り付けの作業の記録。<?php if ($isAdmin): ?>参加者の一覧と作業の割り振りもここから。<?php endif; ?></span>
                 </li>
-<?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
                     <a href="/groups/">グループ</a>
-                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。' : ''; ?>仲間の一覧と、招待リンク（世話役）。</span>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。仲間の一覧と、招待リンク（世話役）。' : '団体の仲間を集めて、戸別訪問マップなどを仲間だけで使います。誰でも作れます。'; ?></span>
                 </li>
+<?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
                     <a href="/canvass/">戸別訪問マップ</a>
                     <span class="note">グループの名簿の家を地図に出し、回った結果を仲間と共有します。</span>

@@ -65,6 +65,7 @@ if ($admin['id'] === '') {
     exit(1);
 }
 $l1 = ['id' => 'U-leader-1', 'name' => '中山'];
+$l2 = ['id' => 'U-leader-2', 'name' => '高橋'];
 $m1 = ['id' => 'U-member-1', 'name' => '田中'];
 $m2 = ['id' => 'U-member-2', 'name' => '鈴木'];
 $m3 = ['id' => 'U-member-3', 'name' => '佐藤'];
@@ -74,19 +75,21 @@ $t = 1797000000; // 試験の「いま」
 $pdo = groups_open();
 check('DB は MIYABE_GROUPS_DIR の下', is_file($tmp . DIRECTORY_SEPARATOR . 'groups.sqlite'));
 
-// ---- 3.4 グループ ----
-check('グループを作れるのは管理者だけ', denied(fn() => groups_create($pdo, '南河内オンブズマン', $l1, $t), '管理者'));
-check('名前は空にできない', denied(fn() => groups_create($pdo, '  ', $admin, $t), '名前'));
-check('名前は 60 字まで', denied(fn() => groups_create($pdo, str_repeat('あ', 61), $admin, $t), '60'));
-$g = groups_create($pdo, '  南河内　オンブズマン ', $admin, $t);
-check('作った直後は運用中・世話役 0 人・ID は 10 字', $g['status'] === 'active' && groups_leader_count($pdo, (int)$g['id']) === 0
-    && preg_match(GROUPS_SLUG_PATTERN, $g['slug']) === 1 && $g['name'] === '南河内 オンブズマン');
+// ---- 3.4 グループを作る（誰でも。作った人が世話役） ----
+check('ログインしていなければ作れない', denied(fn() => groups_create($pdo, '南河内オンブズマン', [], true, $t), 'ログイン'));
+check('R12 利用規約に同意しなければ作れない', denied(fn() => groups_create($pdo, '南河内オンブズマン', $l1, false, $t), '利用規約'));
+check('名前は空にできない', denied(fn() => groups_create($pdo, '  ', $l1, true, $t), '名前'));
+check('名前は 60 字まで', denied(fn() => groups_create($pdo, str_repeat('あ', 61), $l1, true, $t), '60'));
+$g = groups_create($pdo, '  南河内　オンブズマン ', $l1, true, $t);
+check('（無い）→ 運用中・作った人が世話役（3.1 なし → 世話役）・ID は 10 字・規約の版が残る', $g['status'] === 'active'
+    && groups_leader_count($pdo, (int)$g['id']) === 1 && state($pdo, $g, $l1) === 'leader' && $g['created_by'] === $l1['id']
+    && preg_match(GROUPS_SLUG_PATTERN, $g['slug']) === 1 && $g['name'] === '南河内 オンブズマン' && $g['terms_version'] === GROUPS_TERMS_VERSION);
 check('ID で引ける・形の違う ID は引かない', groups_find($pdo, $g['slug'])['id'] === $g['id'] && groups_find($pdo, '../x') === null);
-check('作った記録が残る', events_of($pdo, $g, 'group_created') === 1);
-groups_rename($pdo, $g, $admin, '南河内オンブズマン', $t);
+check('作った記録が残る（入ったの記録は別に付けない）', events_of($pdo, $g, 'group_created') === 1 && events_of($pdo, $g, 'joined') === 0);
+groups_rename($pdo, $g, $l1, '南河内オンブズマン', $t);
 $g = regroup($pdo, $g);
-check('名前を変える（管理者）', $g['name'] === '南河内オンブズマン' && events_of($pdo, $g, 'group_renamed') === 1);
-check('名前を変えるのは管理者だけ', denied(fn() => groups_rename($pdo, $g, $l1, 'x', $t), '管理者'));
+check('名前を変える（世話役）', $g['name'] === '南河内オンブズマン' && events_of($pdo, $g, 'group_renamed') === 1);
+check('仲間でない人は名前を変えられない', denied(fn() => groups_rename($pdo, $g, $x, 'x', $t), '世話役'));
 
 // ---- 2.3 招待リンクを作る ----
 check('仲間でない人はリンクを作れない', denied(fn() => groups_create_invite($pdo, $g, $x, 'member', 168, 5, $t), '世話役'));
@@ -101,16 +104,18 @@ check('鍵は 43 字で、DB には置かない（ハッシュだけ）', groups
 check('期限は 7 日後', $leaderInvite['expires_at'] === gmdate('Y-m-d H:i:s', $t + 168 * 3600));
 
 // ---- 3.1 なし → 世話役（世話役の招待で入る） ----
-$check = groups_check_invite($pdo, $leaderInvite['token'], $l1, $t);
+$check = groups_check_invite($pdo, $leaderInvite['token'], $l2, $t);
 check('入る前の確かめ: 新しく世話役として入る', $check['outcome'] === 'join' && $check['current'] === 'none' && $check['group']['id'] === $g['id']);
-check('確かめただけでは入らない', state($pdo, $g, $l1) === 'none' && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 0);
-$r = groups_accept_invite($pdo, $leaderInvite['token'], $l1, $t + 10);
-check('なし → 世話役（数える）', $r['outcome'] === 'join' && state($pdo, $g, $l1) === 'leader'
+check('確かめただけでは入らない', state($pdo, $g, $l2) === 'none' && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 0);
+$r = groups_accept_invite($pdo, $leaderInvite['token'], $l2, $t + 10);
+check('なし → 世話役（数える）', $r['outcome'] === 'join' && state($pdo, $g, $l2) === 'leader'
     && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 1 && events_of($pdo, $g, 'joined') === 1);
 check('3.2 使える → 使い切った', groups_invite_state(invite_row($pdo, $leaderInvite['id']), $t + 10) === 'used_up');
 check('使い切ったリンクでは新しく入れない', denied(fn() => groups_accept_invite($pdo, $leaderInvite['token'], $x, $t + 20), '決まった人数'));
-check('使い切ったリンクを入った本人が開く → すでに入っている（数えない）', groups_accept_invite($pdo, $leaderInvite['token'], $l1, $t + 20)['outcome'] === 'already'
+check('使い切ったリンクを入った本人が開く → すでに入っている（数えない）', groups_accept_invite($pdo, $leaderInvite['token'], $l2, $t + 20)['outcome'] === 'already'
     && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 1);
+groups_leave($pdo, $g, $l2, $t + 30);
+check('世話役 → なし（世話役がほかにいる）', state($pdo, $g, $l2) === 'none' && groups_leader_count($pdo, (int)$g['id']) === 1);
 
 // ---- 3.1 なし → 仲間、仲間・世話役 × 仲間の招待 ----
 $memberInvite = groups_create_invite($pdo, $g, $l1, 'member', 24, 5, $t + 100);
@@ -154,7 +159,8 @@ check('作った人が仲間に下がったら、そのリンクは使えない'
 check('保存の状態は「使える」のまま（受けるときに判定）', groups_invite_state(invite_row($pdo, $l1Invite['id']), $t + 520) === 'active');
 groups_set_role($pdo, $g, $m1, $l1['id'], 'leader', $t + 530);
 check('世話役に戻れば、また使える', groups_check_invite($pdo, $l1Invite['token'], $m2, $t + 540)['outcome'] === 'join');
-check('管理者が作ったリンクは、管理者のあいだ使える（世話役の判定は要らない）', groups_check_invite($pdo, $leaderInvite['token'], $l1, $t + 540)['outcome'] === 'already');
+$adminInvite = groups_create_invite($pdo, $g, $admin, 'member', 168, 5, $t + 540);
+check('管理者が作ったリンクは、管理者のあいだ使える（仲間入りしていなくてよい）', groups_check_invite($pdo, $adminInvite['token'], $x, $t + 541)['outcome'] === 'join');
 
 // ---- 3.1 外された（R8） ----
 $oldInvite = groups_create_invite($pdo, $g, $l1, 'member', 168, 20, $t + 600);
@@ -182,7 +188,7 @@ groups_set_role($pdo, $g, $l1, $m2['id'], 'member', $t + 970);
 
 // ---- 3.1 自分で抜ける ----
 groups_leave($pdo, $g, $m2, $t + 1000);
-check('仲間 → なし（行を消す）', state($pdo, $g, $m2) === 'none' && groups_member_row($pdo, (int)$g['id'], $m2['id']) === null && events_of($pdo, $g, 'left') === 1);
+check('仲間 → なし（行を消す）', state($pdo, $g, $m2) === 'none' && groups_member_row($pdo, (int)$g['id'], $m2['id']) === null && events_of($pdo, $g, 'left') === 2);
 check('なしの人は抜けられない', denied(fn() => groups_leave($pdo, $g, $m2, $t + 1001), '仲間ではありません'));
 check('抜けた人は、使えるリンクならまた入れる（外されたのとは違う）', groups_accept_invite($pdo, $oldInvite['token'], $m2, $t + 1010)['outcome'] === 'join');
 groups_leave($pdo, $g, $m1, $t + 1020);
@@ -250,10 +256,11 @@ check('役割: 管理者は仲間入りしていなくても admin、未ログ�
     && groups_role($pdo, $g, $l1) === 'leader' && groups_role($pdo, $g, $m3) === 'member' && groups_role($pdo, $g, $x) === 'none');
 
 // ---- 一覧と名前 ----
-$g2 = groups_create($pdo, '別の会', $admin, $t + 5000);
+$g2 = groups_create($pdo, '別の会', $admin, true, $t + 5000);
 check('自分のグループだけが一覧に出る', array_column(groups_for_user($pdo, $m3), 'slug') === [$g['slug']] && groups_for_user($pdo, $x) === []
     && groups_for_user($pdo, $m3)[0]['role'] === 'member');
 check('管理者は全部のグループ', count(groups_for_user($pdo, $admin)) === 2);
+check('管理者が作ったグループでは、管理者も世話役の行を持つ', state($pdo, $g2, $admin) === 'leader');
 groups_touch_name($pdo, $g, ['id' => $m3['id'], 'name' => '佐藤（新しい名前）'], $t + 5001);
 check('表示名を今の名前に合わせる', groups_member_row($pdo, (int)$g['id'], $m3['id'])['name'] === '佐藤（新しい名前）');
 check('仲間の一覧は世話役が先', groups_members($pdo, (int)$g['id'])[0]['state'] === 'leader');
@@ -282,6 +289,135 @@ check('閉じた → 運用中（以前のリンクは戻らない）', $g['stat
 check('開き直すのは管理者だけ', denied(fn() => groups_reopen($pdo, $g2, $l1, $t + 6007), '管理者'));
 check('仲間入りは閉じても消えない', state($pdo, $g, $m3) === 'member' && state($pdo, $g, $l1) === 'leader');
 
+// ---- R11 作れる数 ----
+$c = ['id' => 'U-creator', 'name' => '作る人'];
+$made = [];
+for ($i = 1; $i <= GROUPS_CREATE_LIMIT; $i++) {
+    $made[] = groups_create($pdo, '会' . $i, $c, true, $t + 7000 + $i);
+}
+check('作った運用中のグループが 3 つなら、4 つ目は ×', groups_created_count($pdo, $c) === 3 && denied(fn() => groups_create($pdo, '会4', $c, true, $t + 7010), '3 つまで'));
+groups_close($pdo, $made[0], $admin, $t + 7011);
+check('閉じられたグループは数えない（運用中だけ）', groups_created_count($pdo, $c) === 2);
+$made[] = groups_create($pdo, '会4', $c, true, $t + 7012);
+check('数が減れば、また作れる', groups_created_count($pdo, $c) === 3);
+groups_reopen($pdo, $made[0], $admin, $t + 7013);
+check('古い配列（運用中のまま）を渡しても、DB の状態を見て開き直す', regroup($pdo, $made[0])['status'] === 'active' && groups_created_count($pdo, $c) === 4);
+$adminMade = 0;
+for ($i = 1; $i <= GROUPS_CREATE_LIMIT + 1; $i++) {
+    groups_create($pdo, '管理者の会' . $i, $admin, true, $t + 7100 + $i);
+    $adminMade++;
+}
+check('管理者は上限なし', $adminMade === GROUPS_CREATE_LIMIT + 1);
+check('ほかの人が作った数は数えない', groups_created_count($pdo, $l1) === 1);
+
+// ---- 3.6 グループのデータ ----
+$tool = ['key' => 'testtool', 'noun' => '名簿', 'url' => '/test/?p=', 'limit' => 2];
+$d = ['id' => 'U-d-leader', 'name' => '消す会の世話役'];
+$dm = ['id' => 'U-d-member', 'name' => '消す会の仲間'];
+$gd = groups_create($pdo, '消す会', $d, true, $t + 8000);
+groups_accept_invite($pdo, groups_create_invite($pdo, $gd, $d, 'member', 168, 5, $t + 8001)['token'], $dm, $t + 8002);
+$inited = [];
+$init = function (string $slug) use (&$inited): void {
+    $inited[] = $slug;
+};
+check('仲間はデータを作れない', denied(fn() => groups_item_create($pdo, $gd, $dm, $tool, 'A', true, $init, $t + 8010), '世話役'));
+check('関係ない人はデータを作れない', denied(fn() => groups_item_create($pdo, $gd, $x, $tool, 'A', true, $init, $t + 8010), '世話役'));
+check('R12 規約に同意しなければ作れない', denied(fn() => groups_item_create($pdo, $gd, $d, $tool, 'A', false, $init, $t + 8010), '利用規約'));
+check('名前は空にできない', denied(fn() => groups_item_create($pdo, $gd, $d, $tool, ' ', true, $init, $t + 8010), '名簿の名前'));
+check('ここまで何も作っていない', $inited === [] && groups_items($pdo, (int)$gd['id']) === []);
+$sa = groups_item_create($pdo, $gd, $d, $tool, '名簿　A', true, $init, $t + 8011);
+$itemA = groups_item_find($pdo, 'testtool', $sa);
+check('（無い）→ ある（登録・道具の置き場所・記録・規約の版）', $inited === [$sa] && $itemA['title'] === '名簿 A' && $itemA['url'] === '/test/?p=' . $sa
+    && $itemA['noun'] === '名簿' && (int)$itemA['group_id'] === (int)$gd['id'] && $itemA['terms_version'] === GROUPS_TERMS_VERSION
+    && events_of($pdo, $gd, 'item_created') === 1);
+check('道具の置き場所を作れなければ、登録もしない', denied(function () use ($pdo, $gd, $d, $tool, $t): void {
+    try {
+        groups_item_create($pdo, $gd, $d, $tool, '失敗', true, function (string $slug): void {
+            throw new RuntimeException('置き場所を作れない');
+        }, $t + 8012);
+    } catch (RuntimeException $e) {
+        throw new GroupsDenied($e->getMessage());
+    }
+}, '置き場所') && count(groups_items($pdo, (int)$gd['id'])) === 1 && events_of($pdo, $gd, 'item_created') === 1);
+$sb = groups_item_create($pdo, $gd, $d, $tool, '名簿 B', true, $init, $t + 8013);
+check('管理者でなければ 1 グループ limit まで', denied(fn() => groups_item_create($pdo, $gd, $d, $tool, '名簿 C', true, $init, $t + 8014), '2 つまで'));
+check('上限は道具ごと', groups_item_create($pdo, $gd, $d, ['key' => 'other', 'noun' => '掲示場', 'url' => '/o/', 'limit' => 1], 'O', true, $init, $t + 8015) !== '');
+$sc = groups_item_create($pdo, $gd, $admin, $tool, '名簿 C', true, $init, $t + 8016);
+check('管理者は上限なし', count(groups_items($pdo, (int)$gd['id'], 'testtool')) === 3);
+check('一覧は作った順・道具で絞れる', array_column(groups_items($pdo, (int)$gd['id'], 'testtool'), 'slug') === [$sa, $sb, $sc] && count(groups_items($pdo, (int)$gd['id'])) === 4);
+$forMember = groups_items_for_user($pdo, $dm, 'testtool');
+check('仲間にはグループのデータが見え、設定はできない', count($forMember) === 3 && $forMember[0]['group_slug'] === $gd['slug'] && $forMember[0]['can_manage'] === false);
+check('世話役は設定できる・関係ない人には見えない', groups_items_for_user($pdo, $d, 'testtool')[0]['can_manage'] === true && groups_items_for_user($pdo, $x, 'testtool') === []);
+groups_item_rename($pdo, $gd, $d, $tool, $sa, '名簿 A2', $t + 8020);
+check('名前を変える（世話役・記録）', groups_item_find($pdo, 'testtool', $sa)['title'] === '名簿 A2' && events_of($pdo, $gd, 'item_renamed') === 1);
+check('仲間は名前を変えられない', denied(fn() => groups_item_rename($pdo, $gd, $dm, $tool, $sa, 'x', $t + 8021), '世話役'));
+check('よそのグループのデータの名前は変えられない', denied(fn() => groups_item_rename($pdo, $g, $l1, $tool, $sa, 'x', $t + 8021), '見つかりません'));
+
+// ---- 3.4 グループを消す（データが残っていれば ×） ----
+check('データが残っていればグループは消せない（残っているものを言う）', denied(fn() => groups_delete($pdo, $gd, $d, true, $t + 8030), '名簿「名簿 A2」'));
+$cleaned = [];
+$cleanup = function (string $slug) use (&$cleaned): void {
+    $cleaned[] = $slug;
+};
+check('データを消すには確かめのチェックが要る', denied(fn() => groups_item_delete($pdo, $gd, $d, $tool, $sa, false, $cleanup, $t + 8031), '元に戻せない'));
+check('仲間はデータを消せない', denied(fn() => groups_item_delete($pdo, $gd, $dm, $tool, $sa, true, $cleanup, $t + 8031), '世話役'));
+check('よそのグループのデータは消せない', denied(fn() => groups_item_delete($pdo, $g, $l1, $tool, $sa, true, $cleanup, $t + 8031), '見つかりません'));
+check('中身を消せなければ、登録も消さない', denied(function () use ($pdo, $gd, $d, $tool, $sa, $t): void {
+    try {
+        groups_item_delete($pdo, $gd, $d, $tool, $sa, true, function (string $slug): void {
+            throw new RuntimeException('ファイルを消せない');
+        }, $t + 8032);
+    } catch (RuntimeException $e) {
+        throw new GroupsDenied($e->getMessage());
+    }
+}, 'ファイル') && groups_item_find($pdo, 'testtool', $sa) !== null && events_of($pdo, $gd, 'item_deleted') === 0);
+groups_item_delete($pdo, $gd, $d, $tool, $sa, true, $cleanup, $t + 8033);
+check('ある → （無い）（中身を消し、記録に残す）', $cleaned === [$sa] && groups_item_find($pdo, 'testtool', $sa) === null && events_of($pdo, $gd, 'item_deleted') === 1);
+check('消したデータをもう一度消す → 見つからない', denied(fn() => groups_item_delete($pdo, $gd, $d, $tool, $sa, true, $cleanup, $t + 8034), 'もう消されて'));
+groups_item_delete($pdo, $gd, $admin, $tool, $sb, true, $cleanup, $t + 8035);
+groups_item_delete($pdo, $gd, $d, $tool, $sc, true, $cleanup, $t + 8036);
+groups_item_delete($pdo, $gd, $d, ['key' => 'other', 'noun' => '掲示場', 'url' => '/o/', 'limit' => 1], groups_items($pdo, (int)$gd['id'], 'other')[0]['slug'], true, $cleanup, $t + 8037);
+check('データが全部消えた', groups_items($pdo, (int)$gd['id']) === [] && count($cleaned) === 4);
+$gdInvite = groups_create_invite($pdo, $gd, $d, 'member', 168, 5, $t + 8040);
+check('グループを消すには確かめのチェックが要る', denied(fn() => groups_delete($pdo, $gd, $d, false, $t + 8041), '元に戻せない'));
+check('仲間はグループを消せない', denied(fn() => groups_delete($pdo, $gd, $dm, true, $t + 8041), '世話役'));
+check('関係ない人はグループを消せない', denied(fn() => groups_delete($pdo, $gd, $x, true, $t + 8041), '世話役'));
+groups_delete($pdo, $gd, $d, true, $t + 8042);
+$countIn = function (string $table) use ($pdo, $gd): int {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM {$table} WHERE group_id = ?");
+    $stmt->execute([(int)$gd['id']]);
+    return (int)$stmt->fetchColumn();
+};
+$deletedRow = $pdo->query("SELECT * FROM deleted_groups WHERE slug = " . $pdo->quote($gd['slug']))->fetch();
+check('運用中 → （無い）（世話役。仲間入り・リンク・記録も消える）', groups_find($pdo, $gd['slug']) === null
+    && $countIn('members') === 0 && $countIn('invites') === 0 && $countIn('events') === 0);
+check('消したことは ID・作った人・消した人・時刻だけ残す（名前は残さない）', is_array($deletedRow) && $deletedRow['created_by'] === $d['id']
+    && $deletedRow['deleted_by'] === $d['id'] && $deletedRow['deleted_at'] === gmdate('Y-m-d H:i:s', $t + 8042) && !in_array('消す会', $deletedRow, true));
+check('消したグループのリンクを開く → 使えません（グループが消された）', denied(fn() => groups_check_invite($pdo, $gdInvite['token'], $x, $t + 8043), 'グループが消されました'));
+check('消したグループにデータは作れない（同時に作ろうとしていた世話役）', denied(fn() => groups_item_create($pdo, $gd, $d, $tool, '遅れた名簿', true, $init, $t + 8044), '見つかりません'));
+check('消したグループをもう一度消す → 見つからない', denied(fn() => groups_delete($pdo, $gd, $d, true, $t + 8045), 'もう消されて'));
+check('消したグループは一覧から消える', groups_for_user($pdo, $dm) === [] && groups_for_user($pdo, $d) === []);
+$ge = groups_create($pdo, '閉じられる会', $d, true, $t + 8050);
+groups_close($pdo, $ge, $admin, $t + 8051);
+$ge = regroup($pdo, $ge);
+check('閉じたグループは世話役も消せない', denied(fn() => groups_delete($pdo, $ge, $d, true, $t + 8052), '閉じて'));
+check('閉じたグループにはデータを作れない（管理者でも）', denied(fn() => groups_item_create($pdo, $ge, $admin, $tool, 'x', true, $init, $t + 8052), '閉じて'));
+groups_delete($pdo, $ge, $admin, true, $t + 8053);
+check('閉じた → （無い）（管理者）', groups_find($pdo, $ge['slug']) === null);
+$pdo3 = groups_open();
+$gf = groups_create($pdo, '同時の会', $d, true, $t + 8060);
+$pdo3->exec('BEGIN IMMEDIATE');
+$blocked = false;
+$pdo->exec('PRAGMA busy_timeout = 200');
+try {
+    groups_item_create($pdo, $gf, $d, $tool, '割り込む名簿', true, $init, $t + 8061);
+} catch (PDOException) {
+    $blocked = true;
+}
+$pdo3->exec('ROLLBACK');
+$pdo->exec('PRAGMA busy_timeout = 5000');
+check('グループを消す処理（ほかの接続）が書いている間は、データを作る処理は待つ', $blocked && groups_items($pdo, (int)$gf['id']) === []);
+
 // ---- 記録 ----
 $kinds = array_column(groups_events($pdo, (int)$g['id'], 500), 'kind');
 check('記録の種類は決まったものだけ', array_diff($kinds, array_keys(GROUPS_EVENT_LABELS)) === []);
@@ -295,6 +431,7 @@ check('時刻を日本時間で出す', groups_jst('2026-12-13 03:27:25') === '2
 // 後片付け
 $pdo = null;
 $pdo2 = null;
+$pdo3 = null;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
     $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
 }

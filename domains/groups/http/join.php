@@ -89,8 +89,10 @@ ob_start();
         <?php if ($check['invite']['role'] === 'leader'): ?>
             <li>世話役は、仲間を招いたり外したりでき、名簿の取り込みと設定もします。</li>
         <?php endif; ?>
+        <li>名簿は、グループの目的（訪問など）のためだけに使い、グループの外の人に渡さないでください。</li>
         <li>あとから自分で抜けられます。</li>
     </ul>
+    <p>「入る」を押すと、<a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>に同意したことになります。</p>
     <form method="post" class="groups-actions">
         <input type="hidden" name="csrf" value="<?php echo groups_h(groups_csrf_token()); ?>">
         <button class="button" type="submit">入る</button>

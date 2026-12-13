@@ -143,50 +143,90 @@ $summary = canvass_summary($pdo);
 check('位置がまだの家だけ探す（手で直した家は触らない）', $pending['done'] === 2 && $pending['remaining'] === 0
     && ($summary['geo']['manual'] ?? 0) === 1 && ($summary['geo']['found'] ?? 0) === 1 && ($summary['geo']['approx'] ?? 0) === 1);
 
-// ---- 名簿とグループ（doc/groups.md 3.5） ----
+// ---- 名簿とグループ（doc/groups.md 3.5・3.6） ----
 $groupsPdo = groups_open();
-$registry = canvass_registry_open();
 $admin = ['id' => (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? ''), 'name' => '管理者'];
 $leader = ['id' => 'U-leader', 'name' => '中山'];
 $member = ['id' => 'U-member', 'name' => '田中'];
 $outsider = ['id' => 'U-outsider', 'name' => '関係ない人'];
-$group = groups_create($groupsPdo, '南河内オンブズマン', $admin);
-groups_accept_invite($groupsPdo, groups_create_invite($groupsPdo, $group, $admin, 'leader')['token'], $leader);
+$group = groups_create($groupsPdo, '南河内オンブズマン', $leader, true);
 groups_accept_invite($groupsPdo, groups_create_invite($groupsPdo, $group, $leader, 'member')['token'], $member);
-$deniedRoster = static function (array $who) use ($registry, $groupsPdo, $group): bool {
+$deniedWith = static function (callable $fn, string $needle): bool {
     try {
-        canvass_roster_create($registry, $groupsPdo, $group, $who, '名簿', '');
-    } catch (GroupsDenied) {
-        return true;
+        $fn();
+    } catch (GroupsDenied $e) {
+        return str_contains($e->getMessage(), $needle);
     }
     return false;
 };
-check('名簿を作れるのはグループの世話役と管理者（仲間・ほかの人は ×）', $deniedRoster($member) && $deniedRoster($outsider));
-$threw = false;
-try {
-    canvass_roster_create($registry, $groupsPdo, $group, $leader, '  ', '');
-} catch (GroupsDenied) {
-    $threw = true;
-}
-check('名簿の名前は空にできない', $threw);
-$slug = canvass_roster_create($registry, $groupsPdo, $group, $leader, '富田林　直接請求の訪問', '大阪府富田林市');
-check('世話役が名簿を作る（ID は 10 字、グループに結び付く）', preg_match('/^[a-z0-9]{10}$/', $slug) === 1
-    && canvass_roster_find($registry, $slug)['group_slug'] === $group['slug'] && canvass_roster_find($registry, $slug)['title'] === '富田林 直接請求の訪問');
+check('名簿を作れるのはグループの世話役と管理者（仲間・ほかの人は ×）',
+    $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $member, '名簿', '', true), '世話役')
+    && $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $outsider, '名簿', '', true), '世話役'));
+check('名簿の名前は空にできない', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '  ', '', true), '名簿の名前'));
+check('利用規約に同意しなければ名簿を作れない', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '名簿', '', false), '利用規約'));
+$slug = canvass_roster_create($groupsPdo, $group, $leader, '富田林　直接請求の訪問', '大阪府富田林市', true);
+check('世話役が名簿を作る（ID は 10 字、グループのデータとして登録される）', preg_match('/^[a-z0-9]{10}$/', $slug) === 1
+    && (int)canvass_roster_find($groupsPdo, $slug)['group_id'] === (int)$group['id'] && canvass_roster_find($groupsPdo, $slug)['title'] === '富田林 直接請求の訪問'
+    && canvass_roster_find($groupsPdo, $slug)['url'] === '/canvass/?p=' . $slug);
 check('住所の頭は名簿の設定に入る', canvass_meta(canvass_open($slug), 'prefix') === '大阪府富田林市');
-$list = canvass_rosters_for_user($registry, $groupsPdo, $member);
+$list = canvass_rosters_for_user($groupsPdo, $member);
 check('仲間には名簿が見え、設定はできない', count($list) === 1 && $list[0]['slug'] === $slug && $list[0]['group_name'] === '南河内オンブズマン' && $list[0]['can_manage'] === false);
-check('世話役は設定できる', canvass_rosters_for_user($registry, $groupsPdo, $leader)[0]['can_manage'] === true);
-check('ほかの人には見えない', canvass_rosters_for_user($registry, $groupsPdo, $outsider) === [] && canvass_rosters_for_user($registry, $groupsPdo, null) === []);
-canvass_roster_set_title($registry, $slug, '富田林の訪問');
-check('名簿の名前を変える', canvass_roster_find($registry, $slug)['title'] === '富田林の訪問');
+check('世話役は設定できる', canvass_rosters_for_user($groupsPdo, $leader)[0]['can_manage'] === true);
+check('ほかの人には見えない', canvass_rosters_for_user($groupsPdo, $outsider) === [] && canvass_rosters_for_user($groupsPdo, null) === []);
+canvass_roster_set_title($groupsPdo, $group, $leader, $slug, '富田林の訪問');
+check('名簿の名前を変える', canvass_roster_find($groupsPdo, $slug)['title'] === '富田林の訪問');
+check('仲間は名簿の名前を変えられない', $deniedWith(fn() => canvass_roster_set_title($groupsPdo, $group, $member, $slug, 'x'), '世話役'));
 groups_close($groupsPdo, $group, $admin);
-check('グループを閉じると、仲間からは名簿が消え、管理者には見える', canvass_rosters_for_user($registry, $groupsPdo, $member) === []
-    && canvass_rosters_for_user($registry, $groupsPdo, $admin)[0]['group_status'] === 'closed');
+check('グループを閉じると、仲間からは名簿が消え、管理者には見える', canvass_rosters_for_user($groupsPdo, $member) === []
+    && canvass_rosters_for_user($groupsPdo, $admin)[0]['group_status'] === 'closed');
 groups_reopen($groupsPdo, $group, $admin);
+$group = groups_find_by_id($groupsPdo, (int)$group['id']);
 check('名簿の ID は決まった形だけ（無ければ null）', canvass_project('tondabayashi') === 'tondabayashi' && canvass_project($slug) === $slug
     && canvass_project('../x') === null && canvass_project('') === null);
-check('登録の無い名簿は見つからない', canvass_roster_find($registry, 'test') === null);
+check('登録の無い名簿は見つからない', canvass_roster_find($groupsPdo, 'test') === null);
 check('新しい名簿の DB に古い仲間の表は作らない', canvass_open($slug)->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('members', 'requests')")->fetchColumn() == 0);
+
+// 上限（R11）: 名簿は 1 グループ 5 つまで（管理者は上限なし）
+$more = [];
+for ($i = 2; $i <= CANVASS_ROSTER_LIMIT; $i++) {
+    $more[] = canvass_roster_create($groupsPdo, $group, $leader, '名簿' . $i, '', true);
+}
+check('名簿は 1 グループ 5 つまで', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '6 つ目', '', true), '5 つまで'));
+$more[] = canvass_roster_create($groupsPdo, $group, $admin, '管理者の 6 つ目', '', true);
+check('管理者は上限なし', count(canvass_rosters_for_user($groupsPdo, $leader)) === CANVASS_ROSTER_LIMIT + 1);
+check('名簿が残っているとグループは消せない', $deniedWith(fn() => groups_delete($groupsPdo, $group, $leader, true), '残っています'));
+
+// 名簿を消す（3.6）
+$dir = dirname(canvass_db_path($slug));
+check('名簿の置き場所がある', is_file($dir . DIRECTORY_SEPARATOR . 'canvass.sqlite'));
+check('仲間は名簿を消せない', $deniedWith(fn() => canvass_roster_delete($groupsPdo, $group, $member, $slug, true), '世話役'));
+check('名簿を消すには確かめのチェックが要る', $deniedWith(fn() => canvass_roster_delete($groupsPdo, $group, $leader, $slug, false), '元に戻せない'));
+gc_collect_cycles();
+canvass_roster_delete($groupsPdo, $group, $leader, $slug, true);
+check('名簿を消す: 登録とフォルダが消え、グループの記録に残る', canvass_roster_find($groupsPdo, $slug) === null && !is_dir($dir)
+    && in_array('item_deleted', array_column(groups_events($groupsPdo, (int)$group['id']), 'kind'), true));
+check('消した名簿は一覧に出ない', !in_array($slug, array_column(canvass_rosters_for_user($groupsPdo, $member), 'slug'), true));
+foreach ($more as $s) {
+    canvass_roster_delete($groupsPdo, $group, $leader, $s, true);
+}
+groups_delete($groupsPdo, $group, $leader, true);
+check('名簿を全部消せば、グループを消せる', groups_find($groupsPdo, $group['slug']) === null && canvass_rosters_for_user($groupsPdo, $member) === []);
+
+// 上限（R11）: 1 つの名簿に 2 万人まで（超えるなら、その取り込みを全部取り消す）
+$limitPdo = canvass_open('limit');
+$small = [['name' => '一', 'rows' => [['氏名', '住所１'], ['山田一郎', '寺池台1-1'], ['山田二郎', '寺池台1-1'], ['佐藤三郎', '寺池台1-2']]]];
+canvass_import($limitPdo, $small, '大阪府富田林市', '', '', 3);
+$threw = '';
+try {
+    canvass_import($limitPdo, [['name' => '二', 'rows' => [['氏名', '住所１'], ['鈴木四郎', '寺池台1-3']]]], '大阪府富田林市', '', '', 3);
+} catch (RuntimeException $e) {
+    $threw = $e->getMessage();
+}
+check('人の上限を超える取り込みは、全部取り消す', str_contains($threw, '3 人まで') && str_contains($threw, '4 人')
+    && (int)$limitPdo->query('SELECT COUNT(*) FROM people')->fetchColumn() === 3
+    && (int)$limitPdo->query('SELECT COUNT(*) FROM households')->fetchColumn() === 2);
+check('同じ人をもう一度取り込むのは上限に当たらない', canvass_import($limitPdo, $small, '大阪府富田林市', '', '', 3)['people_merged'] === 3);
+check('上限の既定は 2 万人', CANVASS_PEOPLE_MAX === 20000);
 
 // ---- ダミー ----
 $dummy = canvass_dummy_sheets(60);
@@ -214,7 +254,7 @@ check('配備は名簿を同期しない', !str_contains((string)file_get_conten
 $pdo = null;
 $pdo2 = null;
 $groupsPdo = null;
-$registry = null;
+$limitPdo = null;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
     $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
 }
