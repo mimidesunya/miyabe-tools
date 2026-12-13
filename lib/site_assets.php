@@ -80,8 +80,9 @@ const SITE_GA_ALLOWED_PARAMS = [
     'doc_type', 'doctype', 'year', 'tag', 'page', 'sort',
 ];
 
-// 数えないページ。ログインと、選挙ポスター掲示場の作業の画面と、戸別訪問マップ（名簿の個人情報がある）。
-const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line', '/canvass'];
+// 数えないページ。ログインと、選挙ポスター掲示場の作業の画面と、戸別訪問マップ（名簿の個人情報がある）と、
+// グループ（仲間の名前と招待リンクがある）。
+const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line', '/canvass', '/groups'];
 
 // Google AdSense（示現舎のアカウント）。審査と自動広告のためのタグ。広告の読み込みは
 // ページの URL をそのまま Google へ送るので、上の一覧で落とす引数（検索語など）が

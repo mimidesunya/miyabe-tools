@@ -1,0 +1,120 @@
+/* グループの画面（/groups/）。サイトの共通のスタイル（site.css）に足すものだけ。 */
+
+.groups-notice,
+.groups-error {
+    padding: 10px 14px;
+    border-radius: var(--radius-small);
+    line-height: 1.6;
+}
+
+.groups-notice { background: #e8f5ec; }
+.groups-error { background: #fdecec; }
+
+.groups-list,
+.groups-members {
+    list-style: none;
+    padding: 0;
+}
+
+.groups-list li,
+.groups-members li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.groups-member-name { font-weight: 700; }
+
+.groups-role {
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    font-size: 0.875rem;
+}
+
+.groups-role-leader {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.groups-inline { display: inline; }
+
+.groups-inline .button-quiet,
+.groups-table .button-quiet {
+    min-height: 40px;
+    padding: 6px 14px;
+    font-size: 0.9375rem;
+}
+
+.groups-form {
+    display: grid;
+    gap: 14px;
+    max-width: 36rem;
+}
+
+.groups-form .button,
+.groups-form .button-quiet { justify-self: start; }
+
+.groups-choice {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.groups-choice legend {
+    margin-bottom: 6px;
+    font-weight: 700;
+    font-size: 0.875rem;
+}
+
+.groups-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 12px;
+}
+
+.groups-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.groups-question {
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.groups-invite-created {
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-small);
+    padding: 16px;
+}
+
+.groups-invite-created input { font-size: 0.9375rem; }
+
+.groups-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.groups-table th,
+.groups-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+}
+
+@media (max-width: 640px) {
+    .groups-table thead { display: none; }
+    .groups-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .groups-table td { display: inline-block; border: 0; padding: 2px 8px 2px 0; }
+}

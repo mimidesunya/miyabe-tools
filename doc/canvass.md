@@ -4,20 +4,24 @@
 
 ## 画面
 
-- `/canvass/?p=名簿` — 地図。`p` を省くと `tondabayashi`。
+- `/canvass/` — 自分のグループの名簿の一覧。グループの世話役と管理者には「名簿を作る」欄（名前と住所の頭を決める）。
+- `/canvass/?p=名簿` — 地図。
   - ピンの色が状態。点線のふちは「位置がおおよそ」（番地まで見つからなかった）。同じ位置に重なる家は小さな輪に並べる。
   - 名前・ふりがな・住所で探せる（ひらがなでもカタカナに当たる）。状態と「どの署名の人か」（シート名）で絞り込める。
   - 1 軒の画面: 住んでいる人（年齢は生年月日から）、状態のボタン（ひとこと付き）、家の覚え、道案内（Google マップ）、位置を直す、記録（誰がいつ何をしたか）。
   - 仲間の記録は 1 分ごとに取り直す。
-- `/canvass/admin.php?p=名簿` — 世話役の画面。名簿の取り込み、位置の割り出し、仲間の承認、設定。
+- `/canvass/admin.php?p=名簿` — 名簿の世話役の画面。名簿の取り込み、位置の割り出し、設定（名簿の名前・住所の頭）。
 
 状態: 未訪問・不在・署名済み・断られた・また行く・転居・空き家・入院・施設・亡くなった（`CANVASS_STATUSES`）。
 
 ## 使える人
 
-- サイトの管理者（`ADMIN_LINE_IDS`）はどの名簿でも世話役。
-- 世話役（leader）: 取り込み・位置の割り出し・承認ができる。仲間（member）: 地図で記録できる。
-- 承認されていない人が開くと「申請」として記録され、世話役の画面に出る。仲間を増やすときは地図の URL を送って開いてもらう。
+名簿はグループ（`doc/groups.md`）に属する。
+
+- グループの仲間: 地図を使える。グループの世話役とサイトの管理者: 名簿を作り、取り込み・位置の割り出し・設定ができる。
+- 閉じたグループの名簿は管理者だけが開ける。
+- 仲間を招く・外す・世話役にするのはグループの画面（`/groups/?g=…`）でする。名簿の URL だけを受け取った人には「世話役に招待リンクをもらってください」と出す（申請と承認はしない）。
+- 始め方: 管理者がグループを作り、世話役の招待リンクを最初の世話役に送る → 世話役が `/canvass/` で名簿を作って Excel を取り込み、位置を割り出す → 世話役が仲間の招待リンクを作って回る人に送る。
 
 ## 名簿の取り込み
 
@@ -34,7 +38,7 @@
 
 ## データ
 
-- `data/canvass/<名簿>/canvass.sqlite`（`MIYABE_CANVASS_DIR` で置き場所を変えられる）。`data/` は配備で同期しないので、名簿はサーバーにだけある。配備は `data/canvass` を web のグループだけが読めるようにする（2770・660）。
+- 名簿の中身は `data/canvass/<名簿>/canvass.sqlite`、どのグループの名簿かは `data/canvass/rosters.sqlite`（`MIYABE_CANVASS_DIR` で置き場所を変えられる）。登録の無い置き場所は開かない。`data/` は配備で同期しないので、名簿はサーバーにだけある。配備は `data/canvass` を web のグループだけが読めるようにする（2770・660）。
 - 地図の画面は no-store・noindex。robots.txt で止め、GA と広告も読み込まない（`SITE_GA_SKIPPED_PATH_PREFIXES`）。
 
 ## 個人情報の扱い
@@ -45,6 +49,6 @@
 
 ## 手元で確かめる
 
-`.claude/launch.json` の `php-site-canvass`（`MIYABE_PREVIEW_CANVASS=admin`、名簿は `work/canvass-preview/data`）。`dev/preview/router.php` が管理者としてログインした扱いにする。クッキー `canvass_preview_as=名前` を付けると「preview-名前」という別の人になり、申請と承認の流れを試せる。
+`.claude/launch.json` の `php-site-canvass`（`MIYABE_PREVIEW_CANVASS=admin`、名簿は `work/canvass-preview/data`、グループは `work/canvass-preview/groups`）。`dev/preview/router.php` が管理者としてログインした扱いにする（/canvass/ と /groups/）。クッキー `canvass_preview_as=名前` を付けると「preview-名前」という別の人になり、招待リンクで入る流れを試せる。
 
-試験: `php tests/canvass_test.php`。
+試験: `php tests/canvass_test.php`、`php tests/groups_test.php`。

@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの世話役の画面。名簿の取り込み、位置の割り出し、仲間の承認。
-// 使えるのは名簿の世話役（leader）とサイトの管理者だけ。
+// 戸別訪問マップの名簿の世話役の画面。名簿の取り込み、位置の割り出し、設定。
+// 使えるのは名簿のグループの世話役とサイトの管理者だけ。仲間の出入りはグループの画面（/groups/）でする。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';
@@ -11,9 +11,10 @@ $gate = canvass_gate(true, '/canvass/admin.php');
 $pdo = $gate['pdo'];
 $project = $gate['project'];
 $user = $gate['user'];
-if (!canvass_can_manage($gate['role'])) {
-    canvass_page_message('この画面は名簿の世話役だけが開けます。', 403);
+if (!$gate['can_manage']) {
+    canvass_page_message('この画面はグループの世話役だけが開けます。', 403);
 }
+$group = $gate['group'];
 
 $h = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $notice = '';
@@ -29,8 +30,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'geocode') {
             canvass_json(canvass_geocode_pending($pdo, 10));
         } elseif ($action === 'settings') {
-            canvass_set_meta($pdo, 'title', mb_substr(trim((string)($_POST['title'] ?? '')), 0, 60));
+            canvass_roster_set_title($gate['registry'], $project, (string)($_POST['title'] ?? ''));
             canvass_set_meta($pdo, 'prefix', mb_substr(canvass_norm((string)($_POST['prefix'] ?? '')), 0, 30));
+            $gate['roster'] = canvass_roster_find($gate['registry'], $project);
             $notice = '設定を保存しました。';
         } elseif ($action === 'import') {
             $file = $_FILES['roster'] ?? null;
@@ -45,32 +47,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $lines[] = '「' . $sheet['name'] . '」' . ($sheet['skipped'] !== '' ? $sheet['skipped'] : $sheet['used'] . ' 行を取り込み');
             }
             $notice = implode('。', $lines) . '。新しい人 ' . $result['people_new'] . ' 人、すでにいた人と重なった ' . $result['people_merged'] . ' 人、新しい家 ' . $result['households_new'] . ' 軒。';
-        } elseif ($action === 'approve') {
-            $id = (string)($_POST['line_user_id'] ?? '');
-            $stmt = $pdo->prepare('SELECT name FROM requests WHERE line_user_id = ?');
-            $stmt->execute([$id]);
-            $name = $stmt->fetchColumn();
-            if ($name === false) {
-                throw new RuntimeException('申請が見つかりません。');
-            }
-            canvass_add_member($pdo, $id, (string)$name, (string)($_POST['role'] ?? 'member'), (string)$user['id']);
-            $notice = $name . ' さんを仲間に加えました。';
-        } elseif ($action === 'dismiss') {
-            $pdo->prepare('DELETE FROM requests WHERE line_user_id = ?')->execute([(string)($_POST['line_user_id'] ?? '')]);
-            $notice = '申請を取り下げました。';
-        } elseif ($action === 'role') {
-            $id = (string)($_POST['line_user_id'] ?? '');
-            if ($id === (string)$user['id']) {
-                throw new RuntimeException('自分の役割は変えられません。');
-            }
-            $role = (string)($_POST['role'] ?? '');
-            if ($role === 'remove') {
-                $pdo->prepare('DELETE FROM members WHERE line_user_id = ?')->execute([$id]);
-                $notice = '仲間から外しました。';
-            } else {
-                canvass_add_member($pdo, $id, '', $role, (string)$user['id']);
-                $notice = '役割を変えました。';
-            }
         }
     } catch (Throwable $e) {
         if ($action === 'geocode') {
@@ -84,12 +60,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $summary = canvass_summary($pdo);
-$members = $pdo->query('SELECT line_user_id, name, role, created_at FROM members ORDER BY created_at')->fetchAll();
-$requests = $pdo->query('SELECT line_user_id, name, requested_at FROM requests ORDER BY requested_at DESC')->fetchAll();
-$title = canvass_meta($pdo, 'title', '戸別訪問マップ');
+$title = (string)$gate['roster']['title'];
 $prefix = canvass_meta($pdo, 'prefix');
 $csrf = canvass_csrf_token();
-$query = $project !== CANVASS_DEFAULT_PROJECT ? '?p=' . rawurlencode($project) : '';
+$query = '?p=' . rawurlencode($project);
 $pending = (int)($summary['geo']['pending'] ?? 0);
 ?><!DOCTYPE html>
 <html lang="ja">
@@ -103,7 +77,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
 </head>
 <body class="canvass-admin">
 <main>
-    <p><a href="/canvass/<?php echo $h($query); ?>">← 地図に戻る</a></p>
+    <p><a href="/canvass/<?php echo $h($query); ?>">← 地図に戻る</a>　<a href="/canvass/">名簿の一覧</a></p>
     <h1><?php echo $h($title); ?>：世話役の画面</h1>
     <?php if ($notice !== ''): ?><p class="notice"><?php echo $h($notice); ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error"><?php echo $h($error); ?></p><?php endif; ?>
@@ -147,35 +121,8 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
 
     <section>
         <h2>仲間</h2>
-        <p>仲間になってもらう人に、この地図の URL を LINE などで送ってください。その人が LINE でログインして開くと、下の「申請」に出ます。
-            世話役は、名簿の取り込みと仲間の承認ができます。</p>
-        <?php if ($requests !== []): ?>
-            <h3>申請</h3>
-            <ul class="people">
-                <?php foreach ($requests as $r): ?>
-                    <li><?php echo $h($r['name'] !== '' ? $r['name'] : '（名前なし）'); ?> <small><?php echo $h(canvass_jst($r['requested_at'])); ?></small>
-                        <form method="post"><input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>"><input type="hidden" name="action" value="approve"><input type="hidden" name="line_user_id" value="<?php echo $h($r['line_user_id']); ?>">
-                            <button name="role" value="member">仲間にする</button> <button name="role" value="leader">世話役にする</button></form>
-                        <form method="post"><input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>"><input type="hidden" name="action" value="dismiss"><input type="hidden" name="line_user_id" value="<?php echo $h($r['line_user_id']); ?>">
-                            <button>取り下げる</button></form>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-        <h3>いまの仲間</h3>
-        <?php if ($members === []): ?><p>まだいません。</p><?php else: ?>
-            <ul class="people">
-                <?php foreach ($members as $m): ?>
-                    <li><?php echo $h($m['name'] !== '' ? $m['name'] : '（名前なし）'); ?>（<?php echo $m['role'] === 'leader' ? '世話役' : '仲間'; ?>）
-                        <?php if ($m['line_user_id'] !== (string)$user['id']): ?>
-                            <form method="post"><input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>"><input type="hidden" name="action" value="role"><input type="hidden" name="line_user_id" value="<?php echo $h($m['line_user_id']); ?>">
-                                <?php if ($m['role'] === 'leader'): ?><button name="role" value="member">仲間にする</button><?php else: ?><button name="role" value="leader">世話役にする</button><?php endif; ?>
-                                <button name="role" value="remove">外す</button></form>
-                        <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
+        <p>この名簿は「<?php echo $h($group['name']); ?>」の名簿です。グループの仲間なら誰でも地図を使えます。
+            仲間を招く・外す・世話役にするのは、<a href="/groups/?g=<?php echo $h($group['slug']); ?>">グループの画面</a>でしてください。</p>
     </section>
 
     <section>
@@ -183,7 +130,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
         <form method="post" class="settings">
             <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
             <input type="hidden" name="action" value="settings">
-            <label>地図の名前 <input name="title" value="<?php echo $h($title); ?>" maxlength="60"></label>
+            <label>名簿の名前 <input name="title" value="<?php echo $h($title); ?>" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
             <label>住所の頭（名簿の住所に市町村が無いときに付ける。例: 大阪府富田林市） <input name="prefix" value="<?php echo $h($prefix); ?>" maxlength="30"></label>
             <button type="submit">保存する</button>
         </form>

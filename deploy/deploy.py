@@ -632,12 +632,14 @@ chmod 2775 {dest_dir}/data {dest_dir}/data/boards
 if [ -d {dest_dir}/data/boards ]; then find {dest_dir}/data/boards -type d -exec chgrp {web_group} {{}} + -exec chmod 2775 {{}} +; fi
 if [ -f {dest_dir}/data/boards/users.sqlite ]; then chgrp {web_group} {dest_dir}/data/boards/users.sqlite && chmod 664 {dest_dir}/data/boards/users.sqlite; fi
 if [ -f {dest_dir}/data/config.json ]; then chgrp {web_group} {dest_dir}/data/config.json && chmod 664 {dest_dir}/data/config.json; fi
-# 戸別訪問マップの名簿（私人の個人情報）。同期せずサーバーにだけ置き、ほかの人には読ませない。
-mkdir -p {dest_dir}/data/canvass
-chgrp {web_group} {dest_dir}/data/canvass
-chmod 2770 {dest_dir}/data/canvass
-find {dest_dir}/data/canvass -mindepth 1 -type d -exec chgrp {web_group} {{}} + -exec chmod 2770 {{}} + 2>/dev/null || true
-find {dest_dir}/data/canvass -type f -exec chgrp {web_group} {{}} + -exec chmod 660 {{}} + 2>/dev/null || true
+# 戸別訪問マップの名簿（私人の個人情報）とグループ（仲間の名前と招待）。同期せずサーバーにだけ置き、ほかの人には読ませない。
+for d in canvass groups; do
+  mkdir -p {dest_dir}/data/$d
+  chgrp {web_group} {dest_dir}/data/$d
+  chmod 2770 {dest_dir}/data/$d
+  find {dest_dir}/data/$d -mindepth 1 -type d -exec chgrp {web_group} {{}} + -exec chmod 2770 {{}} + 2>/dev/null || true
+  find {dest_dir}/data/$d -type f -exec chgrp {web_group} {{}} + -exec chmod 660 {{}} + 2>/dev/null || true
+done
 """
     ssh_exec(config, permission_cmd)
 

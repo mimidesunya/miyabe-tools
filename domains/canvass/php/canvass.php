@@ -4,17 +4,17 @@ declare(strict_types=1);
 // 戸別訪問マップ（/canvass/）。署名集めなどで家を 1 軒ずつ回るための地図と記録。
 //
 // - 名簿（Excel）を取り込み、住所ごとに 1 軒としてまとめ、地図にピンを立てる。同じ人は 1 人にまとめる。
-// - 回った結果（状態）とメモを、仲間（LINE でログインして承認された人）と共有する。
-// - 名簿は私人の個人情報なので、ログインして承認された人にしか見せない。公開の画面・API・検索・GA には出さない。
-//   データは data/canvass/<名簿の名前>/canvass.sqlite に置き、配備では同期しない（サーバーにだけある）。
-// ログインと管理者の判定は掲示場の LINE ログイン（ADMIN_LINE_IDS）を使う（doc/domain-boundaries.md の「共有してよいもの」）。
+// - 回った結果（状態）とメモを、名簿のグループの仲間（domains/groups、doc/groups.md）と共有する。
+// - 名簿は私人の個人情報なので、グループの仲間にしか見せない。公開の画面・API・検索・GA には出さない。
+//   名簿の中身は data/canvass/<名簿>/canvass.sqlite、どのグループの名簿かは data/canvass/rosters.sqlite。
+//   配備では同期しない（サーバーにだけある）。
 // 書き方の決まりと運用は doc/canvass.md。
 
-require_once dirname(__DIR__, 2) . '/election_poster_boards/php/runtime.php';
+require_once dirname(__DIR__, 2) . '/groups/php/groups.php';
 require_once __DIR__ . '/xlsx.php';
 
 const CANVASS_PROJECT_PATTERN = '/^[a-z0-9][a-z0-9-]{0,40}$/';
-const CANVASS_DEFAULT_PROJECT = 'tondabayashi';
+const CANVASS_TITLE_MAX = 60;
 
 // 1 軒の状態。順番は画面のボタンの並び。色はピンの色。
 const CANVASS_STATUSES = [
@@ -32,17 +32,22 @@ const CANVASS_MEMO_MAX = 2000;
 
 // ---- 名簿の置き場所と DB ----
 
-function canvass_project(?string $value = null): string
+/** URL の ?p= の名簿。無いか形が違えば null。 */
+function canvass_project(?string $value = null): ?string
 {
-    $value ??= is_string($_GET['p'] ?? null) ? (string)$_GET['p'] : CANVASS_DEFAULT_PROJECT;
-    return preg_match(CANVASS_PROJECT_PATTERN, $value) === 1 ? $value : CANVASS_DEFAULT_PROJECT;
+    $value ??= is_string($_GET['p'] ?? null) ? (string)$_GET['p'] : '';
+    return preg_match(CANVASS_PROJECT_PATTERN, $value) === 1 ? $value : null;
+}
+
+function canvass_base_dir(): string
+{
+    $override = getenv('MIYABE_CANVASS_DIR');
+    return rtrim(is_string($override) && $override !== '' ? $override : data_path('canvass'), '/\\');
 }
 
 function canvass_db_path(string $project): string
 {
-    $override = getenv('MIYABE_CANVASS_DIR');
-    $base = is_string($override) && $override !== '' ? $override : data_path('canvass');
-    return rtrim($base, '/\\') . DIRECTORY_SEPARATOR . $project . DIRECTORY_SEPARATOR . 'canvass.sqlite';
+    return canvass_base_dir() . DIRECTORY_SEPARATOR . $project . DIRECTORY_SEPARATOR . 'canvass.sqlite';
 }
 
 function canvass_open(string $project): PDO
@@ -65,19 +70,8 @@ function canvass_open(string $project): PDO
 function canvass_migrate(PDO $pdo): void
 {
     $statuses = "'" . implode("','", array_keys(CANVASS_STATUSES)) . "'";
+    // 仲間は名簿ごとでなくグループで持つ（doc/groups.md）。古い形の members・requests の表があっても使わない。
     $pdo->exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS members (
-        line_user_id TEXT PRIMARY KEY,
-        name TEXT NOT NULL DEFAULT '',
-        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'leader')),
-        added_by TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS requests (
-        line_user_id TEXT PRIMARY KEY,
-        name TEXT NOT NULL DEFAULT '',
-        requested_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )");
     $pdo->exec("CREATE TABLE IF NOT EXISTS households (
         id INTEGER PRIMARY KEY,
         address_key TEXT NOT NULL UNIQUE,
@@ -128,53 +122,97 @@ function canvass_set_meta(PDO $pdo, string $key, string $value): void
     $pdo->prepare('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')->execute([$key, $value]);
 }
 
-// ---- 使える人 ----
+// ---- 名簿の登録（どのグループの名簿か） ----
+
+function canvass_registry_open(): PDO
+{
+    $dir = canvass_base_dir();
+    if (!is_dir($dir) && !mkdir($dir, 02770, true) && !is_dir($dir)) {
+        throw new RuntimeException('名簿の置き場所を作れません');
+    }
+    $pdo = new PDO('sqlite:' . $dir . DIRECTORY_SEPARATOR . 'rosters.sqlite', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS rosters (
+        slug TEXT PRIMARY KEY,
+        group_slug TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_by TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    )");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_rosters_group ON rosters(group_slug)');
+    return $pdo;
+}
+
+function canvass_roster_find(PDO $registry, string $slug): ?array
+{
+    $stmt = $registry->prepare('SELECT * FROM rosters WHERE slug = ?');
+    $stmt->execute([$slug]);
+    $row = $stmt->fetch();
+    return is_array($row) ? $row : null;
+}
 
 /**
- * その名簿でのこの人の役割。'admin'（サイトの管理者）・'leader'（取り込みと仲間の承認ができる）・'member'・'none'（未承認）。
- * ログインしていなければ 'guest'。
+ * 名簿を作る（グループの世話役か管理者）。名簿の ID（URL の ?p=）を返す。
+ * 住所の頭（例: 大阪府富田林市）は取り込みの前に決めておく。
  */
-function canvass_role(PDO $pdo, ?array $user): string
+function canvass_roster_create(PDO $registry, PDO $groupsPdo, array $group, array $actor, string $title, string $prefix): string
 {
-    if (!$user || !isset($user['id'])) {
-        return 'guest';
+    if (!groups_can_manage($group, groups_role($groupsPdo, $group, $actor))) {
+        throw new GroupsDenied('名簿を作れるのは、グループの世話役だけです。');
     }
-    if (poster_boards_is_admin($user)) {
-        return 'admin';
+    $title = trim(preg_replace('/\s+/u', ' ', $title) ?? '');
+    if ($title === '' || mb_strlen($title) > CANVASS_TITLE_MAX) {
+        throw new GroupsDenied('名簿の名前を ' . CANVASS_TITLE_MAX . ' 字までで入れてください。');
     }
-    $stmt = $pdo->prepare('SELECT role FROM members WHERE line_user_id = ?');
-    $stmt->execute([(string)$user['id']]);
-    $role = $stmt->fetchColumn();
-    return is_string($role) ? $role : 'none';
+    do {
+        $slug = groups_random_slug();
+    } while (canvass_roster_find($registry, $slug) !== null || is_dir(dirname(canvass_db_path($slug))));
+    $pdo = canvass_open($slug);
+    canvass_set_meta($pdo, 'prefix', mb_substr(canvass_norm($prefix), 0, 30));
+    $registry->prepare('INSERT INTO rosters(slug, group_slug, title, created_by, created_at) VALUES(?, ?, ?, ?, ?)')
+        ->execute([$slug, (string)$group['slug'], $title, groups_user_id($actor), groups_time()]);
+    return $slug;
 }
 
-function canvass_can_manage(string $role): bool
+function canvass_roster_set_title(PDO $registry, string $slug, string $title): void
 {
-    return $role === 'admin' || $role === 'leader';
-}
-
-function canvass_can_use(string $role): bool
-{
-    return in_array($role, ['admin', 'leader', 'member'], true);
-}
-
-/** 未承認の人が開いたら、承認の申請として覚える（名前は LINE の表示名）。 */
-function canvass_record_request(PDO $pdo, array $user): void
-{
-    $pdo->prepare("INSERT INTO requests(line_user_id, name) VALUES(?, ?)
-        ON CONFLICT(line_user_id) DO UPDATE SET name = excluded.name")
-        ->execute([(string)$user['id'], mb_substr((string)($user['name'] ?? ''), 0, 100)]);
-}
-
-function canvass_add_member(PDO $pdo, string $lineUserId, string $name, string $role, string $addedBy): void
-{
-    if (!in_array($role, ['member', 'leader'], true)) {
-        throw new InvalidArgumentException('役割が正しくありません');
+    $title = trim(preg_replace('/\s+/u', ' ', $title) ?? '');
+    if ($title === '' || mb_strlen($title) > CANVASS_TITLE_MAX) {
+        throw new GroupsDenied('名簿の名前を ' . CANVASS_TITLE_MAX . ' 字までで入れてください。');
     }
-    $pdo->prepare("INSERT INTO members(line_user_id, name, role, added_by) VALUES(?, ?, ?, ?)
-        ON CONFLICT(line_user_id) DO UPDATE SET role = excluded.role, name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE members.name END")
-        ->execute([$lineUserId, mb_substr($name, 0, 100), $role, $addedBy]);
-    $pdo->prepare('DELETE FROM requests WHERE line_user_id = ?')->execute([$lineUserId]);
+    $registry->prepare('UPDATE rosters SET title = ? WHERE slug = ?')->execute([$title, $slug]);
+}
+
+/**
+ * この人が開ける名簿（グループの名前と役割付き）。管理者は全部。グループごとに並べる。
+ * @return list<array{slug: string, title: string, group_slug: string, group_name: string, group_status: string, role: string, can_manage: bool}>
+ */
+function canvass_rosters_for_user(PDO $registry, PDO $groupsPdo, ?array $user): array
+{
+    $groups = [];
+    foreach (groups_for_user($groupsPdo, $user) as $g) {
+        $groups[$g['slug']] = $g;
+    }
+    if ($groups === []) {
+        return [];
+    }
+    $marks = implode(',', array_fill(0, count($groups), '?'));
+    $stmt = $registry->prepare("SELECT slug, group_slug, title FROM rosters WHERE group_slug IN ({$marks}) ORDER BY created_at, slug");
+    $stmt->execute(array_keys($groups));
+    $list = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $g = $groups[$row['group_slug']];
+        $list[] = $row + [
+            'group_name' => (string)$g['name'],
+            'group_status' => (string)$g['status'],
+            'role' => (string)$g['role'],
+            'can_manage' => groups_can_manage($g, (string)$g['role']),
+        ];
+    }
+    return $list;
 }
 
 /** 画面の操作（POST）に付ける合言葉。セッションごとに 1 つ。 */
@@ -201,37 +239,63 @@ function canvass_private_headers(): void
     header('X-Content-Type-Options: nosniff');
 }
 
+/** ログインしていなければ（画面なら）LINE のログインへ送り、済んだら $returnPath へ戻す。 */
+function canvass_require_login(bool $page, string $returnPath): array
+{
+    $user = poster_boards_current_user();
+    if ($user) {
+        return $user;
+    }
+    if ($page) {
+        $_SESSION['login_return_path'] = $returnPath;
+        header('Location: /line/login.php');
+        exit;
+    }
+    canvass_json(['error' => 'ログインしてください'], 401);
+}
+
 /**
- * 画面と API の入口の確かめ。ログインしていなければ（画面なら）LINE のログインへ送り、済んだら戻す。
- * 未承認の人は申請として覚えて止める（画面なら申請中の案内を出す）。
- * @return array{pdo: PDO, project: string, user: array, role: string}
+ * 名簿の画面と API の入口の確かめ（doc/groups.md 3.5）。名簿は ?p= で選ぶ。
+ * 名簿のグループの仲間（運用中）と管理者だけが通る。設定ができるかは can_manage。
+ * @return array{pdo: PDO, registry: PDO, groups: PDO, project: string, roster: array, group: array, user: array, role: string, can_manage: bool}
  */
 function canvass_gate(bool $page, string $returnPath): array
 {
     canvass_private_headers();
     $project = canvass_project();
-    $user = poster_boards_current_user();
-    if (!$user) {
-        if ($page) {
-            $_SESSION['login_return_path'] = $returnPath . ($project !== CANVASS_DEFAULT_PROJECT ? '?p=' . $project : '');
-            header('Location: /line/login.php');
-            exit;
-        }
-        canvass_json(['error' => 'ログインしてください'], 401);
+    $user = canvass_require_login($page, $returnPath . ($project !== null ? '?p=' . $project : ''));
+    $fail = static function (string $message, int $status) use ($page): never {
+        $page ? canvass_page_message($message, $status) : canvass_json(['error' => $message], $status);
+    };
+    if ($project === null) {
+        $fail('名簿が選ばれていません。', 404);
+    }
+    try {
+        $registry = canvass_registry_open();
+        $groupsPdo = groups_open();
+        $roster = canvass_roster_find($registry, $project);
+        $group = $roster !== null ? groups_find($groupsPdo, (string)$roster['group_slug']) : null;
+    } catch (Throwable $e) {
+        error_log('canvass gate failed: ' . $e->getMessage());
+        $fail('名簿を開けませんでした。', 500);
+    }
+    if ($roster === null || $group === null) {
+        $fail('名簿が見つかりません。', 404);
+    }
+    $role = groups_role($groupsPdo, $group, $user);
+    if (!groups_can_use($group, $role)) {
+        $fail('この名簿は、名簿のグループの仲間だけが使えます。仲間に入るには、世話役に招待リンクをもらってください。', 403);
     }
     try {
         $pdo = canvass_open($project);
     } catch (Throwable $e) {
         error_log('canvass open failed: ' . $e->getMessage());
-        $page ? canvass_page_message('名簿を開けませんでした。', 500) : canvass_json(['error' => '名簿を開けませんでした'], 500);
+        $fail('名簿を開けませんでした。', 500);
     }
-    $role = canvass_role($pdo, $user);
-    if (!canvass_can_use($role)) {
-        canvass_record_request($pdo, $user);
-        $message = 'この名簿を使うには、名簿の世話役の承認が要ります。申請を受け付けました。承認されたら、もう一度開いてください。';
-        $page ? canvass_page_message($message, 403) : canvass_json(['error' => $message], 403);
-    }
-    return ['pdo' => $pdo, 'project' => $project, 'user' => $user, 'role' => $role];
+    return [
+        'pdo' => $pdo, 'registry' => $registry, 'groups' => $groupsPdo, 'project' => $project, 'roster' => $roster,
+        'group' => $group, 'user' => $user, 'role' => $role, 'can_manage' => groups_can_manage($group, $role),
+    ];
 }
 
 /** ログインのあとに戻ってよい道（callback.php が使う）。決まった形だけにする。 */
@@ -256,7 +320,7 @@ function canvass_page_message(string $message, int $status): never
     echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex"><title>戸別訪問マップ</title>'
         . '<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#1f2933}</style></head>'
-        . '<body><h1 style="font-size:1.2rem">戸別訪問マップ</h1><p>' . $h . '</p><p><a href="/line/logout.php">ログアウト</a></p></body></html>';
+        . '<body><h1 style="font-size:1.2rem">戸別訪問マップ</h1><p>' . $h . '</p><p><a href="/canvass/">名簿の一覧</a>　<a href="/groups/">グループ</a>　<a href="/line/logout.php">ログアウト</a></p></body></html>';
     exit;
 }
 

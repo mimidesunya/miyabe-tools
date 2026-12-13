@@ -1,16 +1,20 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの地図の画面。名簿の仲間（承認された人）だけが開ける。
+// 戸別訪問マップの地図の画面。名簿のグループの仲間だけが開ける。?p= が無ければ名簿の一覧（list.php）。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';
 
+if (canvass_project() === null) {
+    require __DIR__ . '/list.php';
+    return;
+}
 $gate = canvass_gate(true, '/canvass/');
 $pdo = $gate['pdo'];
 $project = $gate['project'];
 $h = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$title = canvass_meta($pdo, 'title', '戸別訪問マップ');
+$title = (string)$gate['roster']['title'];
 $assetDir = dirname(__DIR__, 3) . '/app/canvass/assets/';
 $ver = max((int)@filemtime($assetDir . 'canvass.js'), (int)@filemtime($assetDir . 'canvass.css'));
 $config = [
@@ -18,9 +22,9 @@ $config = [
     'csrf' => canvass_csrf_token(),
     'statuses' => CANVASS_STATUSES,
     'me' => (string)($gate['user']['name'] ?? ''),
-    'canManage' => canvass_can_manage($gate['role']),
+    'canManage' => $gate['can_manage'],
 ];
-$query = $project !== CANVASS_DEFAULT_PROJECT ? '?p=' . rawurlencode($project) : '';
+$query = '?p=' . rawurlencode($project);
 ?><!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -40,6 +44,7 @@ $query = $project !== CANVASS_DEFAULT_PROJECT ? '?p=' . rawurlencode($project) :
     <input type="search" id="search" placeholder="名前・ふりがな・住所で探す" aria-label="名前・ふりがな・住所で探す" autocomplete="off">
     <button type="button" id="filter-toggle" aria-expanded="false" aria-controls="filters">絞り込み</button>
     <button type="button" id="gps">現在地</button>
+    <a href="/canvass/">一覧</a>
     <?php if ($config['canManage']): ?><a href="/canvass/admin.php<?php echo $h($query); ?>">世話役</a><?php endif; ?>
 </header>
 <div id="filters" class="filters" hidden>

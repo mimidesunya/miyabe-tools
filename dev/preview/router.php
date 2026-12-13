@@ -58,10 +58,12 @@ if (preg_match('#^/data/gyosei/([a-z0-9][a-z0-9-]*)/([0-9]{2,3}\.pdf)$#', $path,
     return true;
 }
 
-// 戸別訪問マップ（/canvass/）はログインした人だけが開ける。手元で確かめるときは MIYABE_PREVIEW_CANVASS を付けて起動する。
+// 戸別訪問マップ（/canvass/）とグループ（/groups/）はログインした人だけが開ける。手元で確かめるときは MIYABE_PREVIEW_CANVASS を付けて起動する。
 // admin なら手元の data/config.json の最初の管理者、ほかの値（例: tanaka）なら「preview-tanaka」という LINE の人として
-// ログインした扱いにする（仲間の承認の流れを確かめるため）。名簿は MIYABE_CANVASS_DIR（無ければ data/canvass）に置く。
-if (is_string(getenv('MIYABE_PREVIEW_CANVASS')) && getenv('MIYABE_PREVIEW_CANVASS') !== '' && str_starts_with($path, '/canvass/')) {
+// ログインした扱いにする（招待リンクで入る流れを確かめるため）。名簿は MIYABE_CANVASS_DIR、グループは MIYABE_GROUPS_DIR
+// （無ければ data/canvass・data/groups）に置く。
+if (is_string(getenv('MIYABE_PREVIEW_CANVASS')) && getenv('MIYABE_PREVIEW_CANVASS') !== ''
+    && (str_starts_with($path, '/canvass/') || str_starts_with($path, '/groups/'))) {
     require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'municipalities.php';
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();

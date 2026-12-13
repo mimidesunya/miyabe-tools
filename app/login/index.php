@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/domains/election_poster_boards/php/runtime.php';
 require_once dirname(__DIR__, 2) . '/lib/site_assets.php';
 require_once dirname(__DIR__, 2) . '/lib/notes.php';
+require_once dirname(__DIR__, 2) . '/domains/groups/php/groups.php';
 
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
@@ -28,6 +29,15 @@ $avatar = (string)($user['avatar'] ?? '');
 $avatar = preg_match('#^https://#', $avatar) === 1 ? $avatar : '';
 
 $drafts = $isAdmin ? notes_drafts() : [];
+// 入っているグループ（グループの画面と戸別訪問マップへの入口を出すため）。開けなくてもポータルは出す。
+$myGroups = [];
+if ($user) {
+    try {
+        $myGroups = groups_for_user(groups_open(), $user);
+    } catch (Throwable $e) {
+        error_log('login portal groups failed: ' . $e->getMessage());
+    }
+}
 $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マップ';
 ?><!doctype html>
 <html lang="ja">
@@ -71,6 +81,16 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                     <a href="/line/profile.php">選挙ポスター掲示場</a>
                     <span class="note">掲示場の地図と、貼り付けの作業の記録。<?php if ($isAdmin): ?>参加者の一覧と作業の割り振りもここから。<?php endif; ?></span>
                 </li>
+<?php if ($myGroups !== [] || $isAdmin): ?>
+                <li>
+                    <a href="/groups/">グループ</a>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。' : ''; ?>仲間の一覧と、招待リンク（世話役）。</span>
+                </li>
+                <li>
+                    <a href="/canvass/">戸別訪問マップ</a>
+                    <span class="note">グループの名簿の家を地図に出し、回った結果を仲間と共有します。</span>
+                </li>
+<?php endif; ?>
             </ul>
         </section>
 

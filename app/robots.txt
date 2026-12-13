@@ -2,6 +2,7 @@ User-agent: *
 Disallow: /api/
 Disallow: /boards/
 Disallow: /canvass/
+Disallow: /groups/
 # 画面内の検索結果は語の組み合わせだけ URL が増える。中身は同じなので辿らせない。
 Disallow: /*?*q=
 Disallow: /*&q=

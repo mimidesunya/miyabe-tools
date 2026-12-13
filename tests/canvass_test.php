@@ -7,6 +7,7 @@ $root = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'canvass_test_' . bin2hex(random_bytes(4));
 mkdir($tmp);
 putenv('MIYABE_CANVASS_DIR=' . $tmp);
+putenv('MIYABE_GROUPS_DIR=' . $tmp . DIRECTORY_SEPARATOR . 'groups');
 
 require_once $root . '/domains/canvass/php/canvass.php';
 require_once $root . '/domains/canvass/tools/make_dummy.php';
@@ -142,19 +143,50 @@ $summary = canvass_summary($pdo);
 check('位置がまだの家だけ探す（手で直した家は触らない）', $pending['done'] === 2 && $pending['remaining'] === 0
     && ($summary['geo']['manual'] ?? 0) === 1 && ($summary['geo']['found'] ?? 0) === 1 && ($summary['geo']['approx'] ?? 0) === 1);
 
-// ---- 使える人 ----
-check('ログインしていなければ guest', canvass_role($pdo, null) === 'guest');
-check('承認されていなければ none', canvass_role($pdo, ['id' => 'U-new', 'name' => '新しい人']) === 'none');
-canvass_record_request($pdo, ['id' => 'U-new', 'name' => '新しい人']);
-check('未承認の人は申請として覚える', (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE line_user_id = 'U-new'")->fetchColumn() === 1);
-canvass_add_member($pdo, 'U-new', '新しい人', 'member', 'U-admin');
-check('承認すると member になり、申請は消える', canvass_role($pdo, ['id' => 'U-new']) === 'member'
-    && (int)$pdo->query('SELECT COUNT(*) FROM requests')->fetchColumn() === 0);
-check('member は使えるが管理はできない', canvass_can_use('member') && !canvass_can_manage('member') && canvass_can_manage('leader') && !canvass_can_use('none'));
-canvass_add_member($pdo, 'U-new', '', 'leader', 'U-admin');
-check('役割を変えても名前は残る', canvass_role($pdo, ['id' => 'U-new']) === 'leader'
-    && (string)$pdo->query("SELECT name FROM members WHERE line_user_id = 'U-new'")->fetchColumn() === '新しい人');
-check('名簿の名前は決まった形だけ', canvass_project('tondabayashi') === 'tondabayashi' && canvass_project('../x') === CANVASS_DEFAULT_PROJECT);
+// ---- 名簿とグループ（doc/groups.md 3.5） ----
+$groupsPdo = groups_open();
+$registry = canvass_registry_open();
+$admin = ['id' => (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? ''), 'name' => '管理者'];
+$leader = ['id' => 'U-leader', 'name' => '中山'];
+$member = ['id' => 'U-member', 'name' => '田中'];
+$outsider = ['id' => 'U-outsider', 'name' => '関係ない人'];
+$group = groups_create($groupsPdo, '南河内オンブズマン', $admin);
+groups_accept_invite($groupsPdo, groups_create_invite($groupsPdo, $group, $admin, 'leader')['token'], $leader);
+groups_accept_invite($groupsPdo, groups_create_invite($groupsPdo, $group, $leader, 'member')['token'], $member);
+$deniedRoster = static function (array $who) use ($registry, $groupsPdo, $group): bool {
+    try {
+        canvass_roster_create($registry, $groupsPdo, $group, $who, '名簿', '');
+    } catch (GroupsDenied) {
+        return true;
+    }
+    return false;
+};
+check('名簿を作れるのはグループの世話役と管理者（仲間・ほかの人は ×）', $deniedRoster($member) && $deniedRoster($outsider));
+$threw = false;
+try {
+    canvass_roster_create($registry, $groupsPdo, $group, $leader, '  ', '');
+} catch (GroupsDenied) {
+    $threw = true;
+}
+check('名簿の名前は空にできない', $threw);
+$slug = canvass_roster_create($registry, $groupsPdo, $group, $leader, '富田林　直接請求の訪問', '大阪府富田林市');
+check('世話役が名簿を作る（ID は 10 字、グループに結び付く）', preg_match('/^[a-z0-9]{10}$/', $slug) === 1
+    && canvass_roster_find($registry, $slug)['group_slug'] === $group['slug'] && canvass_roster_find($registry, $slug)['title'] === '富田林 直接請求の訪問');
+check('住所の頭は名簿の設定に入る', canvass_meta(canvass_open($slug), 'prefix') === '大阪府富田林市');
+$list = canvass_rosters_for_user($registry, $groupsPdo, $member);
+check('仲間には名簿が見え、設定はできない', count($list) === 1 && $list[0]['slug'] === $slug && $list[0]['group_name'] === '南河内オンブズマン' && $list[0]['can_manage'] === false);
+check('世話役は設定できる', canvass_rosters_for_user($registry, $groupsPdo, $leader)[0]['can_manage'] === true);
+check('ほかの人には見えない', canvass_rosters_for_user($registry, $groupsPdo, $outsider) === [] && canvass_rosters_for_user($registry, $groupsPdo, null) === []);
+canvass_roster_set_title($registry, $slug, '富田林の訪問');
+check('名簿の名前を変える', canvass_roster_find($registry, $slug)['title'] === '富田林の訪問');
+groups_close($groupsPdo, $group, $admin);
+check('グループを閉じると、仲間からは名簿が消え、管理者には見える', canvass_rosters_for_user($registry, $groupsPdo, $member) === []
+    && canvass_rosters_for_user($registry, $groupsPdo, $admin)[0]['group_status'] === 'closed');
+groups_reopen($groupsPdo, $group, $admin);
+check('名簿の ID は決まった形だけ（無ければ null）', canvass_project('tondabayashi') === 'tondabayashi' && canvass_project($slug) === $slug
+    && canvass_project('../x') === null && canvass_project('') === null);
+check('登録の無い名簿は見つからない', canvass_roster_find($registry, 'test') === null);
+check('新しい名簿の DB に古い仲間の表は作らない', canvass_open($slug)->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('members', 'requests')")->fetchColumn() == 0);
 
 // ---- ダミー ----
 $dummy = canvass_dummy_sheets(60);
@@ -169,15 +201,20 @@ check('ログイン後に戻ってよい道', canvass_is_return_path('/canvass/'
     && !canvass_is_return_path('/canvass/../login/') && !canvass_is_return_path('https://example.com/canvass/'));
 $callback = (string)file_get_contents($root . '/domains/election_poster_boards/http/line/callback.php');
 check('LINE のログインの戻り先に戸別訪問マップがある', str_contains($callback, "#^/canvass/(?:admin\\.php)?(?:\\?p=[a-z0-9][a-z0-9-]{0,40})?$#"));
+check('LINE のログインの戻り先にグループがある（groups_is_return_path と同じ形）', str_contains($callback, "#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#")
+    && str_contains((string)file_get_contents($root . '/domains/groups/php/groups.php'), "'#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#'"));
 require_once $root . '/lib/site_assets.php';
-check('GA と広告を読み込まない', in_array('/canvass', SITE_GA_SKIPPED_PATH_PREFIXES, true));
-check('robots.txt で止める', str_contains((string)file_get_contents($root . '/app/robots.txt'), 'Disallow: /canvass/'));
+check('GA と広告を読み込まない', in_array('/canvass', SITE_GA_SKIPPED_PATH_PREFIXES, true) && in_array('/groups', SITE_GA_SKIPPED_PATH_PREFIXES, true));
+check('robots.txt で止める', str_contains((string)file_get_contents($root . '/app/robots.txt'), "Disallow: /canvass/\nDisallow: /groups/"));
+check('配備はグループの置き場所も web のグループだけにする', str_contains((string)file_get_contents($root . '/deploy/deploy.py'), 'for d in canvass groups; do'));
 check('nginx は取り込みのために 20MB まで受ける', str_contains((string)file_get_contents($root . '/nginx/default.conf'), "location = /canvass/admin.php {\n        client_max_body_size 20m;"));
 check('配備は名簿を同期しない', !str_contains((string)file_get_contents($root . '/deploy/deploy.py'), '("data/canvass/"'));
 
 // 後片付け
 $pdo = null;
 $pdo2 = null;
+$groupsPdo = null;
+$registry = null;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
     $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
 }
