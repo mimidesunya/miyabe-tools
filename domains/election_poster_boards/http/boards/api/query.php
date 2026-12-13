@@ -6,17 +6,21 @@
 //   GET /boards/api/query.php?slug=...&min_lat=...&max_lat=...&min_lon=...&max_lon=...&limit=1000
 //   - bbox パラメータが指定された場合、R-Tree を使用してバウンディングボックス内のポイントを返す。
 //   - bbox パラメータがない場合、すべての行を返す（limit まで）。
+//   - r=<記録> があればグループの記録の状態を重ねる（doc/groups.md 2.8。グループの仲間だけ）。
+//   - 書いた人は「自分か」（mine）だけ返す。LINE の ID は返さない。
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 $slug = get_slug();
-$pdo = poster_boards_open_boards_with_tasks_pdo($slug);
+$gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
+$pdo = poster_boards_open_boards_with_tasks_pdo($slug, $gate['tasks_path'] ?? null);
+$meId = boards_current_user_db_id($pdo);
 
 // tasks DB がアタッチされているか確認
 $withTasks = false;
@@ -44,10 +48,10 @@ if (isset($_GET['limit']) && is_numeric($_GET['limit'])) {
 $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon !== null);
     if ($useBbox) {
         $join = '';
-        if (isset($withTasks) && $withTasks) { $join = 'LEFT JOIN tasks.task_status ts ON ts.board_code = b.code LEFT JOIN users.users u ON u.id = ts.updated_by'; }
+        if (isset($withTasks) && $withTasks) { $join = 'LEFT JOIN tasks.task_status ts ON ts.board_code = b.code'; }
     $selectStatus = (isset($withTasks) && $withTasks)
-    ? "COALESCE(ts.status, 'pending') AS task_status, u.line_user_id AS updated_by_line_id, CASE WHEN ts.last_comment IS NOT NULL AND ts.last_comment <> '' THEN 1 ELSE 0 END AS has_comment"
-    : "'pending' AS task_status, NULL AS updated_by_line_id, 0 AS has_comment";
+    ? "COALESCE(ts.status, 'pending') AS task_status, ts.updated_by AS updated_by_id, CASE WHEN ts.last_comment IS NOT NULL AND ts.last_comment <> '' THEN 1 ELSE 0 END AS has_comment"
+    : "'pending' AS task_status, NULL AS updated_by_id, 0 AS has_comment";
     $sql = <<<SQL
         SELECT b.code, b.address, b.place, b.lat, b.lon, $selectStatus
         FROM boards_rtree r
@@ -68,10 +72,10 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
 } else {
     $join = '';
-    if (isset($withTasks) && $withTasks) { $join = 'LEFT JOIN tasks.task_status ts ON ts.board_code = b.code LEFT JOIN users.users u ON u.id = ts.updated_by'; }
+    if (isset($withTasks) && $withTasks) { $join = 'LEFT JOIN tasks.task_status ts ON ts.board_code = b.code'; }
     $selectStatus = (isset($withTasks) && $withTasks)
-        ? "COALESCE(ts.status, 'pending') AS task_status, u.line_user_id AS updated_by_line_id, CASE WHEN ts.last_comment IS NOT NULL AND ts.last_comment <> '' THEN 1 ELSE 0 END AS has_comment"
-        : "'pending' AS task_status, NULL AS updated_by_line_id, 0 AS has_comment";
+        ? "COALESCE(ts.status, 'pending') AS task_status, ts.updated_by AS updated_by_id, CASE WHEN ts.last_comment IS NOT NULL AND ts.last_comment <> '' THEN 1 ELSE 0 END AS has_comment"
+        : "'pending' AS task_status, NULL AS updated_by_id, 0 AS has_comment";
     $sql = <<<SQL
         SELECT b.code, b.address, b.place, b.lat, b.lon, $selectStatus
         FROM boards b
@@ -102,7 +106,7 @@ while ($row = $stmt->fetch()) {
         'lat' => ($lat === null || $lat === '') ? null : (float)$lat,
         'lon' => ($lon === null || $lon === '') ? null : (float)$lon,
     'status' => isset($row['task_status']) ? (string)$row['task_status'] : null,
-    'updated_by_line_id' => isset($row['updated_by_line_id']) ? (string)$row['updated_by_line_id'] : null,
+    'mine' => $meId !== null && isset($row['updated_by_id']) && (int)$row['updated_by_id'] === $meId,
     'has_comment' => isset($row['has_comment']) ? (bool)$row['has_comment'] : false,
     ];
 }

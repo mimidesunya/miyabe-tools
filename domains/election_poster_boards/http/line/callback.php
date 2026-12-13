@@ -122,9 +122,11 @@ $returnPath = (string)($_SESSION['login_return_path'] ?? '');
 unset($_SESSION['login_return_path']);
 // 戸別訪問マップ（/canvass/）は名簿（?p=）付きでも戻す（形は domains/canvass の canvass_is_return_path と同じ）。
 // グループ（/groups/）は一覧・グループの画面（?g=）・招待を受ける画面に戻す（形は groups_is_return_path と同じ）。
+// 掲示場のグループの記録（/boards/records.php、/boards/<自治体>/?r=）にも戻す（形は boards_is_return_path と同じ）。
 if (in_array($returnPath, ['/login/', '/gikai-live/recordings/'], true)
     || preg_match('#^/canvass/(?:admin\.php)?(?:\?p=[a-z0-9][a-z0-9-]{0,40})?$#', $returnPath) === 1
-    || preg_match('#^/groups/(?:join\.php|\?g=[a-z0-9]{10})?$#', $returnPath) === 1) {
+    || preg_match('#^/groups/(?:join\.php|\?g=[a-z0-9]{10})?$#', $returnPath) === 1
+    || preg_match('#^/boards/(?:records\.php|[a-z0-9_-]+/\?r=[a-z0-9]{10})$#', $returnPath) === 1) {
     header('Location: ' . $returnPath);
     exit;
 }

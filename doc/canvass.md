@@ -20,7 +20,7 @@
 
 - グループの仲間: 地図を使える。グループの世話役とサイトの管理者: 名簿を作り、取り込み・位置の割り出し・設定ができる。
 - 閉じたグループの名簿は管理者だけが開ける。
-- 仲間を招く・外す・世話役にするのはグループの画面（`/groups/?g=…`）でする。名簿の URL だけを受け取った人には「世話役に招待リンクをもらってください」と出す（申請と承認はしない）。
+- 名簿の世話役の画面の「仲間を招く」で、仲間の招待リンクと QR コードを作れる（使える日数と人数を選ぶ。LINE で送る・コピー・印刷。QR はサーバーで作り外へ送らない）。世話役の招待と、仲間を外す・世話役にするのはグループの画面（`/groups/?g=…`）でする。名簿の URL だけを受け取った人には「世話役に招待リンクをもらってください」と出す（申請と承認はしない）。
 - 始め方: 団体の人が `/groups/` でグループを作る（作った人が世話役）→ 世話役が `/canvass/` で名簿を作って Excel を取り込み、位置を割り出す → 世話役が仲間の招待リンクを作って回る人に送る。
 
 ## 名簿の取り込み
@@ -50,6 +50,6 @@
 
 ## 手元で確かめる
 
-`.claude/launch.json` の `php-site-canvass`（`MIYABE_PREVIEW_CANVASS=admin`、名簿は `work/canvass-preview/data`、グループは `work/canvass-preview/groups`）。`dev/preview/router.php` が管理者としてログインした扱いにする（/canvass/ と /groups/）。クッキー `canvass_preview_as=名前` を付けると「preview-名前」という別の人になり、招待リンクで入る流れを試せる。
+`.claude/launch.json` の `php-site-canvass`（`MIYABE_PREVIEW_CANVASS=admin`、名簿は `work/canvass-preview/data`、グループは `work/canvass-preview/groups`、掲示場のグループの記録は `work/canvass-preview/boards-records`、掲示場の利用者は `work/canvass-preview/boards-users.sqlite`（`MIYABE_BOARDS_USERS_DB`）。手元の PHP の SQLite に rtree が無いと、掲示場の地図の範囲の取り出し（api/query.php の bbox）は共有の記録でも 500 になる）。`dev/preview/router.php` が管理者としてログインした扱いにする（/canvass/・/groups/・/boards/）。クッキー `canvass_preview_as=名前` を付けると「preview-名前」という別の人になり、招待リンクで入る流れを試せる（`guest` ならログインしていない扱い）。
 
 試験: `php tests/canvass_test.php`、`php tests/groups_test.php`。

@@ -405,3 +405,48 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .canvass-admin .settings label.check input { display: inline; width: auto; min-height: 0; }
 .canvass-admin button.danger { border-color: #b42318; color: #b42318; }
 .canvass-admin .note { color: var(--muted); font-size: 0.875rem; }
+
+/* ---- 作った招待リンク（domains/groups/php/invite_share.php。groups.css と canvass.css に同じものを置く） ---- */
+
+.invite-share {
+    margin: 16px 0;
+    padding: 16px;
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.invite-share h2 { margin-top: 0; border-top: 0; padding-top: 0; }
+.invite-share .invite-url { width: 100%; font-size: 0.9375rem; padding: 6px 8px; }
+.invite-share .invite-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.invite-share .invite-print-title { display: none; }
+.invite-qr { margin: 12px 0 0; }
+.invite-qr svg { display: block; width: min(16rem, 100%); height: auto; }
+.invite-qr figcaption { margin-top: 6px; font-size: 0.875rem; }
+
+@media print {
+    body * { visibility: hidden; }
+    .invite-share, .invite-share * { visibility: visible; }
+    .invite-share { position: absolute; top: 0; left: 0; width: 100%; margin: 0; border: 0; }
+    .invite-share h2, .invite-share .invite-screen-only { display: none; }
+    .invite-share .invite-print-title { display: block; font-size: 20pt; font-weight: 700; margin: 0 0 8pt; }
+    .invite-qr svg { width: 10cm; }
+    .invite-qr figcaption { font-size: 12pt; }
+}
+
+.invite-share .button, .invite-share .button-quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+.invite-share .button { background: var(--accent); color: #fff; }
+.canvass-admin .invite-form label { display: inline-flex; flex-direction: column; gap: 2px; margin: 0 12px 8px 0; }
+.canvass-admin .invite-form select { min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }

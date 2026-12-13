@@ -5,6 +5,7 @@ declare(strict_types=1);
 // 仕様と状態遷移は doc/groups.md。ここは画面だけで、判定は domains/groups/php/groups.php にある。
 
 require_once __DIR__ . '/layout.php';
+require_once dirname(__DIR__) . '/php/invite_share.php';
 
 groups_private_headers();
 groups_redirect_out_of_line_app();
@@ -106,7 +107,7 @@ if ($action !== '') {
             case 'invite':
                 $createdInvite = groups_create_invite($pdo, $group, $user, (string)($_POST['role'] ?? 'member'),
                     (int)($_POST['ttl'] ?? GROUPS_INVITE_DEFAULT_TTL), (int)($_POST['uses'] ?? GROUPS_INVITE_DEFAULT_USES));
-                $notice = '招待リンクを作りました。下のリンクを、入ってもらう人に LINE などで送ってください。';
+                $notice = '招待リンクを作りました。下のリンクを LINE などで送るか、QR コードを見せてください。';
                 break;
             case 'revoke':
                 groups_revoke_invite($pdo, $group, $user, (int)($_POST['invite_id'] ?? 0));
@@ -167,24 +168,15 @@ ob_start();
 <?php if ($notice !== ''): ?><p class="groups-notice" role="status"><?php echo groups_h($notice); ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p class="groups-error" role="alert"><?php echo groups_h($error); ?></p><?php endif; ?>
 
-<?php if ($createdInvite !== null):
-    $url = site_base_url() . '/groups/join.php?t=' . $createdInvite['token'];
-    $line = 'https://line.me/R/share?text=' . rawurlencode('「' . $group['name'] . '」への招待です。開いて LINE でログインすると、' . GROUPS_ROLE_LABELS[$createdInvite['role']] . 'として入れます。' . "\n" . $url);
-    ?>
-    <section class="docs-section groups-invite-created">
-        <h2>作った招待リンク</h2>
-        <p><?php echo groups_h(GROUPS_ROLE_LABELS[$createdInvite['role']]); ?>として <?php echo (int)$createdInvite['max_uses']; ?> 人まで、<?php echo groups_h(groups_jst($createdInvite['expires_at'])); ?> まで使えます。
-            <strong>このリンクは今だけ表示します</strong>（あとから見ることはできません。なくしたら作り直してください）。</p>
-        <p><input type="text" id="invite-url" value="<?php echo groups_h($url); ?>" readonly aria-label="招待リンク"></p>
-        <p class="groups-actions"><button class="button" type="button" id="invite-copy">リンクを写す</button>
-            <a class="button-quiet" href="<?php echo groups_h($line); ?>" target="_blank" rel="noopener">LINE で送る</a></p>
-    </section>
+<?php if ($createdInvite !== null): ?>
+    <?php echo groups_invite_share_html($group, $createdInvite); ?>
 <?php endif; ?>
 
 <section class="docs-section">
     <h2>このグループの道具</h2>
     <ul class="groups-list">
         <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果を仲間と共有します。<?php echo $canManage ? '名簿は世話役が戸別訪問マップで作ります。' : ''; ?></span></li>
+        <li><a href="/boards/records.php">選挙ポスター掲示場の記録</a> <span class="note">掲示場の地図に、どこまで貼ったかを仲間だけで記録します。<?php echo $canManage ? '記録は世話役が掲示場の記録の画面で作ります。' : ''; ?></span></li>
     </ul>
     <?php if ($items !== []): ?>
         <h3>このグループのデータ</h3>
@@ -235,7 +227,7 @@ ob_start();
 <?php if ($canManage): ?>
     <section class="docs-section">
         <h2>招待リンク</h2>
-        <p>リンクを開いて LINE でログインした人が、確かめてから入ります。世話役の招待は 1 人だけに使えます。外した人は、外す前に作ったリンクでは戻れません。</p>
+        <p>リンクを開いて LINE でログインした人が、確かめてから入ります。作るとリンクと QR コードが出るので、LINE で送るか、集まりで QR を見せてください（印刷もできます）。世話役の招待は 1 人だけに使えます。外した人は、外す前に作ったリンクでは戻れません。</p>
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('invite'); ?>
             <fieldset class="groups-choice">
@@ -321,7 +313,7 @@ ob_start();
         <h3>グループを消す</h3>
         <?php if ($items !== []): ?>
             <p>このグループには <?php echo groups_h(implode('、', array_map(static fn(array $i): string => $i['noun'] . '「' . $i['title'] . '」', $items))); ?> が残っています。
-                消すには、先にこれらを消してください（名簿は戸別訪問マップの名簿の世話役の画面で消します）。</p>
+                消すには、先にこれらを消してください（名簿は戸別訪問マップの名簿の世話役の画面で、掲示場の記録は<a href="/boards/records.php">掲示場の記録の画面</a>で消します）。</p>
         <?php else: ?>
             <p>仲間・招待リンク・記録を全部消します。<strong>元に戻せません。</strong></p>
             <form method="post" class="groups-form" data-confirm="「<?php echo groups_h($group['name']); ?>」を消します。元に戻せません。">
@@ -350,12 +342,6 @@ ob_start();
 <script>
 document.querySelectorAll('form[data-confirm]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
-});
-var copy = document.getElementById('invite-copy');
-if (copy) copy.addEventListener('click', function () {
-    var input = document.getElementById('invite-url');
-    input.select();
-    (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).then(function () { copy.textContent = '写しました'; }, function () { document.execCommand('copy'); copy.textContent = '写しました'; });
 });
 </script>
 <?php

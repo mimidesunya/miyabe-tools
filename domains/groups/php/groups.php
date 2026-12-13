@@ -756,7 +756,7 @@ function groups_item_create(PDO $pdo, array $group, array $actor, array $tool, s
             throw new GroupsDenied('このグループはいま閉じています。');
         }
         if ($role !== 'admin' && count(groups_items($pdo, (int)$current['id'], $tool['key'])) >= $tool['limit']) {
-            throw new GroupsDenied($tool['noun'] . 'は 1 グループ ' . $tool['limit'] . ' つまでです。使わない' . $tool['noun'] . 'を消してから作ってください。');
+            throw new GroupsDenied($tool['noun'] . 'は 1 グループ ' . $tool['limit'] . ' ' . ($tool['counter'] ?? 'つ') . 'までです。使わない' . $tool['noun'] . 'を消してから作ってください。');
         }
         $taken = $pdo->prepare('SELECT 1 FROM items WHERE tool = ? AND slug = ?');
         do {

@@ -6,7 +6,7 @@ declare(strict_types=1);
 // - 名簿（Excel）を取り込み、住所ごとに 1 軒としてまとめ、地図にピンを立てる。同じ人は 1 人にまとめる。
 // - 回った結果（状態）とメモを、名簿のグループの仲間（domains/groups、doc/groups.md）と共有する。
 // - 名簿は私人の個人情報なので、グループの仲間にしか見せない。公開の画面・API・検索・GA には出さない。
-//   名簿の中身は data/canvass/<名簿>/canvass.sqlite、どのグループの名簿かは data/canvass/rosters.sqlite。
+//   名簿の中身は data/canvass/<名簿>/canvass.sqlite、どのグループの名簿かはグループの DB の items（tool = canvass）。
 //   配備では同期しない（サーバーにだけある）。
 // 書き方の決まりと運用は doc/canvass.md。
 

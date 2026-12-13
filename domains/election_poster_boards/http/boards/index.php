@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 require_once dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 
 function h(?string $value): string
@@ -20,8 +20,12 @@ if ($municipality === null) {
     exit;
 }
 
-$switcherItems = poster_boards_municipality_switcher_items();
-$pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
+// ?r=<記録> があればグループの記録（doc/groups.md 2.8）。仲間でなければここで断る。
+$record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/' . $requestSlug . '/?r=' . (string)($_GET['r'] ?? ''));
+$recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
+$switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
+$pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (string)$record['group']['name']
+    : (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
 ?><!DOCTYPE html>
 <html lang="ja">
 
@@ -29,6 +33,7 @@ $pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name']
   <meta charset="UTF-8">
   <title><?php echo h($pageTitle); ?></title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php endif; ?>
   <?php echo site_render_favicon_links(); ?>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <?php
@@ -96,6 +101,12 @@ $pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name']
       padding: 5px 8px;
       max-width: 160px;
     }
+    .record-banner {
+      flex: 1 1 100%;
+      font-size: 12px;
+      color: #1f2937;
+    }
+    .record-banner b { font-size: 13px; }
     .gps-hint {
       display: block;
       font-size: 10px;
@@ -117,9 +128,15 @@ $pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name']
 <body>
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <div id="page-header">
+    <?php if ($record !== null): ?>
+      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（仲間だけが見られます）</div>
+    <?php endif; ?>
     <div class="page-links">
-      <a href="<?php echo h((string)$municipality['boards']['list_url']); ?>">一覧</a>
-      <a href="/boards/api/kml.php?slug=<?php echo h($requestSlug); ?>" download class="kml-link">KML</a>
+      <a href="<?php echo h((string)$municipality['boards']['list_url'] . $recordQuery); ?>">一覧</a>
+      <a href="/boards/api/kml.php?slug=<?php echo h($requestSlug . $recordQuery); ?>" download class="kml-link">KML</a>
+      <?php if ($record !== null): ?>
+      <a href="/boards/records.php">記録を選ぶ</a>
+      <?php else: ?>
       <select aria-label="自治体切り替え" onchange="if (this.value) { window.location.href = this.value; }">
         <?php foreach ($switcherItems as $item): ?>
           <?php if (!$item['enabled'] && $item['slug'] !== $slug) continue; ?>
@@ -128,6 +145,7 @@ $pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name']
           </option>
         <?php endforeach; ?>
       </select>
+      <?php endif; ?>
     </div>
   </div>
   <div id="controls">
@@ -181,6 +199,11 @@ $pageTitle = (string)($municipality['boards']['title'] ?? ($municipality['name']
       </div>
       <div style="padding:14px 16px; font-size:14px; color:#333; line-height:1.7;">
         <p style="margin-bottom: 1em;">このマップは、選挙ポスター掲示場の設置・撤去状況をリアルタイムで共有するためのツールです。</p>
+        <?php if ($record !== null): ?>
+        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループの仲間だけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
+        <?php else: ?>
+        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、誰でも見られます。陣営や団体ごとに仲間だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <?php endif; ?>
 
         <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">基本操作</h3>
         <ul style="padding-left: 20px; margin: 0;">

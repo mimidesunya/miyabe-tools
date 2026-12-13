@@ -4,7 +4,7 @@
 // ログインが必要です。
 
 declare(strict_types=1);
-require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 require_once dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
 
 function h(?string $s): string {
@@ -17,8 +17,11 @@ $slug = get_slug();
 $requestSlug = municipality_public_slug($slug);
 $municipality = poster_boards_municipality_entry($slug);
 $municipalityName = (string)($municipality['name'] ?? $slug);
-$switcherItems = poster_boards_municipality_switcher_items();
-$boardsPdo = poster_boards_open_boards_with_tasks_pdo($slug);
+// &r=<記録> があればグループの記録の一覧（doc/groups.md 2.8）。仲間でなければここで断る。
+$record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/records.php');
+$recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
+$switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
+$boardsPdo = poster_boards_open_boards_with_tasks_pdo($slug, $record['tasks_path'] ?? null);
 
 // 初期値
 $boards = [];
@@ -86,7 +89,8 @@ try {
         $boards = $stmt->fetchAll();
     }
 } catch (Throwable $e) {
-    $message = 'データの取得に失敗しました: ' . h($e->getMessage());
+    error_log('boards list failed: ' . $e->getMessage());
+    $message = 'データの取得に失敗しました。';
     $boards = [];
 }
 
@@ -101,7 +105,8 @@ $statusLabels = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>掲示場一覧 - <?php echo h($municipalityName); ?></title>
+    <title>掲示場一覧 - <?php echo h($record !== null ? (string)$record['item']['title'] : $municipalityName); ?></title>
+    <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php endif; ?>
     <?php echo site_render_favicon_links(); ?>
     <style>
         * { box-sizing: border-box; }
@@ -230,21 +235,23 @@ $statusLabels = [
     <div class="header">
         <div>
             <h1>掲示場一覧</h1>
-            <div class="header-meta"><?php echo h($municipalityName); ?></div>
+            <div class="header-meta"><?php echo h($municipalityName); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。仲間だけが見られます）<?php endif; ?></div>
         </div>
         <div class="header-links">
             <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?>件表示中</span>
             <a href="/">トップ</a>
-            <a href="/boards/<?php echo h($requestSlug); ?>/">マップ表示</a>
+            <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $record !== null ? '?r=' . h($record['record']) : ''; ?>">マップ表示</a>
+            <?php if ($record !== null): ?><a href="/boards/records.php">記録を選ぶ</a><?php endif; ?>
             <?php if ($me): ?>
                 <span>ようこそ、<?php echo h($me['name'] ?? ''); ?>さん</span>
-                <?php if (poster_boards_is_admin($me)): ?>
+                <?php if (poster_boards_is_admin($me) && $record === null): ?>
                     <a href="/boards/users.php?slug=<?php echo h($requestSlug); ?>">ユーザー一覧</a>
                 <?php endif; ?>
                 <a href="/line/logout.php">ログアウト</a>
             <?php else: ?>
                 <a href="/line/login.php?slug=<?php echo h($requestSlug); ?>">LINEでログイン</a>
             <?php endif; ?>
+            <?php if ($record === null): ?>
             <select aria-label="自治体切り替え" onchange="if (this.value) { window.location.href = this.value; }">
                 <?php foreach ($switcherItems as $item): ?>
                     <?php $switchMunicipality = poster_boards_municipality_entry((string)$item['slug']); ?>
@@ -258,6 +265,7 @@ $statusLabels = [
                     <?php endif; ?>
                 <?php endforeach; ?>
             </select>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -269,6 +277,7 @@ $statusLabels = [
         <div class="controls">
             <form method="get">
                 <input type="hidden" name="slug" value="<?php echo h($requestSlug); ?>">
+                <?php if ($record !== null): ?><input type="hidden" name="r" value="<?php echo h($record['record']); ?>"><?php endif; ?>
                 <div class="batch-controls">
                     <label for="status">ステータスで絞り込み:</label>
                     <select name="status" id="status" onchange="this.form.submit()">

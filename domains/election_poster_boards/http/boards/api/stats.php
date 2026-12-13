@@ -5,14 +5,16 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 $slug = get_slug();
-$tasksPdo = poster_boards_open_tasks_pdo($slug);
+// r=<記録> があればグループの記録の数（doc/groups.md 2.8）。
+$gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
+$tasksPdo = poster_boards_open_tasks_pdo($slug, $gate['tasks_path'] ?? null);
 
 // 合計を取得
 try {

@@ -629,11 +629,11 @@ def ensure_remote_service_data_permissions(config, dest_dir):
 mkdir -p {dest_dir}/data {dest_dir}/data/boards
 chgrp {web_group} {dest_dir}/data {dest_dir}/data/boards
 chmod 2775 {dest_dir}/data {dest_dir}/data/boards
-if [ -d {dest_dir}/data/boards ]; then find {dest_dir}/data/boards -type d -exec chgrp {web_group} {{}} + -exec chmod 2775 {{}} +; fi
+if [ -d {dest_dir}/data/boards ]; then find {dest_dir}/data/boards -path {dest_dir}/data/boards/records -prune -o -type d -exec chgrp {web_group} {{}} + -exec chmod 2775 {{}} +; fi
 if [ -f {dest_dir}/data/boards/users.sqlite ]; then chgrp {web_group} {dest_dir}/data/boards/users.sqlite && chmod 664 {dest_dir}/data/boards/users.sqlite; fi
 if [ -f {dest_dir}/data/config.json ]; then chgrp {web_group} {dest_dir}/data/config.json && chmod 664 {dest_dir}/data/config.json; fi
-# 戸別訪問マップの名簿（私人の個人情報）とグループ（仲間の名前と招待）。同期せずサーバーにだけ置き、ほかの人には読ませない。
-for d in canvass groups; do
+# 戸別訪問マップの名簿（私人の個人情報）とグループ（仲間の名前と招待）と、掲示場のグループの記録。同期せずサーバーにだけ置き、ほかの人には読ませない。
+for d in canvass groups boards/records; do
   mkdir -p {dest_dir}/data/$d
   chgrp {web_group} {dest_dir}/data/$d
   chmod 2770 {dest_dir}/data/$d
@@ -837,6 +837,7 @@ def sync_files(config, dest_dir, shared_data_dir, dry_run=False):
             "exclude:tasks.sqlite*",      # server-created: task progress and SQLite sidecars
             "exclude:users.sqlite*",      # server-created: shared LINE users and SQLite sidecars
             "exclude:boards.sqlite*",     # managed separately; never overwrite remote edits or sidecars
+            "exclude:/records/",          # server-created: group records (doc/groups.md 2.5). --delete must never remove them
         ],
     }
     rsync_delete_excluded = {

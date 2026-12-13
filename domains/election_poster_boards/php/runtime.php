@@ -63,7 +63,9 @@ function poster_boards_open_pdo(string $path): PDO
 
 function poster_boards_users_db_path(): string
 {
-    return data_path('boards/users.sqlite');
+    // 手元のプレビューでは MIYABE_BOARDS_USERS_DB で別の場所にする（本番の data/boards は配備で同期しない）。
+    $override = getenv('MIYABE_BOARDS_USERS_DB');
+    return is_string($override) && $override !== '' ? $override : data_path('boards/users.sqlite');
 }
 
 function poster_boards_open_users_pdo(): PDO
@@ -82,11 +84,15 @@ function poster_boards_open_boards_pdo(string $slug): PDO
     return poster_boards_open_pdo($path);
 }
 
-function poster_boards_open_tasks_pdo(string $slug): PDO
+/**
+ * 状態の DB を開く。$tasksPath を渡せばそれ（グループの記録。domains/election_poster_boards/php/records.php）、
+ * 渡さなければ自治体の共有の記録。
+ */
+function poster_boards_open_tasks_pdo(string $slug, ?string $tasksPath = null): PDO
 {
     $slug = get_slug($slug);
     $feature = poster_boards_municipality_feature($slug) ?? [];
-    $tasksPath = trim((string)($feature['tasks_db_path'] ?? ''));
+    $tasksPath ??= trim((string)($feature['tasks_db_path'] ?? ''));
     if ($tasksPath === '') {
         $tasksPath = data_path("boards/{$slug}/tasks.sqlite");
     }
@@ -99,13 +105,13 @@ function poster_boards_open_tasks_pdo(string $slug): PDO
     return $pdo;
 }
 
-function poster_boards_open_boards_with_tasks_pdo(string $slug): PDO
+function poster_boards_open_boards_with_tasks_pdo(string $slug, ?string $tasksPath = null): PDO
 {
     $slug = get_slug($slug);
     $pdo = poster_boards_open_boards_pdo($slug);
 
     $feature = poster_boards_municipality_feature($slug) ?? [];
-    $tasksPath = trim((string)($feature['tasks_db_path'] ?? ''));
+    $tasksPath ??= trim((string)($feature['tasks_db_path'] ?? ''));
     if ($tasksPath === '') {
         $tasksPath = data_path("boards/{$slug}/tasks.sqlite");
     }

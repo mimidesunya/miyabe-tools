@@ -116,14 +116,6 @@
     font-weight: 700;
 }
 
-.groups-invite-created {
-    border: 2px solid var(--accent);
-    border-radius: var(--radius-small);
-    padding: 16px;
-}
-
-.groups-invite-created input { font-size: 0.9375rem; }
-
 .groups-table {
     width: 100%;
     border-collapse: collapse;
@@ -142,4 +134,32 @@
     .groups-table thead { display: none; }
     .groups-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
     .groups-table td { display: inline-block; border: 0; padding: 2px 8px 2px 0; }
+}
+
+/* ---- 作った招待リンク（domains/groups/php/invite_share.php。groups.css と canvass.css に同じものを置く） ---- */
+
+.invite-share {
+    margin: 16px 0;
+    padding: 16px;
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.invite-share h2 { margin-top: 0; border-top: 0; padding-top: 0; }
+.invite-share .invite-url { width: 100%; font-size: 0.9375rem; padding: 6px 8px; }
+.invite-share .invite-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.invite-share .invite-print-title { display: none; }
+.invite-qr { margin: 12px 0 0; }
+.invite-qr svg { display: block; width: min(16rem, 100%); height: auto; }
+.invite-qr figcaption { margin-top: 6px; font-size: 0.875rem; }
+
+@media print {
+    body * { visibility: hidden; }
+    .invite-share, .invite-share * { visibility: visible; }
+    .invite-share { position: absolute; top: 0; left: 0; width: 100%; margin: 0; border: 0; }
+    .invite-share h2, .invite-share .invite-screen-only { display: none; }
+    .invite-share .invite-print-title { display: block; font-size: 20pt; font-weight: 700; margin: 0 0 8pt; }
+    .invite-qr svg { width: 10cm; }
+    .invite-qr figcaption { font-size: 12pt; }
 }

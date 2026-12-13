@@ -102,10 +102,10 @@ async function fetchAndRenderVisible() {
 			const lat = (item.lat == null ? NaN : Number(item.lat));
 			const lng = (item.lon == null ? NaN : Number(item.lon));
 			const status = (item.status || 'pending');
-			const updatedBy = item.updated_by_line_id || null;
+			const mine = !!item.mine;
 			const hasComment = !!item.has_comment;
 			if (code || address || desc) {
-				rows.push({ code, address, desc, lat, lng, status, updatedBy, hasComment });
+				rows.push({ code, address, desc, lat, lng, status, mine, hasComment });
 			}
 		}
 		allRows = rows;
@@ -113,6 +113,7 @@ async function fetchAndRenderVisible() {
 		updateCounts();
 	} catch (err) {
 		console.error('bbox fetch failed', err);
+		if (Api.isRecordDenied(err)) showRecordError(err);
 	} finally {
 		isFetching = false;
 	}
@@ -227,7 +228,7 @@ function loadAll(skipFitBounds = false) {
 		
         
 		setTimeout(() => {
-			const isSelfInit = !!(authState && authState.loggedIn && r.updatedBy && authState.user && authState.user.id === r.updatedBy);
+			const isSelfInit = !!(authState && authState.loggedIn && r.mine);
 			const hasCommentInit = !!r.hasComment;
 			Ui.updateMarkerStatus(r.code, r.status || 'pending', isSelfInit, hasCommentInit, codeToMarker);
 			// Dragging is handled via label mousedown, which is separate from cleanup click
@@ -345,7 +346,7 @@ function loadAll(skipFitBounds = false) {
 				}
 			}
             
-			const isSelf = !!(authState && authState.loggedIn && info.status.updated_by_line_id && authState.user && authState.user.id === info.status.updated_by_line_id);
+			const isSelf = !!(authState && authState.loggedIn && info.status.updated_by_me);
 			const hasCom = !!(info.status.last_comment && info.status.last_comment.trim() !== '');
 			Ui.updateMarkerStatus(code, info.status.status, isSelf, hasCom, codeToMarker);
 			Ui.updatePopupStatusStyle(e.popup, info.status.status);
@@ -375,7 +376,7 @@ function loadAll(skipFitBounds = false) {
 										lastEl.textContent = updated.status.last_comment ? `「${Ui.escapeHtml(updated.status.last_comment)}」` : '';
 									}
 								}
-								const isSelf2 = !!(authState && authState.loggedIn && updated.status.updated_by_line_id && authState.user && authState.user.id === updated.status.updated_by_line_id);
+								const isSelf2 = !!(authState && authState.loggedIn && updated.status.updated_by_me);
 								const hasCom2 = !!(updated.status.last_comment && updated.status.last_comment.trim() !== '');
 								Ui.updateMarkerStatus(code, updated.status.status, isSelf2, hasCom2, codeToMarker);
 								Ui.updatePopupStatusStyle(e.popup, updated.status.status);
@@ -387,13 +388,13 @@ function loadAll(skipFitBounds = false) {
 								const i = allRows.findIndex(r => r.code === code);
 								if (i >= 0) {
 									allRows[i].status = updated.status.status || 'pending';
-									allRows[i].updatedBy = updated.status.updated_by_line_id || allRows[i].updatedBy || null;
+									allRows[i].mine = !!updated.status.updated_by_me;
 									allRows[i].hasComment = !!(updated.status.last_comment && updated.status.last_comment.trim() !== '');
 								}
 								updateCounts();
 							}
 						} catch (e) {
-							alert('更新に失敗しました');
+							alert(e && e.message ? e.message : '更新に失敗しました');
 						}
 					};
 				}
@@ -420,12 +421,12 @@ function loadAll(skipFitBounds = false) {
 										lastEl.textContent = updated.status.last_comment ? `「${Ui.escapeHtml(updated.status.last_comment)}」` : '';
 									}
 								}
-								const isSelf3 = !!(authState && authState.loggedIn && updated.status.updated_by_line_id && authState.user && authState.user.id === updated.status.updated_by_line_id);
+								const isSelf3 = !!(authState && authState.loggedIn && updated.status.updated_by_me);
 								const hasCom3 = !!(updated.status.last_comment && updated.status.last_comment.trim() !== '');
 								Ui.updateMarkerStatus(code, updated.status.status || 'pending', isSelf3, hasCom3, codeToMarker);
 								const j = allRows.findIndex(r => r.code === code);
 								if (j >= 0) {
-									allRows[j].updatedBy = updated.status.updated_by_line_id || allRows[j].updatedBy || null;
+									allRows[j].mine = !!updated.status.updated_by_me;
 									allRows[j].hasComment = hasCom3;
 								}
 								updateCounts();
@@ -468,6 +469,15 @@ function loadAll(skipFitBounds = false) {
 	const zoom = map.getZoom();
 	updateUrl(center.lat, center.lng, zoom);
 	updateCounts();
+}
+
+// グループの記録が開けなくなった（ログインが切れた・仲間でなくなった・記録が消えた）ときは、一度だけ知らせる。
+let recordErrorShown = false;
+function showRecordError(err) {
+	if (recordErrorShown) return;
+	recordErrorShown = true;
+	alert((err && err.message ? err.message : 'この記録を開けません。') + '\n掲示場の記録の一覧に戻ります。');
+	window.location.href = '/boards/records.php';
 }
 
 // Search
@@ -652,9 +662,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 				const lat = (item.lat == null ? NaN : Number(item.lat));
 				const lng = (item.lon == null ? NaN : Number(item.lon));
 				const status = (item.status || 'pending');
-				const updatedBy = item.updated_by_line_id || null;
+				const mine = !!item.mine;
 				const hasComment = !!item.has_comment;
-				if (address) rows.push({ code, address, desc, lat, lng, status, updatedBy, hasComment });
+				if (address) rows.push({ code, address, desc, lat, lng, status, mine, hasComment });
 			}
 			allRows = rows;
 			loadAll(false);

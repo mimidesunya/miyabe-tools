@@ -1,11 +1,12 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの名簿の世話役の画面。名簿の取り込み、位置の割り出し、設定、名簿を消す。
-// 使えるのは名簿のグループの世話役とサイトの管理者だけ。仲間の出入りはグループの画面（/groups/）でする。
+// 戸別訪問マップの名簿の世話役の画面。仲間を招く（招待リンクと QR）、名簿の取り込み、位置の割り出し、設定、名簿を消す。
+// 使えるのは名簿のグループの世話役とサイトの管理者だけ。世話役の招待・役割の変更・外すのはグループの画面（/groups/）でする。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';
+require_once dirname(__DIR__, 2) . '/groups/php/invite_share.php';
 
 $gate = canvass_gate(true, '/canvass/admin.php');
 $pdo = $gate['pdo'];
@@ -19,6 +20,7 @@ $group = $gate['group'];
 $h = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $notice = '';
 $error = '';
+$createdInvite = null;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = (string)($_POST['action'] ?? '');
@@ -29,6 +31,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         if ($action === 'geocode') {
             canvass_json(canvass_geocode_pending($pdo, 10));
+        } elseif ($action === 'invite') {
+            // 仲間の招待だけ（世話役の招待はグループの画面で）。doc/groups.md 2.4。
+            $createdInvite = groups_create_invite($gate['groups'], $group, $user, 'member',
+                (int)($_POST['ttl'] ?? GROUPS_INVITE_DEFAULT_TTL), (int)($_POST['uses'] ?? GROUPS_INVITE_DEFAULT_USES));
+            $notice = '招待リンクを作りました。LINE などで送るか、QR コードを見せてください。';
         } elseif ($action === 'settings') {
             canvass_roster_set_title($gate['groups'], $group, $user, $project, (string)($_POST['title'] ?? ''));
             canvass_set_meta($pdo, 'prefix', mb_substr(canvass_norm((string)($_POST['prefix'] ?? '')), 0, 30));
@@ -133,10 +140,29 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
             <span id="geocode-status" role="status"></span></p>
     </section>
 
-    <section>
-        <h2>仲間</h2>
+    <section id="invite">
+        <h2>仲間を招く</h2>
         <p>この名簿は「<?php echo $h($group['name']); ?>」の名簿です。グループの仲間なら誰でも地図を使えます。
-            仲間を招く・外す・世話役にするのは、<a href="/groups/?g=<?php echo $h($group['slug']); ?>">グループの画面</a>でしてください。</p>
+            ここで仲間の招待リンクを作ると、リンクと QR コードが出ます。LINE で送るか、集まりで QR を見せてください（印刷もできます）。
+            世話役の招待、仲間の一覧・外す・世話役にするのは、<a href="/groups/?g=<?php echo $h($group['slug']); ?>">グループの画面</a>でしてください。</p>
+        <?php if ($createdInvite !== null): ?>
+            <?php echo groups_invite_share_html($group, $createdInvite); ?>
+        <?php endif; ?>
+        <form method="post" class="invite-form" action="<?php echo $h($query); ?>#invite">
+            <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
+            <input type="hidden" name="action" value="invite">
+            <label>期限 <select name="ttl">
+                <?php foreach (GROUPS_INVITE_TTLS as $hours => $label): ?>
+                    <option value="<?php echo $hours; ?>"<?php echo $hours === GROUPS_INVITE_DEFAULT_TTL ? ' selected' : ''; ?>><?php echo $h($label); ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <label>使える人数 <select name="uses">
+                <?php foreach (GROUPS_INVITE_USES as $n): ?>
+                    <option value="<?php echo $n; ?>"<?php echo $n === GROUPS_INVITE_DEFAULT_USES ? ' selected' : ''; ?>><?php echo $n; ?> 人</option>
+                <?php endforeach; ?>
+            </select></label>
+            <button type="submit"<?php echo $group['status'] !== 'active' ? ' disabled' : ''; ?>>仲間の招待リンクを作る</button>
+        </form>
     </section>
 
     <section>

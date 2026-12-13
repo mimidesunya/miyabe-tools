@@ -9,11 +9,14 @@
  *   POST /boards/api/tasks.php  JSON: { action: 'comment', slug, board_code, note }
  *
  * POSTはログイン必須、GETは公開（読み取り専用）
+ *
+ * ?r=<記録>（POST の JSON では record）があればグループの記録（doc/groups.md 2.8）。グループの仲間だけが読み書きできる。
+ * 誰でも読める共有の記録では、書いた人の LINE の ID や表示名を返さない（「自分が更新したか」の真偽だけ）。
  */
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 header('Content-Type: application/json; charset=UTF-8');
 
 // 掲示場の座標を設定する
@@ -75,34 +78,52 @@ function json_input(): array {
     return $_POST;
 }
 
-function get_status(PDO $pdo, string $code): array {
-    $stmt = $pdo->prepare('SELECT ts.board_code, ts.status, ts.last_comment, ts.updated_at, ts.updated_by, u.name AS updated_by_name, u.line_user_id AS updated_by_line_id
+function get_status(PDO $pdo, string $code, bool $isGroup): array {
+    $stmt = $pdo->prepare('SELECT ts.board_code, ts.status, ts.last_comment, ts.updated_at, ts.updated_by, u.name AS updated_by_name
                            FROM task_status ts
                            LEFT JOIN users.users u ON u.id = ts.updated_by
                            WHERE ts.board_code = :code');
     $stmt->execute([':code' => $code]);
-    $status = $stmt->fetch() ?: [
+    $row = $stmt->fetch();
+    $me = boards_current_user_db_id($pdo);
+    $status = [
         'board_code' => $code,
-        'status' => 'pending',
-        'last_comment' => null,
-        'updated_at' => null,
-        'updated_by' => null,
-    'updated_by_name' => null,
-    'updated_by_line_id' => null,
+        'status' => $row ? (string)$row['status'] : 'pending',
+        'last_comment' => $row ? $row['last_comment'] : null,
+        'updated_at' => $row ? $row['updated_at'] : null,
+        'updated_by_me' => $row && $me !== null && (int)$row['updated_by'] === $me,
     ];
+    if ($isGroup) {
+        // グループの記録は仲間どうしなので、書いた人の表示名を返す。
+        $status['updated_by_name'] = $row ? $row['updated_by_name'] : null;
+    }
 
-    $h = $pdo->prepare('SELECT sh.id, sh.board_code, sh.user_id, u.name AS user_name, sh.old_status, sh.new_status, sh.note, sh.created_at
+    $h = $pdo->prepare('SELECT sh.id, sh.user_id, u.name AS user_name, sh.old_status, sh.new_status, sh.note, sh.created_at
                         FROM status_history sh
                         LEFT JOIN users.users u ON u.id = sh.user_id
                         WHERE sh.board_code = :code
                         ORDER BY sh.created_at DESC, sh.id DESC
                         LIMIT 50');
     $h->execute([':code' => $code]);
-    $history = $h->fetchAll();
+    $history = [];
+    foreach ($h->fetchAll() as $item) {
+        $entry = [
+            'id' => (int)$item['id'],
+            'old_status' => $item['old_status'],
+            'new_status' => $item['new_status'],
+            'note' => $item['note'],
+            'created_at' => $item['created_at'],
+            'by_me' => $me !== null && (int)$item['user_id'] === $me,
+        ];
+        if ($isGroup) {
+            $entry['user_name'] = $item['user_name'];
+        }
+        $history[] = $entry;
+    }
     return ['status' => $status, 'history' => $history];
 }
 
-function set_status(PDO $pdo, int $userId, string $code, string $status, ?string $note): array {
+function set_status(PDO $pdo, int $userId, string $code, string $status, ?string $note, bool $isGroup): array {
     $valid = ['pending','in_progress','done','issue'];
     if (!in_array($status, $valid, true)) {
         http_response_code(400);
@@ -125,10 +146,10 @@ function set_status(PDO $pdo, int $userId, string $code, string $status, ?string
         http_response_code(500);
         return ['error' => 'ステータスの設定に失敗しました'];
     }
-    return get_status($pdo, $code);
+    return get_status($pdo, $code, $isGroup);
 }
 
-function add_comment(PDO $pdo, int $userId, string $code, string $note): array {
+function add_comment(PDO $pdo, int $userId, string $code, string $note, bool $isGroup): array {
     $pdo->beginTransaction();
     try {
         // 現在のステータスを取得
@@ -156,7 +177,7 @@ function add_comment(PDO $pdo, int $userId, string $code, string $note): array {
         http_response_code(500);
         return ['error' => 'コメントの追加に失敗しました'];
     }
-    return get_status($pdo, $code);
+    return get_status($pdo, $code, $isGroup);
 }
 
 // ルーター
@@ -170,18 +191,21 @@ if ($method === 'GET') {
         echo json_encode(['error' => 'code が必要です'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    $pdo = poster_boards_open_tasks_pdo($slug);
-    echo json_encode(get_status($pdo, $code), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
+    $pdo = poster_boards_open_tasks_pdo($slug, $gate['tasks_path'] ?? null);
+    echo json_encode(get_status($pdo, $code, $gate !== null), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
 // POSTはログイン必須
 if ($method === 'POST') {
+    $data = json_input();
+    $slug = get_slug($data['slug'] ?? null);
+    // グループの記録は、ログイン・仲間かどうか・自治体を確かめる（だめなら JSON で断る）。
+    $gate = boards_record_gate($data['record'] ?? null, $slug, false);
     $user = poster_boards_current_user();
     if (!$user) { poster_boards_require_login(); /* リダイレクトされる */ }
 
-    $data = json_input();
-    $slug = get_slug($data['slug'] ?? null);
     $action = isset($data['action']) ? (string)$data['action'] : '';
     $code = isset($data['board_code']) ? trim((string)$data['board_code']) : '';
     if ($code === '') {
@@ -189,7 +213,8 @@ if ($method === 'POST') {
         echo json_encode(['error' => 'board_code が必要です'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    $pdo = poster_boards_open_tasks_pdo($slug);
+    $pdo = poster_boards_open_tasks_pdo($slug, $gate['tasks_path'] ?? null);
+    $isGroup = $gate !== null;
     try {
         $uid = poster_boards_upsert_user($pdo, $user);
     } catch (Throwable $e) {
@@ -201,12 +226,12 @@ if ($method === 'POST') {
     if ($action === 'set_status') {
         $status = isset($data['status']) ? (string)$data['status'] : '';
         $note = isset($data['note']) ? trim((string)$data['note']) : null;
-        echo json_encode(set_status($pdo, $uid, $code, $status, $note), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo json_encode(set_status($pdo, $uid, $code, $status, $note, $isGroup), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     } elseif ($action === 'comment') {
         // 空のノートを許可してコメントをクリアできるようにする
         $note = isset($data['note']) ? trim((string)$data['note']) : '';
-        echo json_encode(add_comment($pdo, (int)$uid, $code, $note), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo json_encode(add_comment($pdo, (int)$uid, $code, $note, $isGroup), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     } elseif ($action === 'move' || $action === 'set_coords' || $action === 'update_info') {
         // 権限チェック: 位置調整は管理者のみ許可

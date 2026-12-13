@@ -180,6 +180,11 @@ $homeExamples = [
                 <p>市内 1,326 か所の掲示場を地図で見られます（2026 年 2 月の衆院選で市が公表した一覧）。</p>
                 <a class="button-quiet" href="/boards/?slug=14130-kawasaki-shi">掲示場の地図を開く</a>
             </div>
+            <div class="more-way">
+                <h3>団体の仲間で使う道具</h3>
+                <p>名簿の家を地図に出して訪問の結果を共有する戸別訪問マップと、掲示場ごとに貼ったかを記録する掲示場の記録を、団体の仲間だけで使えます。党派や団体を問わず無料です。</p>
+                <a class="button-quiet" href="/team/">使い方を見る</a>
+            </div>
         </div>
     </section>
 

@@ -5,7 +5,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
 
 $slug = get_slug();
 $municipality = poster_boards_municipality_entry($slug);
@@ -14,7 +14,9 @@ if ($municipality === null) {
     exit;
 }
 
-$pdo = poster_boards_open_boards_with_tasks_pdo($slug);
+// r=<記録> があればグループの記録の状態で色を付ける（doc/groups.md 2.8）。
+$gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
+$pdo = poster_boards_open_boards_with_tasks_pdo($slug, $gate['tasks_path'] ?? null);
 
 $withTasks = false;
 $stmt = $pdo->query("PRAGMA database_list");
@@ -58,8 +60,9 @@ $colors = [
     'issue'       => 'ff0000dd', // 赤
 ];
 
-$name = (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
-$filename = $slug . '-boards.kml';
+$name = $gate !== null ? (string)$gate['item']['title'] . '（' . (string)$gate['group']['name'] . '）'
+    : (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
+$filename = $slug . '-boards' . ($gate !== null ? '-' . $gate['record'] : '') . '.kml';
 
 header('Content-Type: application/vnd.google-earth.kml+xml; charset=UTF-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');
