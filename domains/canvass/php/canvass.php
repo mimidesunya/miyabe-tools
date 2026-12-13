@@ -1,0 +1,746 @@
+<?php
+declare(strict_types=1);
+
+// 戸別訪問マップ（/canvass/）。署名集めなどで家を 1 軒ずつ回るための地図と記録。
+//
+// - 名簿（Excel）を取り込み、住所ごとに 1 軒としてまとめ、地図にピンを立てる。同じ人は 1 人にまとめる。
+// - 回った結果（状態）とメモを、仲間（LINE でログインして承認された人）と共有する。
+// - 名簿は私人の個人情報なので、ログインして承認された人にしか見せない。公開の画面・API・検索・GA には出さない。
+//   データは data/canvass/<名簿の名前>/canvass.sqlite に置き、配備では同期しない（サーバーにだけある）。
+// ログインと管理者の判定は掲示場の LINE ログイン（ADMIN_LINE_IDS）を使う（doc/domain-boundaries.md の「共有してよいもの」）。
+// 書き方の決まりと運用は doc/canvass.md。
+
+require_once dirname(__DIR__, 2) . '/election_poster_boards/php/runtime.php';
+require_once __DIR__ . '/xlsx.php';
+
+const CANVASS_PROJECT_PATTERN = '/^[a-z0-9][a-z0-9-]{0,40}$/';
+const CANVASS_DEFAULT_PROJECT = 'tondabayashi';
+
+// 1 軒の状態。順番は画面のボタンの並び。色はピンの色。
+const CANVASS_STATUSES = [
+    'unvisited' => ['label' => '未訪問', 'color' => '#7b8794'],
+    'absent' => ['label' => '不在', 'color' => '#e0a100'],
+    'signed' => ['label' => '署名済み', 'color' => '#1f9d55'],
+    'refused' => ['label' => '断られた', 'color' => '#d64545'],
+    'revisit' => ['label' => 'また行く', 'color' => '#2f6fdb'],
+    'moved' => ['label' => '転居・空き家', 'color' => '#8a4fd1'],
+    'hospital' => ['label' => '入院・施設', 'color' => '#c2588f'],
+    'deceased' => ['label' => '亡くなった', 'color' => '#2b2b2b'],
+];
+
+const CANVASS_MEMO_MAX = 2000;
+
+// ---- 名簿の置き場所と DB ----
+
+function canvass_project(?string $value = null): string
+{
+    $value ??= is_string($_GET['p'] ?? null) ? (string)$_GET['p'] : CANVASS_DEFAULT_PROJECT;
+    return preg_match(CANVASS_PROJECT_PATTERN, $value) === 1 ? $value : CANVASS_DEFAULT_PROJECT;
+}
+
+function canvass_db_path(string $project): string
+{
+    $override = getenv('MIYABE_CANVASS_DIR');
+    $base = is_string($override) && $override !== '' ? $override : data_path('canvass');
+    return rtrim($base, '/\\') . DIRECTORY_SEPARATOR . $project . DIRECTORY_SEPARATOR . 'canvass.sqlite';
+}
+
+function canvass_open(string $project): PDO
+{
+    $path = canvass_db_path($project);
+    $dir = dirname($path);
+    if (!is_dir($dir) && !mkdir($dir, 02770, true) && !is_dir($dir)) {
+        throw new RuntimeException('名簿の置き場所を作れません');
+    }
+    $pdo = new PDO('sqlite:' . $path, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA foreign_keys = ON');
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    canvass_migrate($pdo);
+    return $pdo;
+}
+
+function canvass_migrate(PDO $pdo): void
+{
+    $statuses = "'" . implode("','", array_keys(CANVASS_STATUSES)) . "'";
+    $pdo->exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS members (
+        line_user_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'leader')),
+        added_by TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS requests (
+        line_user_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL DEFAULT '',
+        requested_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS households (
+        id INTEGER PRIMARY KEY,
+        address_key TEXT NOT NULL UNIQUE,
+        address TEXT NOT NULL,
+        lat REAL,
+        lon REAL,
+        geo_status TEXT NOT NULL DEFAULT 'pending' CHECK (geo_status IN ('pending', 'found', 'approx', 'not_found', 'manual')),
+        geo_title TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'unvisited' CHECK (status IN ({$statuses})),
+        memo TEXT NOT NULL DEFAULT '',
+        updated_by TEXT NOT NULL DEFAULT '',
+        updated_at TEXT
+    )");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS people (
+        id INTEGER PRIMARY KEY,
+        household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+        person_key TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        kana TEXT NOT NULL DEFAULT '',
+        birth TEXT NOT NULL DEFAULT '',
+        birth_raw TEXT NOT NULL DEFAULT '',
+        sources TEXT NOT NULL DEFAULT ''
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_people_household ON people(household_id)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS history (
+        id INTEGER PRIMARY KEY,
+        household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+        line_user_id TEXT NOT NULL DEFAULT '',
+        user_name TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL,
+        status TEXT,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_history_household ON history(household_id, id)");
+}
+
+function canvass_meta(PDO $pdo, string $key, string $default = ''): string
+{
+    $stmt = $pdo->prepare('SELECT value FROM meta WHERE key = ?');
+    $stmt->execute([$key]);
+    $value = $stmt->fetchColumn();
+    return is_string($value) ? $value : $default;
+}
+
+function canvass_set_meta(PDO $pdo, string $key, string $value): void
+{
+    $pdo->prepare('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')->execute([$key, $value]);
+}
+
+// ---- 使える人 ----
+
+/**
+ * その名簿でのこの人の役割。'admin'（サイトの管理者）・'leader'（取り込みと仲間の承認ができる）・'member'・'none'（未承認）。
+ * ログインしていなければ 'guest'。
+ */
+function canvass_role(PDO $pdo, ?array $user): string
+{
+    if (!$user || !isset($user['id'])) {
+        return 'guest';
+    }
+    if (poster_boards_is_admin($user)) {
+        return 'admin';
+    }
+    $stmt = $pdo->prepare('SELECT role FROM members WHERE line_user_id = ?');
+    $stmt->execute([(string)$user['id']]);
+    $role = $stmt->fetchColumn();
+    return is_string($role) ? $role : 'none';
+}
+
+function canvass_can_manage(string $role): bool
+{
+    return $role === 'admin' || $role === 'leader';
+}
+
+function canvass_can_use(string $role): bool
+{
+    return in_array($role, ['admin', 'leader', 'member'], true);
+}
+
+/** 未承認の人が開いたら、承認の申請として覚える（名前は LINE の表示名）。 */
+function canvass_record_request(PDO $pdo, array $user): void
+{
+    $pdo->prepare("INSERT INTO requests(line_user_id, name) VALUES(?, ?)
+        ON CONFLICT(line_user_id) DO UPDATE SET name = excluded.name")
+        ->execute([(string)$user['id'], mb_substr((string)($user['name'] ?? ''), 0, 100)]);
+}
+
+function canvass_add_member(PDO $pdo, string $lineUserId, string $name, string $role, string $addedBy): void
+{
+    if (!in_array($role, ['member', 'leader'], true)) {
+        throw new InvalidArgumentException('役割が正しくありません');
+    }
+    $pdo->prepare("INSERT INTO members(line_user_id, name, role, added_by) VALUES(?, ?, ?, ?)
+        ON CONFLICT(line_user_id) DO UPDATE SET role = excluded.role, name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE members.name END")
+        ->execute([$lineUserId, mb_substr($name, 0, 100), $role, $addedBy]);
+    $pdo->prepare('DELETE FROM requests WHERE line_user_id = ?')->execute([$lineUserId]);
+}
+
+/** 画面の操作（POST）に付ける合言葉。セッションごとに 1 つ。 */
+function canvass_csrf_token(): string
+{
+    if (!is_string($_SESSION['canvass_csrf'] ?? null) || strlen((string)$_SESSION['canvass_csrf']) < 32) {
+        $_SESSION['canvass_csrf'] = bin2hex(random_bytes(16));
+    }
+    return (string)$_SESSION['canvass_csrf'];
+}
+
+function canvass_check_csrf(?string $token): bool
+{
+    $expected = $_SESSION['canvass_csrf'] ?? null;
+    return is_string($expected) && is_string($token) && $token !== '' && hash_equals($expected, $token);
+}
+
+/** 名簿の画面と API の共通のヘッダー。個人情報なので、保存させず、検索にも載せない。 */
+function canvass_private_headers(): void
+{
+    header('Cache-Control: private, no-store');
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('Referrer-Policy: same-origin');
+    header('X-Content-Type-Options: nosniff');
+}
+
+/**
+ * 画面と API の入口の確かめ。ログインしていなければ（画面なら）LINE のログインへ送り、済んだら戻す。
+ * 未承認の人は申請として覚えて止める（画面なら申請中の案内を出す）。
+ * @return array{pdo: PDO, project: string, user: array, role: string}
+ */
+function canvass_gate(bool $page, string $returnPath): array
+{
+    canvass_private_headers();
+    $project = canvass_project();
+    $user = poster_boards_current_user();
+    if (!$user) {
+        if ($page) {
+            $_SESSION['login_return_path'] = $returnPath . ($project !== CANVASS_DEFAULT_PROJECT ? '?p=' . $project : '');
+            header('Location: /line/login.php');
+            exit;
+        }
+        canvass_json(['error' => 'ログインしてください'], 401);
+    }
+    try {
+        $pdo = canvass_open($project);
+    } catch (Throwable $e) {
+        error_log('canvass open failed: ' . $e->getMessage());
+        $page ? canvass_page_message('名簿を開けませんでした。', 500) : canvass_json(['error' => '名簿を開けませんでした'], 500);
+    }
+    $role = canvass_role($pdo, $user);
+    if (!canvass_can_use($role)) {
+        canvass_record_request($pdo, $user);
+        $message = 'この名簿を使うには、名簿の世話役の承認が要ります。申請を受け付けました。承認されたら、もう一度開いてください。';
+        $page ? canvass_page_message($message, 403) : canvass_json(['error' => $message], 403);
+    }
+    return ['pdo' => $pdo, 'project' => $project, 'user' => $user, 'role' => $role];
+}
+
+/** ログインのあとに戻ってよい道（callback.php が使う）。決まった形だけにする。 */
+function canvass_is_return_path(string $path): bool
+{
+    return preg_match('#^/canvass/(?:admin\.php)?(?:\?p=[a-z0-9][a-z0-9-]{0,40})?$#', $path) === 1;
+}
+
+function canvass_json(array $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function canvass_page_message(string $message, int $status): never
+{
+    http_response_code($status);
+    header('Content-Type: text/html; charset=UTF-8');
+    $h = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="robots" content="noindex"><title>戸別訪問マップ</title>'
+        . '<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#1f2933}</style></head>'
+        . '<body><h1 style="font-size:1.2rem">戸別訪問マップ</h1><p>' . $h . '</p><p><a href="/line/logout.php">ログアウト</a></p></body></html>';
+    exit;
+}
+
+// ---- 文字の正規化 ----
+
+/** 全角の英数字と記号を半角に、半角カナを全角にし、空白をまとめる。 */
+function canvass_norm(string $value): string
+{
+    $value = mb_convert_kana($value, 'asKV', 'UTF-8');
+    $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+    return trim($value);
+}
+
+/** 人をまとめる鍵に使う名前。空白を全部取る。旧字体などはそのまま（別人と見る）。 */
+function canvass_name_key(string $name): string
+{
+    return preg_replace('/\s+/u', '', canvass_norm($name)) ?? '';
+}
+
+/** 漢数字（一〜九十九）を数字にする。丁目の前だけで使う。 */
+function canvass_kanji_number(string $value): string
+{
+    $digits = ['〇' => 0, '一' => 1, '二' => 2, '三' => 3, '四' => 4, '五' => 5, '六' => 6, '七' => 7, '八' => 8, '九' => 9];
+    if (preg_match('/^(?:([一二三四五六七八九])?十)?([一二三四五六七八九])?$/u', $value, $m) === 1 && $value !== '') {
+        $tens = str_contains($value, '十') ? (($m[1] ?? '') !== '' ? $digits[$m[1]] : 1) : 0;
+        $ones = ($m[2] ?? '') !== '' ? $digits[$m[2]] : 0;
+        return (string)($tens * 10 + $ones);
+    }
+    return $value;
+}
+
+/**
+ * 住所を、同じ家をまとめるための鍵にする。「1丁目2番3号」「一丁目2-3」「１－２－３」は同じになる。
+ * 建物名や部屋番号は残す（集合住宅は部屋ごとに別の家と見る）。
+ */
+function canvass_address_key(string $address): string
+{
+    $s = canvass_norm($address);
+    $s = preg_replace('/\s+/u', '', $s) ?? $s;
+    $s = preg_replace_callback('/([〇一二三四五六七八九十]+)丁目/u', static fn(array $m): string => canvass_kanji_number($m[1]) . '丁目', $s) ?? $s;
+    // 数字のあとの長音記号やダッシュ類はハイフンにそろえる（「コーポ」の長音は残す）。
+    $s = preg_replace('/(?<=[0-9])[‐‑‒–—―−ーｰ－-](?=[0-9])/u', '-', $s) ?? $s;
+    $s = preg_replace('/([0-9]+)丁目/u', '$1-', $s) ?? $s;
+    $s = preg_replace('/([0-9]+)番地?/u', '$1-', $s) ?? $s;
+    $s = preg_replace('/([0-9]+)号/u', '$1', $s) ?? $s;
+    $s = preg_replace('/(?<=[0-9])-?の(?=[0-9])/u', '-', $s) ?? $s; // 「10番地の5」
+
+    $s = preg_replace('/-{2,}/', '-', $s) ?? $s;
+    $s = preg_replace('/-(?=[^0-9]|$)/u', '', $s) ?? $s;
+    return $s;
+}
+
+/**
+ * 同じ家をまとめる鍵。住所の鍵から都道府県を外す（住所の頭の設定を後から直して取り込み直しても、同じ家が二重にならない）。
+ */
+function canvass_household_key(string $address): string
+{
+    return preg_replace('/^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/u', '', canvass_address_key($address)) ?? '';
+}
+
+/**
+ * 名簿の住所に都道府県と市が無ければ、名簿の決まりの頭（例: 大阪府富田林市）を付ける。
+ * 「富田林市…」なら都道府県だけ、「喜志町…」のように市の無い書き方なら全部を付ける。
+ */
+function canvass_full_address(string $address, string $prefix): string
+{
+    $address = canvass_norm($address);
+    $prefix = canvass_norm($prefix);
+    if ($address === '' || $prefix === '' || str_starts_with($address, $prefix)) {
+        return $address;
+    }
+    if (preg_match('/^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/u', $address) === 1) {
+        return $address;
+    }
+    $pref = preg_match('/^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/u', $prefix, $m) === 1 ? $m[1] : '';
+    $city = mb_substr($prefix, mb_strlen($pref));
+    if ($city !== '' && str_starts_with($address, $city)) {
+        return $pref . $address;
+    }
+    // 頭の 6 文字までに「市」か「郡」があれば、別の市町村の住所と見て都道府県だけ付ける。
+    if (preg_match('/^.{1,5}(市|郡)/u', $address) === 1) {
+        return $pref . $address;
+    }
+    return $prefix . $address;
+}
+
+/**
+ * 生年月日を YYYY-MM-DD にする。Excel の日付の通し番号、「1935/4/1」、「S10.4.1」「昭和10年4月1日」を読む。
+ * 読めなければ birth は空で、元の文字を raw に残す。
+ * @return array{birth: string, raw: string}
+ */
+function canvass_parse_birth(mixed $value): array
+{
+    if ($value === null || $value === '') {
+        return ['birth' => '', 'raw' => ''];
+    }
+    if (is_int($value) || is_float($value) || (is_string($value) && preg_match('/^[0-9]{4,5}(\.[0-9]+)?$/', canvass_norm($value)) === 1)) {
+        $serial = (int)floor((float)(is_string($value) ? canvass_norm($value) : $value));
+        if ($serial >= 1 && $serial <= 80000) {
+            $date = (new DateTimeImmutable('1899-12-30', new DateTimeZone('UTC')))->modify('+' . $serial . ' days');
+            return ['birth' => $date->format('Y-m-d'), 'raw' => (string)$value];
+        }
+        return ['birth' => '', 'raw' => (string)$value];
+    }
+    $raw = trim((string)$value);
+    $s = preg_replace('/\s+/u', '', canvass_norm($raw)) ?? '';
+    if (preg_match('/^([0-9]{4})[\/.\-年]([0-9]{1,2})[\/.\-月]([0-9]{1,2})日?/u', $s, $m) === 1) {
+        return ['birth' => canvass_ymd((int)$m[1], (int)$m[2], (int)$m[3]), 'raw' => $raw];
+    }
+    $eras = ['明治' => 1867, 'M' => 1867, '大正' => 1911, 'T' => 1911, '昭和' => 1925, 'S' => 1925, '平成' => 1988, 'H' => 1988, '令和' => 2018, 'R' => 2018];
+    if (preg_match('/^(明治|大正|昭和|平成|令和|[MTSHR])([0-9]{1,2}|元)[\/.\-年]([0-9]{1,2})[\/.\-月]([0-9]{1,2})日?/iu', $s, $m) === 1) {
+        $era = $eras[strtoupper($m[1])] ?? $eras[$m[1]];
+        $year = $era + ($m[2] === '元' ? 1 : (int)$m[2]);
+        return ['birth' => canvass_ymd($year, (int)$m[3], (int)$m[4]), 'raw' => $raw];
+    }
+    return ['birth' => '', 'raw' => $raw];
+}
+
+function canvass_ymd(int $y, int $m, int $d): string
+{
+    return checkdate($m, $d, $y) && $y >= 1868 && $y <= 2100 ? sprintf('%04d-%02d-%02d', $y, $m, $d) : '';
+}
+
+// ---- 取り込み ----
+
+/**
+ * 1 行目（見出し）から、使う列の位置を探す。
+ * @param list<mixed> $header
+ * @return array{name: ?int, name2: ?int, kana: ?int, addr1: ?int, addr2: ?int, birth: ?int}
+ */
+function canvass_map_header(array $header): array
+{
+    $map = ['name' => null, 'name2' => null, 'kana' => null, 'addr1' => null, 'addr2' => null, 'birth' => null];
+    foreach ($header as $i => $cell) {
+        $h = preg_replace('/\s+/u', '', canvass_norm((string)$cell)) ?? '';
+        $h = str_replace(['①', '②', '③'], ['1', '2', '3'], $h);
+        if ($h === '') {
+            continue;
+        }
+        if (in_array($h, ['氏名', '名前', 'お名前', '署名者', '氏名1'], true) && $map['name'] === null) {
+            $map['name'] = $i;
+        } elseif (in_array($h, ['氏名2', '名前2'], true) && $map['name2'] === null) {
+            $map['name2'] = $i;
+        } elseif (preg_match('/フリガナ|ふりがな|カナ|よみ|ヨミ/u', $h) === 1 && $map['kana'] === null) {
+            $map['kana'] = $i;
+        } elseif (in_array($h, ['住所1', '住所'], true) && $map['addr1'] === null) {
+            $map['addr1'] = $i;
+        } elseif (in_array($h, ['住所2', '番地', '住所(番地)'], true) && $map['addr2'] === null) {
+            $map['addr2'] = $i;
+        } elseif (preg_match('/生年月日|誕生日/u', $h) === 1 && $map['birth'] === null) {
+            $map['birth'] = $i;
+        }
+    }
+    return $map;
+}
+
+/**
+ * 読んだシートを名簿に入れる。シートの名前を「どの署名か」（出どころ）として人に付ける。
+ * 同じ人（名前と生年月日、生年月日が無ければ名前と住所が同じ）は 1 人にまとめ、出どころを足す。
+ * 同じ住所の人は 1 軒にまとめる。回った記録（状態・メモ・履歴）は消さない。
+ * @param list<array{name: string, rows: list<list<mixed>>}> $sheets
+ * @return array{sheets: list<array{name: string, rows: int, used: int, skipped: string}>, people_new: int, people_merged: int, households_new: int}
+ */
+function canvass_import(PDO $pdo, array $sheets, string $prefix, string $byLineUserId = '', string $byName = ''): array
+{
+    $result = ['sheets' => [], 'people_new' => 0, 'people_merged' => 0, 'households_new' => 0];
+    $findHousehold = $pdo->prepare('SELECT id FROM households WHERE address_key = ?');
+    $insHousehold = $pdo->prepare('INSERT INTO households(address_key, address) VALUES(?, ?)');
+    $findPerson = $pdo->prepare('SELECT id, kana, birth, birth_raw, sources FROM people WHERE person_key = ?');
+    $insPerson = $pdo->prepare('INSERT INTO people(household_id, person_key, name, kana, birth, birth_raw, sources) VALUES(?, ?, ?, ?, ?, ?, ?)');
+    $updPerson = $pdo->prepare('UPDATE people SET kana = ?, birth = ?, birth_raw = ?, sources = ? WHERE id = ?');
+
+    $pdo->beginTransaction();
+    try {
+        foreach ($sheets as $sheet) {
+            $rows = $sheet['rows'];
+            $source = canvass_norm($sheet['name']) ?: '名簿';
+            $info = ['name' => $source, 'rows' => max(0, count($rows) - 1), 'used' => 0, 'skipped' => ''];
+            $map = canvass_map_header($rows[0] ?? []);
+            if ($map['name'] === null || $map['addr1'] === null) {
+                $info['skipped'] = '見出しに「氏名」と「住所」の列が見つからないので取り込まなかった';
+                $result['sheets'][] = $info;
+                continue;
+            }
+            foreach (array_slice($rows, 1) as $row) {
+                $cell = static fn(?int $i): string => $i === null ? '' : trim((string)($row[$i] ?? ''));
+                $name = canvass_norm($cell($map['name']));
+                $address = trim(canvass_norm($cell($map['addr1'])) . canvass_norm($cell($map['addr2'])));
+                if ($name === '' || $address === '') {
+                    continue;
+                }
+                $full = canvass_full_address($address, $prefix);
+                $addressKey = canvass_household_key($full);
+                $findHousehold->execute([$addressKey]);
+                $householdId = $findHousehold->fetchColumn();
+                if ($householdId === false) {
+                    $insHousehold->execute([$addressKey, $full]);
+                    $householdId = (int)$pdo->lastInsertId();
+                    $result['households_new']++;
+                }
+                $birth = canvass_parse_birth($map['birth'] === null ? null : ($row[$map['birth']] ?? null));
+                $people = [['name' => $name, 'kana' => canvass_norm($cell($map['kana'])), 'birth' => $birth]];
+                $second = canvass_norm($cell($map['name2']));
+                if ($second !== '' && canvass_name_key($second) !== canvass_name_key($name)) {
+                    $people[] = ['name' => $second, 'kana' => '', 'birth' => ['birth' => '', 'raw' => '']];
+                }
+                foreach ($people as $person) {
+                    $key = canvass_name_key($person['name']) . '|' . ($person['birth']['birth'] !== '' ? $person['birth']['birth'] : 'addr:' . $addressKey);
+                    $findPerson->execute([$key]);
+                    $found = $findPerson->fetch();
+                    if ($found === false) {
+                        $insPerson->execute([(int)$householdId, $key, $person['name'], $person['kana'], $person['birth']['birth'], $person['birth']['raw'], $source]);
+                        $result['people_new']++;
+                    } else {
+                        $sources = array_values(array_unique(array_filter(array_merge(explode("\t", (string)$found['sources']), [$source]))));
+                        $updPerson->execute([
+                            $found['kana'] !== '' ? $found['kana'] : $person['kana'],
+                            $found['birth'] !== '' ? $found['birth'] : $person['birth']['birth'],
+                            $found['birth_raw'] !== '' ? $found['birth_raw'] : $person['birth']['raw'],
+                            implode("\t", $sources),
+                            (int)$found['id'],
+                        ]);
+                        $result['people_merged']++;
+                    }
+                }
+                $info['used']++;
+            }
+            $result['sheets'][] = $info;
+        }
+        canvass_set_meta($pdo, 'last_import', gmdate('c') . "\t" . $byName);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    return $result;
+}
+
+// ---- 位置（国土地理院の住所検索） ----
+
+/**
+ * 住所の位置を国土地理院の住所検索で探す。送るのは住所だけ（名前は送らない）。
+ * 見つからなければ番地を後ろから 1 つずつ削って探し直し、その場合は approx（おおよそ）にする。
+ * @param callable(string): ?string|null $fetch 試験用。URL を受け取り、応答の本文を返す
+ * @return array{status: string, lat: ?float, lon: ?float, title: string}
+ */
+function canvass_geocode(string $address, ?callable $fetch = null): array
+{
+    $fetch ??= 'canvass_http_get';
+    foreach (canvass_geocode_candidates($address) as $try => $query) {
+        $body = $fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' . rawurlencode($query));
+        $items = is_string($body) ? json_decode($body, true) : null;
+        if (is_array($items) && isset($items[0]['geometry']['coordinates'][1])) {
+            [$lon, $lat] = $items[0]['geometry']['coordinates'];
+            $title = (string)($items[0]['properties']['title'] ?? '');
+            return [
+                'status' => canvass_geocode_is_close($address, $title) ? 'found' : 'approx',
+                'lat' => (float)$lat,
+                'lon' => (float)$lon,
+                'title' => mb_substr($title, 0, 200),
+            ];
+        }
+    }
+    return ['status' => 'not_found', 'lat' => null, 'lon' => null, 'title' => ''];
+}
+
+/**
+ * 国土地理院が返した地名が、家を探せるくらい細かいか。地理院は町名までしか分からなくても何か返すので、
+ * 返った地名の番号を名簿の住所と突き合わせる。同じ町で、丁目と番（番号が 1 つの住所はその 1 つ）まで合えば found。
+ * 地理院の住所検索は街区（番）までなので、号までは見ない。
+ */
+function canvass_geocode_is_close(string $address, string $title): bool
+{
+    $split = static function (string $s): array {
+        $key = canvass_address_key(preg_replace('/\s+/u', '', canvass_norm($s)) ?? '');
+        if (preg_match('/^(.*?)([0-9][0-9-]*)/u', $key, $m) !== 1) {
+            return [$key, []];
+        }
+        return [$m[1], array_values(array_filter(explode('-', $m[2]), static fn(string $n): bool => $n !== ''))];
+    };
+    [$town, $nums] = $split($address);
+    [$titleTown, $titleNums] = $split($title);
+    if ($nums === [] || $titleTown === '' || !str_ends_with($town, $titleTown) && !str_ends_with($titleTown, $town)) {
+        return $nums === [] && $titleTown !== '' && (str_ends_with($town, $titleTown) || str_ends_with($titleTown, $town));
+    }
+    $need = min(2, count($nums));
+    return count($titleNums) >= $need && array_slice($titleNums, 0, $need) === array_slice($nums, 0, $need);
+}
+
+/**
+ * 位置を探す住所の候補。そのままの住所から、建物名を落とし、番地を後ろから 1 つずつ削り、最後は町名だけ。
+ * 「寺池台2丁目5-1 コーポ」→「寺池台2丁目5-1」→「寺池台2丁目5」→「寺池台2丁目」→「寺池台」。
+ * @return list<string>
+ */
+function canvass_geocode_candidates(string $address): array
+{
+    $full = preg_replace('/\s+/u', '', canvass_norm($address)) ?? '';
+    $candidates = [$full];
+    if (preg_match('/^(.*?)([0-9][0-9-]*)(.*)$/u', canvass_address_key($full), $m) === 1) {
+        $town = $m[1];
+        $nums = array_values(array_filter(explode('-', $m[2]), static fn(string $n): bool => $n !== ''));
+        $chome = preg_match('/[0-9〇一二三四五六七八九十]+丁目/u', $full) === 1;
+        for ($k = count($nums); $k >= 1; $k--) {
+            $part = array_slice($nums, 0, $k);
+            $candidates[] = $chome
+                ? $town . $part[0] . '丁目' . implode('-', array_slice($part, 1))
+                : $town . implode('-', $part);
+        }
+        $candidates[] = $town;
+    }
+    return array_values(array_unique(array_filter($candidates, static fn(string $c): bool => $c !== '')));
+}
+
+function canvass_http_get(string $url): ?string
+{
+    $context = stream_context_create(['http' => [
+        'timeout' => 10,
+        'header' => "User-Agent: miyabe-tools-canvass/1.0\r\n",
+        'ignore_errors' => true,
+    ]]);
+    $body = @file_get_contents($url, false, $context);
+    return is_string($body) ? $body : null;
+}
+
+/**
+ * 位置がまだの家を $limit 軒だけ探す。戻り値は探した数と残りの数。
+ * @return array{done: int, remaining: int, not_found: int}
+ */
+function canvass_geocode_pending(PDO $pdo, int $limit, ?callable $fetch = null, int $sleepMs = 200): array
+{
+    $rows = $pdo->query("SELECT id, address FROM households WHERE geo_status = 'pending' ORDER BY id LIMIT " . max(1, min(50, $limit)))->fetchAll();
+    $update = $pdo->prepare('UPDATE households SET lat = ?, lon = ?, geo_status = ?, geo_title = ? WHERE id = ?');
+    $notFound = 0;
+    foreach ($rows as $i => $row) {
+        if ($i > 0 && $sleepMs > 0) {
+            usleep($sleepMs * 1000);
+        }
+        $geo = canvass_geocode((string)$row['address'], $fetch);
+        if ($geo['status'] === 'not_found') {
+            $notFound++;
+        }
+        $update->execute([$geo['lat'], $geo['lon'], $geo['status'], $geo['title'], (int)$row['id']]);
+    }
+    $remaining = (int)$pdo->query("SELECT COUNT(*) FROM households WHERE geo_status = 'pending'")->fetchColumn();
+    return ['done' => count($rows), 'remaining' => $remaining, 'not_found' => $notFound];
+}
+
+// ---- 地図と記録 ----
+
+/** 地図に出す全部の家（人つき）。名簿の仲間にだけ返す。 */
+function canvass_list(PDO $pdo): array
+{
+    $households = [];
+    foreach ($pdo->query('SELECT id, address, lat, lon, geo_status, status, memo, updated_at FROM households ORDER BY id') as $h) {
+        $households[(int)$h['id']] = [
+            'id' => (int)$h['id'],
+            'a' => (string)$h['address'],
+            'lat' => $h['lat'] === null ? null : round((float)$h['lat'], 6),
+            'lon' => $h['lon'] === null ? null : round((float)$h['lon'], 6),
+            'g' => (string)$h['geo_status'],
+            's' => (string)$h['status'],
+            'm' => mb_substr((string)$h['memo'], 0, 80),
+            'u' => (string)($h['updated_at'] ?? ''),
+            'p' => [],
+        ];
+    }
+    foreach ($pdo->query('SELECT household_id, name, kana, birth, birth_raw, sources FROM people ORDER BY id') as $p) {
+        $id = (int)$p['household_id'];
+        if (!isset($households[$id])) {
+            continue;
+        }
+        $households[$id]['p'][] = [
+            'n' => (string)$p['name'],
+            'k' => (string)$p['kana'],
+            'b' => (string)$p['birth'],
+            'br' => $p['birth'] === '' ? (string)$p['birth_raw'] : '',
+            'src' => $p['sources'] === '' ? [] : explode("\t", (string)$p['sources']),
+        ];
+    }
+    return array_values($households);
+}
+
+/** 1 軒の詳しいこと（履歴つき）。 */
+function canvass_detail(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare('SELECT id, address, lat, lon, geo_status, geo_title, status, memo, updated_by, updated_at FROM households WHERE id = ?');
+    $stmt->execute([$id]);
+    $h = $stmt->fetch();
+    if ($h === false) {
+        return null;
+    }
+    $history = $pdo->prepare('SELECT user_name, kind, status, note, created_at FROM history WHERE household_id = ? ORDER BY id DESC LIMIT 50');
+    $history->execute([$id]);
+    $h['history'] = $history->fetchAll();
+    return $h;
+}
+
+/** 状態を変える（メモを添えられる）。履歴に残す。 */
+function canvass_set_status(PDO $pdo, int $id, string $status, string $note, array $user): bool
+{
+    if (!isset(CANVASS_STATUSES[$status])) {
+        throw new InvalidArgumentException('状態が正しくありません');
+    }
+    $note = mb_substr(trim($note), 0, CANVASS_MEMO_MAX);
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("UPDATE households SET status = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?");
+        $stmt->execute([$status, (string)($user['name'] ?? ''), $id]);
+        if ($stmt->rowCount() === 0) {
+            $pdo->rollBack();
+            return false;
+        }
+        canvass_add_history($pdo, $id, $user, 'status', $status, $note);
+        $pdo->commit();
+        return true;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** 家のメモ（いつでも読み返す覚え）を書き換える。履歴に残す。 */
+function canvass_set_memo(PDO $pdo, int $id, string $memo, array $user): bool
+{
+    $memo = mb_substr(trim($memo), 0, CANVASS_MEMO_MAX);
+    $stmt = $pdo->prepare("UPDATE households SET memo = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?");
+    $stmt->execute([$memo, (string)($user['name'] ?? ''), $id]);
+    if ($stmt->rowCount() === 0) {
+        return false;
+    }
+    canvass_add_history($pdo, $id, $user, 'memo', null, $memo);
+    return true;
+}
+
+/** ピンの位置を手で直す。 */
+function canvass_move(PDO $pdo, int $id, float $lat, float $lon, array $user): bool
+{
+    if (!is_finite($lat) || !is_finite($lon) || $lat < 20 || $lat > 46 || $lon < 122 || $lon > 154) {
+        throw new InvalidArgumentException('位置が日本の中ではありません');
+    }
+    $stmt = $pdo->prepare("UPDATE households SET lat = ?, lon = ?, geo_status = 'manual', updated_by = ?, updated_at = datetime('now') WHERE id = ?");
+    $stmt->execute([$lat, $lon, (string)($user['name'] ?? ''), $id]);
+    if ($stmt->rowCount() === 0) {
+        return false;
+    }
+    canvass_add_history($pdo, $id, $user, 'move', null, sprintf('%.6f,%.6f', $lat, $lon));
+    return true;
+}
+
+function canvass_add_history(PDO $pdo, int $id, array $user, string $kind, ?string $status, string $note): void
+{
+    $pdo->prepare('INSERT INTO history(household_id, line_user_id, user_name, kind, status, note) VALUES(?, ?, ?, ?, ?, ?)')
+        ->execute([$id, (string)($user['id'] ?? ''), mb_substr((string)($user['name'] ?? ''), 0, 100), $kind, $status, $note]);
+}
+
+/** 状態ごとの軒数と、位置の探し具合。 */
+function canvass_summary(PDO $pdo): array
+{
+    $status = array_fill_keys(array_keys(CANVASS_STATUSES), 0);
+    foreach ($pdo->query('SELECT status, COUNT(*) AS n FROM households GROUP BY status') as $row) {
+        $status[(string)$row['status']] = (int)$row['n'];
+    }
+    $geo = [];
+    foreach ($pdo->query('SELECT geo_status, COUNT(*) AS n FROM households GROUP BY geo_status') as $row) {
+        $geo[(string)$row['geo_status']] = (int)$row['n'];
+    }
+    return [
+        'households' => array_sum($status),
+        'people' => (int)$pdo->query('SELECT COUNT(*) FROM people')->fetchColumn(),
+        'status' => $status,
+        'geo' => $geo,
+    ];
+}
+
+/** DB の時刻（UTC の "YYYY-MM-DD HH:MM:SS"）を日本時間の「2026-12-13 12:29」にする。 */
+function canvass_jst(string $utc): string
+{
+    try {
+        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('Y-m-d H:i');
+    } catch (Exception) {
+        return $utc;
+    }
+}
