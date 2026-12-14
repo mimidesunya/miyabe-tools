@@ -109,7 +109,8 @@ try {
     error_log('ユーザーの登録/更新に失敗しました: ' . $e->getMessage());
 }
 
-// セッションにユーザーを保存（掲示場ドメインの認証形式）
+// セッションにユーザーを保存（掲示場ドメインの認証形式）。番号を新しくし、ログインを 30 日保つ。
+poster_boards_begin_login_session();
 $_SESSION['user'] = [
     'provider' => 'line',
     'id' => $userId,

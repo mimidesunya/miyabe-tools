@@ -37,6 +37,7 @@
 4. **掲示場: CSRF の対策が無く、セッションの Cookie が既定のまま**（確認済み）。
    `domains/election_poster_boards/http/boards/api/tasks.php:67-76,179-238`、`php/runtime.php:9-11`。
    直し: `session.cookie_samesite=Lax`・httponly・secure、JSON 以外の POST を断る。
+   2026-12-14: ログインを 30 日保つのに合わせ、Cookie は SameSite=Lax・HttpOnly・（https なら）Secure にした（`poster_boards_start_session`）。CSRF の対策は残る。
 5. **掲示場: ログインしていなくても、ボランティアの LINE のユーザー ID と表示名が取れる**（確認済み）。
    `boards/api/tasks.php:79-102`、`boards/api/query.php:49,73,105`。直し: サーバーで「自分か」の真偽だけ返す。
 6. **掲示場: コメントの長さに上限が無い**（確認済み）。`boards/api/tasks.php:131-160`、POST は 32MB まで通る。

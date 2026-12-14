@@ -6,9 +6,125 @@ require_once $posterBoardsSharedLib . DIRECTORY_SEPARATOR . 'municipalities.php'
 unset($posterBoardsSharedLib);
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'municipality_feature.php';
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+// ログインは、最後に使ってから 30 日保つ。PHP の既定のままだと、24 分使わないと消え、ブラウザを閉じても消えていた。
+// セッションのファイルはコンテナの /tmp ではなく data/sessions に置き、コンテナを作り直しても消えないようにする。
+const POSTER_BOARDS_SESSION_LIFETIME = 30 * 24 * 60 * 60;
+// ログインしていない人（検索ロボットを含む）の空のセッションは、1 時間で消す。
+const POSTER_BOARDS_EMPTY_SESSION_LIFETIME = 60 * 60;
+
+function poster_boards_session_dir(): ?string
+{
+    $dir = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'sessions';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        return null;
+    }
+    return is_writable($dir) ? $dir : null;
 }
+
+function poster_boards_request_is_https(): bool
+{
+    $https = strtolower((string)($_SERVER['HTTPS'] ?? ''));
+    if ($https !== '' && $https !== 'off') {
+        return true;
+    }
+    return strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+
+// 使われなくなったセッションのファイルを消す。PHP の掃除は日数しか見ないので、自分で消す（100 回に 1 回）。
+function poster_boards_clean_sessions(string $dir, int $now): void
+{
+    foreach (glob($dir . DIRECTORY_SEPARATOR . 'sess_*') ?: [] as $file) {
+        $stat = @stat($file);
+        if ($stat === false) {
+            continue;
+        }
+        $age = $now - (int)$stat['mtime'];
+        if ($age > POSTER_BOARDS_SESSION_LIFETIME || ((int)$stat['size'] === 0 && $age > POSTER_BOARDS_EMPTY_SESSION_LIFETIME)) {
+            @unlink($file);
+        }
+    }
+}
+
+function poster_boards_start_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    if (PHP_SAPI === 'cli') {
+        session_start();
+        return;
+    }
+    $dir = poster_boards_session_dir();
+    if ($dir !== null) {
+        session_save_path($dir);
+        ini_set('session.gc_probability', '0');
+        if (random_int(1, 100) === 1) {
+            poster_boards_clean_sessions($dir, time());
+        }
+    }
+    ini_set('session.gc_maxlifetime', (string)POSTER_BOARDS_SESSION_LIFETIME);
+    // 知らない番号のセッションは受け付けず、新しい番号を出す（消したセッションの番号を使い回させない）。
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => POSTER_BOARDS_SESSION_LIFETIME,
+        'path' => '/',
+        'secure' => poster_boards_request_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+    poster_boards_refresh_session_cookie();
+}
+
+// PHP はセッションの Cookie を作ったときにしか送らないので、ログインしている人には 1 日に 1 回送り直し、
+// 使っている間は 30 日の期限を先へ延ばす。
+function poster_boards_refresh_session_cookie(): void
+{
+    if (!isset($_SESSION['user']) || headers_sent()) {
+        return;
+    }
+    $now = time();
+    if ($now - (int)($_SESSION['cookie_refreshed_at'] ?? 0) < 24 * 60 * 60) {
+        return;
+    }
+    $_SESSION['cookie_refreshed_at'] = $now;
+    $params = session_get_cookie_params();
+    setcookie(session_name(), (string)session_id(), [
+        'expires' => $now + POSTER_BOARDS_SESSION_LIFETIME,
+        'path' => $params['path'],
+        'domain' => $params['domain'],
+        'secure' => $params['secure'],
+        'httponly' => $params['httponly'],
+        'samesite' => $params['samesite'],
+    ]);
+}
+
+// ログインした直後に呼ぶ。セッションの番号を新しくし（前もって番号を仕込まれても乗っ取られないように）、期限を 30 日にする。
+function poster_boards_begin_login_session(): void
+{
+    session_regenerate_id(true);
+    $_SESSION['cookie_refreshed_at'] = time();
+}
+
+// ログアウト。サーバーのセッションを消し、ブラウザの Cookie も消す。
+function poster_boards_end_session(): void
+{
+    $_SESSION = [];
+    if (!headers_sent()) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires' => time() - 3600,
+            'path' => $params['path'],
+            'domain' => $params['domain'],
+            'secure' => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'],
+        ]);
+    }
+    session_destroy();
+}
+
+poster_boards_start_session();
 
 function poster_boards_current_user(): ?array
 {
