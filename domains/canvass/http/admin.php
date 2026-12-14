@@ -171,7 +171,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
             <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
             <input type="hidden" name="action" value="settings">
             <label>名簿の名前 <input name="title" value="<?php echo $h($title); ?>" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
-            <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 大阪府富田林市） <input name="prefix" value="<?php echo $h($prefix); ?>" maxlength="30"></label>
+            <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 神奈川県川崎市） <input name="prefix" value="<?php echo $h($prefix); ?>" maxlength="30"></label>
             <button type="submit">保存する</button>
         </form>
         <p><small>住所の前に付ける市区町村は、取り込む前に決めてください（取り込んだあとに変えても、取り込み済みの住所は変わりません）。</small></p>

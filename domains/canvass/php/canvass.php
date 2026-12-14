@@ -155,7 +155,7 @@ function canvass_roster_find(PDO $groupsPdo, string $slug): ?array
 
 /**
  * 名簿を作る（グループの管理者かサイト管理者。利用規約への同意が要る）。名簿の ID（URL の ?p=）を返す。
- * 住所の頭（例: 大阪府富田林市）は取り込みの前に決めておく。
+ * 住所の前に付ける市区町村（例: 神奈川県川崎市）は取り込みの前に決めておく。
  */
 function canvass_roster_create(PDO $groupsPdo, array $group, array $actor, string $title, string $prefix, bool $agreed): string
 {

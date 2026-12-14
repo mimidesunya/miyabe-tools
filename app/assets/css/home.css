@@ -889,18 +889,18 @@
     color: var(--ink-soft);
 }
 
-.home-kawasaki-ways {
+.home-kawasaki-ways, .home-tool-ways {
     display: grid;
     gap: 24px;
 }
 
-.home-kawasaki-ways h3 {
+.home-kawasaki-ways h3, .home-tool-ways h3 {
     margin: 0;
     font-size: 1.05rem;
 }
 
 @media (min-width: 860px) {
-    .home-kawasaki-ways {
+    .home-kawasaki-ways, .home-tool-ways {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 32px;
     }

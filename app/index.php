@@ -181,9 +181,29 @@ $homeExamples = [
                 <p>市内 1,326 か所の掲示場を地図で見られます（2026 年 2 月の衆院選で市が公表した一覧）。</p>
                 <a class="button-quiet" href="/boards/?slug=14130-kawasaki-shi">掲示場の地図を開く</a>
             </div>
+        </div>
+    </section>
+
+    <?php // 署名マップと掲示場の記録は全国で使える。川崎市の欄に入れていたのを、2026-12-14 に分けた（ユーザー「川崎市カテゴリにあるのはおかしい」）。 ?>
+    <section class="section home-tools" aria-labelledby="home-tools-title">
+        <div class="section-head">
+            <h2 id="home-tools-title">署名マップ・掲示場の記録</h2>
+            <p>署名集めやポスター貼りを、団体のメンバーで分担するための地図です。全国どこでも、党派や団体を問わず無料で使えます。書き込んだ内容は、グループのメンバーだけが見られます。</p>
+        </div>
+        <div class="home-tool-ways">
             <div class="more-way">
-                <h3>署名マップ・掲示場の記録</h3>
-                <p>名簿の家を地図に出して、訪ねた結果を書き込めます。掲示場ごとに、ポスターを貼ったかも記録できます。書き込んだ内容は、グループに入った人だけが見られます。党派や団体を問わず無料です。</p>
+                <h3>署名マップ</h3>
+                <p>名簿の家を地図に出し、訪問結果（不在・署名済みなど）をメンバーで共有します。名簿にない家も、地図から追加できます。</p>
+                <a class="button-quiet" href="/canvass/">署名マップを開く</a>
+            </div>
+            <div class="more-way">
+                <h3>選挙ポスター掲示場の記録</h3>
+                <p>掲示場の地図に、ポスターを貼ったかどうかを、メンバーだけで記録します。</p>
+                <a class="button-quiet" href="/boards/records.php">掲示場の記録を開く</a>
+            </div>
+            <div class="more-way">
+                <h3>始め方</h3>
+                <p>LINE でログインしてグループを作り、招待リンクでメンバーを招きます。</p>
                 <a class="button-quiet" href="/team/">使い方を見る</a>
             </div>
         </div>

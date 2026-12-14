@@ -97,8 +97,8 @@ $csrf = canvass_csrf_token();
                         <?php foreach ($manageable as $g): ?><option value="<?php echo $h($g['slug']); ?>"><?php echo $h($g['name']); ?>（いまの名簿 <?php echo (int)$g['roster_count']; ?> つ）</option><?php endforeach; ?>
                     </select></label>
                 <?php endif; ?>
-                <label>名簿の名前（例: 富田林 直接請求の署名の訪問） <input name="title" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
-                <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 大阪府富田林市） <input name="prefix" maxlength="30"></label>
+                <label>名簿の名前（例: 川崎市 直接請求の署名の訪問） <input name="title" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
+                <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 神奈川県川崎市） <input name="prefix" maxlength="30"></label>
                 <p class="note">名簿に載せてよいのは、手に入れることと、訪問などの目的で使うことが法令で許されている名簿だけです。名簿はグループの目的のためだけに使い、ほかへ渡さないでください。</p>
                 <label class="check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo $h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>を読んで、同意します</span></label>
                 <button type="submit">名簿を作る</button>
