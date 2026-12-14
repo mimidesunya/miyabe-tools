@@ -795,10 +795,10 @@ function miyabe_hyoka_display_location_label(array $record): string
 function miyabe_hyoka_display_fetch_label(string $status): string
 {
     return match ($status) {
-        'ok' => '取得済み',
-        'partial' => '一部取得',
-        'entry_unreachable' => '入口に届かない',
-        'error' => '取得で失敗',
-        default => '未取得',
+        'ok' => '集めた',
+        'partial' => '一部だけ集めた',
+        'entry_unreachable' => '掲載ページを開けない',
+        'error' => '集められなかった',
+        default => 'まだ集めていない',
     };
 }

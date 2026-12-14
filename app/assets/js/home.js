@@ -568,7 +568,7 @@
                 <strong>${escapeHtml(card?.name || '')}</strong>
                 <span>${escapeHtml(card?.prefecture_label || '')}</span>
                 <div class="popup-services">${service}</div>
-                <div class="popup-count">${escapeHtml(ready ? '利用可能' : '準備中')}</div>
+                <div class="popup-count">${escapeHtml(ready ? '検索できる' : '準備中')}</div>
                 ${coordinateNote}
             </div>
         `.trim();
@@ -609,12 +609,12 @@
 
     function renderCoverageGap(f) {
         const rows = [
-            ['取得元URLが未特定', f.unresolved, '公開しているか確認できていないものを含みます'],
-            ['形式に未対応', f.notImplemented, '取得元は分かりますが、この形式にまだ対応できていません'],
-            ['取り込み待ち', f.pending, '取得済みで、公開または検索への反映を待っています'],
-            ['エラー', f.error, '取得処理がエラーになっています'],
-            ['取得できない', f.unavailable, '取得元が本文を公開していません（録画映像のみなど）。待っても取得できません'],
-            ['取得しない方針', f.blocked, '閲覧に認証が必要なため、取得対象から外しています'],
+            ['公開場所が分からない', f.unresolved, '公開しているかどうか分からないものも含みます'],
+            ['未対応の形式', f.notImplemented, '公開場所は分かっていますが、そのサイトの形式から集める仕組みがまだありません'],
+            ['取り込み待ち', f.pending, 'まだ集めていないか、集めた分がまだ検索に出ていません'],
+            ['エラー', f.error, '集める途中でエラーになっています'],
+            ['集められない', f.unavailable, '元のサイトが本文を公開していません（録画映像だけなど）。待っても集められません'],
+            ['集めない方針', f.blocked, '見るのにログインが必要なので、集める対象から外しています'],
         ].filter((row) => Number(row[1]) > 0);
         if (rows.length === 0) return '';
         return `<dl class="cov-gap">${rows.map(([label, count, hint]) => `
@@ -649,8 +649,8 @@
             <section class="cov-feat" data-doc="${f.key === 'reiki' ? 'reiki' : 'minutes'}">
                 <h3>${escapeHtml(f.label)}</h3>
                 <ol class="cov-flow">
-                    <li><span>取得元を特定</span><b>${escapeHtml(String(f.resolved))}</b></li>
-                    <li><span>取得の対象</span><b>${escapeHtml(String(f.target))}</b></li>
+                    <li><span>公開場所が分かった</span><b>${escapeHtml(String(f.resolved))}</b></li>
+                    <li><span>集める対象</span><b>${escapeHtml(String(f.target))}</b></li>
                     <li class="is-goal"><span>検索できる</span><b>${escapeHtml(String(f.searchable))}</b></li>
                 </ol>
                 ${renderCoverageGap(f)}
@@ -660,26 +660,26 @@
 
     // 状態名だけでは何が起きているか読み取れないので、説明をその場で出す。
     const stateDescriptions = {
-        ready: '取得済みで、検索できます。',
-        complete: '取得元の全一覧を走査し、見つかった記録を取得済みです。',
-        index_pending: '取得済みですが、検索できる件数がまだ追いついていません。',
-        body_not_published: '取得元が本文を公開していないため、検索できる本文がありません。待っても検索できるようにはなりません。',
-        not_found: '取得元の画面は最後まで辿れましたが、会議録が見つかりませんでした。この形式にはまだ対応できていません。',
-        coverage_unknown: '検索できます。取得元にある分を取り切れたかまでは確認できていません。',
-        partial_planned: '取得済み分は検索できます。残りを追加取得する予定です。',
-        partial_error: '取得途中でエラーになり、取得できた分だけ検索できます。',
-        partial_recent_only: '取得元が直近分しか公開していないため、それ以前は取得できていません。',
-        update_error: '前回の全件データは検索できますが、最新の更新確認に失敗しています。',
-        search_pending: '取得済みで、検索への反映を待っています。',
-        publish_pending: '取得済みで、公開または検索への反映を待っています。',
-        index_ahead_of_verified: '検索できる件数が取得の記録より多いので、食い違いを確かめています。',
-        unacquired: '取得元と取得方法は登録済みですが、まだ公開データがありません。',
-        runtime_error: '取得は動きましたが、エラーで終わっています。',
-        warning: '取得は済んでいますが警告があります。',
-        unsupported: '取得元は判明していますが、その形式にはまだ対応していません。',
-        source_unresolved: '取得元の URL をまだ特定できていません。',
-        excluded: '方針として、自動では取得しません。',
-        review_required: '自動取得してよいか確認中です。',
+        ready: '集めてあり、検索できます。',
+        complete: '元のサイトの一覧を最後までたどり、見つかった記録をすべて集めました。',
+        index_pending: '集めましたが、まだ全部は検索に出ていません。',
+        body_not_published: '元のサイトが本文を公開していないので、検索できる本文がありません。待っても検索できるようにはなりません。',
+        not_found: '元のサイトは最後までたどれましたが、会議録が見つかりませんでした。このサイトの形式にはまだ対応していません。',
+        coverage_unknown: '検索できます。元のサイトにある分を全部集めたかどうかは、まだ分かりません。',
+        partial_planned: '集めた分は検索できます。残りはこれから集めます。',
+        partial_error: '集める途中でエラーになりました。集められた分だけ検索できます。',
+        partial_recent_only: '元のサイトが最近の分しか公開していないので、それより前の分は集められていません。',
+        update_error: '前回までに集めた分は検索できます。新しい分がないかを確かめる途中でエラーになりました。',
+        search_pending: '集めてありますが、まだ検索に出ていません。',
+        publish_pending: '集めてありますが、まだ公開していないか、検索に出ていません。',
+        index_ahead_of_verified: '検索できる件数が、集めた記録の件数より多くなっています。食い違いの理由を調べています。',
+        unacquired: '公開場所と集め方は分かっていますが、まだ集めていません。',
+        runtime_error: '集めに行きましたが、エラーで止まりました。',
+        warning: '集め終えましたが、警告が出ています。',
+        unsupported: '公開場所は分かっていますが、そのサイトの形式にはまだ対応していません。',
+        source_unresolved: 'どこで公開しているか、まだ分かっていません。',
+        excluded: '方針として、自動では集めていません。',
+        review_required: '自動で集めてよいかを確かめています。',
     };
 
     function featureTooltip(key, feature) {
@@ -696,7 +696,7 @@
     function renderFeatureDot(key, card) {
         const feature = featureByKey(card, key);
         if (!feature) {
-            const missing = `${featureMeta[key].label}: 対象外（この自治体では扱っていません）`;
+            const missing = `${featureMeta[key].label}: この自治体では扱っていません`;
             return `<span class="service-dot service-dot-empty" title="${escapeHtml(missing)}" aria-label="${escapeHtml(missing)}">${escapeHtml(featureMeta[key].shortLabel)}</span>`;
         }
         const availabilityState = featureAvailabilityState(feature).replace(/[^a-z_]/g, '');
@@ -759,7 +759,7 @@
                     <span class="status ${escapeHtml(feature?.status_class || '')}" title="${escapeHtml(featureTooltip(key, feature))}">${escapeHtml(feature?.status_label || '')}</span>
                     ${action}
                 </div>
-                ${systemType !== '' ? `<p class="feature-system-type">取得形式: ${escapeHtml(systemType)}</p>` : ''}
+                ${systemType !== '' ? `<p class="feature-system-type">元のサイトの形式: ${escapeHtml(systemType)}</p>` : ''}
                 ${hasSearchableMinutes ? `<p class="feature-search-coverage" title="公開検索で実際に検索できる最古〜最新の会議日です。日付を抽出できない資料は範囲に含まれません。"><strong>検索できる会議日</strong><span>${coverage ? escapeHtml(searchCoverageText(coverage)) : '日付情報がないため範囲を表示できません'}</span></p>` : ''}
                 ${acquisitionDetail !== '' && !detail.includes(acquisitionDetail) ? `<p class="feature-acquisition-detail">${escapeHtml(acquisitionDetail)}</p>` : ''}
                 ${detail !== '' ? `<p>${escapeHtml(detail).replace(/\n/g, '<br>')}</p>` : ''}
@@ -990,7 +990,7 @@
             const f = (key === 'gijiroku' || key === 'reiki') ? funnelFor(key) : null;
             if (!f) return `<span>${escapeHtml(item.text || '')}</span>`;
             const icon = f.icon ? `${f.icon} ` : '';
-            return `<span>${escapeHtml(`${icon}${f.label}: 検索できる ${f.searchable} / 取得の対象 ${f.target}`)}</span>`;
+            return `<span>${escapeHtml(`${icon}${f.label}: 検索できる ${f.searchable} / 集める対象 ${f.target}`)}</span>`;
         }).join('');
     }
 
@@ -1260,7 +1260,7 @@
             renderPayload(payload);
         } catch (error) {
             console.error('homepage refresh failed', error);
-            if (loadingPanel && loadingPanel.isConnected) loadingPanel.textContent = '自治体データの読み込みに失敗しました。';
+            if (loadingPanel && loadingPanel.isConnected) loadingPanel.textContent = '自治体のデータを読み込めませんでした。';
         }
     }
 

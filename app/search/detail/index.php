@@ -61,7 +61,7 @@ try {
 } catch (Throwable $exception) {
     error_log('[search/detail] ' . $exception->getMessage());
     http_response_code(500);
-    $error = '詳細の取得に失敗しました。';
+    $error = '文書を読み込めませんでした。';
 }
 
 // ID の頭（hyoka: など）で引いた種別を使う。doc_type を付け忘れた URL でも事務事業評価の欄を出す。

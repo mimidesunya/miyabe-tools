@@ -1279,7 +1279,7 @@
             }
             state.lastPayload = {
                 status: 'error',
-                error: error instanceof Error ? error.message : '検索に失敗しました。',
+                error: error instanceof Error ? error.message : '検索できませんでした。',
                 items: [],
                 total: 0,
             };

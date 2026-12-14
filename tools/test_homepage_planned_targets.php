@@ -49,6 +49,6 @@ $summary = homepage_collect_visible_features(
 $visible = $summary['visible_features'] ?? [];
 assert_true(count($visible) === 1, '未取得でも enabled の会議録機能を表示する');
 assert_true(($visible[0]['status_label'] ?? '') === '未公開', '未取得の表示状態が未公開になる');
-assert_true(($visible[0]['display']['detail'] ?? '') === '取得待ち', '未取得の詳細が取得待ちになる');
+assert_true(($visible[0]['display']['detail'] ?? '') === '集める順番を待っています', '未取得の詳細が「集める順番を待っています」になる');
 
 fwrite(STDOUT, "OK: planned minutes targets remain visible before acquisition\n");

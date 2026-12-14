@@ -62,7 +62,7 @@ check('原典の欄名が標準の名前と違えば添える', str_contains($ht
 check('そのほかの欄も出す', str_contains($html, 'そのほかの欄') && str_contains($html, '事業概要'));
 check('原典の頁へ飛ぶ（元の # は外す）', str_contains($html, 'href="https://example.jp/a.pdf#page=3"') && str_contains($html, '原典 3頁を開く'));
 check('一覧の札は長い文を切る', miyabe_hyoka_display_short(str_repeat('あ', 40), 30) === str_repeat('あ', 30) . '…');
-check('取得の状態の名前', miyabe_hyoka_display_fetch_label('entry_unreachable') === '入口に届かない');
+check('取得の状態の名前', miyabe_hyoka_display_fetch_label('entry_unreachable') === '掲載ページを開けない');
 
 // --- 検索結果の一覧に添える事業
 $found = miyabe_hyoka_display_search_records("hyoka:{$slug}:{$docId}", ['訓練']);

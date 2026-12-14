@@ -49,7 +49,7 @@ function municipalities_source_cell(array $entry): string
     if ($status === 'review_required') {
         $note = '<span class="source-note" title="入口は見つかったが、中身の確認が済んでいない">要確認</span>';
     } elseif ($status === 'excluded') {
-        $note = '<span class="source-note">取得対象外</span>';
+        $note = '<span class="source-note">集めない</span>';
     }
     return '<a class="source-link" href="' . municipalities_h($url) . '" rel="noopener nofollow"'
         . ' target="_blank" title="' . municipalities_h($url) . '">'

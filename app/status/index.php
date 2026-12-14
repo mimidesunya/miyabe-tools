@@ -48,7 +48,7 @@ function status_asset_url(string $relativePath): string
     <title>収集・公開状況｜自治体マップ</title>
     <?php echo site_render_page_meta(
         '収集・公開状況｜自治体マップ',
-        '全国の自治体の会議録・例規集・事務事業評価について、データの取得・公開・検索インデックス反映の進み具合を自治体ごとに確認できます。',
+        '全国の自治体の会議録・例規集・事務事業評価を、どこまで集めて、どこまで検索できるようにしたかを、自治体ごとに見られます。',
         '/status/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -101,7 +101,7 @@ function status_asset_url(string $relativePath): string
                 <p class="hyoka-status-lead">取り込みの状態をまだ集計していません。</p>
             <?php else: ?>
                 <p class="hyoka-status-lead">
-                    各自治体の評価の掲載ページから文書を取得し、本文にして<a href="/search/?doc_type=hyoka">検索</a>に載せています。
+                    各自治体の評価の掲載ページから文書を集め、本文を取り出して<a href="/search/?doc_type=hyoka">検索</a>に載せています。
                     文字の無い画像だけの PDF は OCR で読んでいます。事業ごとの欄（事業名・担当部署・今後の方向性など）に分けたのは一部の自治体です。
                     集計 <?php echo status_h((string)($hyokaStatus['generated_at'] ?? '')); ?>。
                 </p>
@@ -109,15 +109,15 @@ function status_asset_url(string $relativePath): string
                     <section class="cov-feat">
                         <h3>自治体</h3>
                         <ol class="cov-flow">
-                            <li><span>取得の対象</span><b><?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?></b></li>
-                            <li><span>文書を取得できた</span><b><?php echo status_n($hyokaFetched); ?></b></li>
+                            <li><span>集める対象</span><b><?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?></b></li>
+                            <li><span>文書を集められた</span><b><?php echo status_n($hyokaFetched); ?></b></li>
                             <li class="is-goal"><span>検索できる</span><b><?php echo status_n($hyokaTotals['searchable_municipalities'] ?? 0); ?></b></li>
                         </ol>
                     </section>
                     <section class="cov-feat">
                         <h3>文書</h3>
                         <ol class="cov-flow">
-                            <li><span>取得した文書</span><b><?php echo status_n($hyokaTotals['documents'] ?? 0); ?></b></li>
+                            <li><span>集めた文書</span><b><?php echo status_n($hyokaTotals['documents'] ?? 0); ?></b></li>
                             <li><span>本文にできた</span><b><?php echo status_n($hyokaTotals['text_ok'] ?? 0); ?></b></li>
                             <li class="is-goal"><span>検索できる</span><b><?php echo status_n($hyokaTotals['indexed_documents'] ?? 0); ?></b></li>
                         </ol>
@@ -146,7 +146,7 @@ function status_asset_url(string $relativePath): string
                                 <thead>
                                     <tr>
                                         <th scope="col">自治体</th>
-                                        <th scope="col">取得</th>
+                                        <th scope="col">集めたか</th>
                                         <th scope="col" class="is-num">文書</th>
                                         <th scope="col" class="is-num">検索できる</th>
                                         <th scope="col" class="is-num">OCR で読んだ</th>

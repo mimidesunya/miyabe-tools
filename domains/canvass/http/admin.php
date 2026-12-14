@@ -69,10 +69,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
     } catch (Throwable $e) {
         if ($action === 'geocode') {
-            canvass_json(['error' => '位置の割り出しに失敗しました'], 500);
+            canvass_json(['error' => '位置を割り出せませんでした'], 500);
         }
         $shown = ($e instanceof RuntimeException || $e instanceof InvalidArgumentException) && !($e instanceof PDOException);
-        $error = $shown ? $e->getMessage() : '処理に失敗しました。';
+        $error = $shown ? $e->getMessage() : 'うまくいきませんでした。もう一度試してください。';
         $pdo ??= canvass_open($project);
         if (!$shown) {
             error_log('canvass admin failed: ' . $e->getMessage());

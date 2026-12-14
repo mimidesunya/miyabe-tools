@@ -48,10 +48,10 @@ walk_time_check($failures, '二度足さない', homepage_display_with_walk_time
 $failed = homepage_display_with_walk_time([
     'label' => '一部検索可',
     'class' => 'task-failed',
-    'detail' => "735/736件\n最新日付 2026-06-15\n取得元の一部を取得できず、全件取得が完了していません。",
+    'detail' => "735/736件\n最新日付 2026-06-15\n元のサイトの一部から集められず、まだ全部はそろっていません。",
 ], $coverage);
 $publicLines = explode("\n", (string)(homepage_sanitize_home_card_display($failed)['detail'] ?? ''));
-walk_time_check($failures, '公開用でも取得の状態の説明が残る', in_array('作業 取得元の一部を取得できず、全件取得が完了していません。', $publicLines, true));
+walk_time_check($failures, '公開用でも取得の状態の説明が残る', in_array('作業 元のサイトの一部から集められず、まだ全部はそろっていません。', $publicLines, true));
 walk_time_check($failures, '公開用でも最終巡回が残る', in_array('最終巡回 2026-10-07 17:51', $publicLines, true));
 walk_time_check($failures, '最終巡回に作業を付けない', !in_array('作業 最終巡回 2026-10-07 17:51', $publicLines, true));
 

@@ -53,7 +53,7 @@
         }
         return fetch(url, options).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (j) {
-                if (!r.ok) throw new Error(j.error || ('通信に失敗しました（' + r.status + '）'));
+                if (!r.ok) throw new Error(j.error || ('つながりませんでした（' + r.status + '）'));
                 return j;
             });
         });
