@@ -59,7 +59,7 @@ $csrf = canvass_csrf_token();
     <meta name="robots" content="noindex, nofollow">
     <title>署名マップ</title>
     <?php echo site_render_favicon_links(); ?>
-    <link rel="stylesheet" href="/canvass/assets/canvass.css?v=<?php echo (int)@filemtime(dirname(__DIR__, 3) . '/app/canvass/assets/canvass.css'); ?>">
+    <link rel="stylesheet" href="<?php echo htmlspecialchars(site_asset_url('canvass/assets/canvass.css'), ENT_QUOTES, 'UTF-8'); ?>">
 </head>
 <body class="canvass-admin">
 <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>

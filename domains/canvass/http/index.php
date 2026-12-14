@@ -15,8 +15,8 @@ $pdo = $gate['pdo'];
 $project = $gate['project'];
 $h = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $title = (string)$gate['roster']['title'];
-$assetDir = dirname(__DIR__, 3) . '/app/canvass/assets/';
-$ver = max((int)@filemtime($assetDir . 'canvass.js'), (int)@filemtime($assetDir . 'canvass.css'));
+// 版の番号（?v=）は site_asset_url で付ける。本番のコンテナには app/ が無く（html/ にある）、
+// 自分で app/ を見ると番号が 0 のままになり、直した JavaScript がブラウザに届かなかった（2026-12-14）。
 $config = [
     'project' => $project,
     'csrf' => canvass_csrf_token(),
@@ -35,7 +35,7 @@ $query = '?p=' . rawurlencode($project);
     <title><?php echo $h($title); ?></title>
     <?php echo site_render_favicon_links(); ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="/canvass/assets/canvass.css?v=<?php echo $ver; ?>">
+    <link rel="stylesheet" href="<?php echo $h(site_asset_url('canvass/assets/canvass.css')); ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body class="canvass-map">
@@ -65,6 +65,6 @@ $query = '?p=' . rawurlencode($project);
 <section id="panel" class="panel" hidden aria-live="polite"></section>
 <p id="toast" class="toast" role="status" hidden></p>
 <script id="canvass-config" type="application/json"><?php echo json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
-<script src="/canvass/assets/canvass.js?v=<?php echo $ver; ?>"></script>
+<script src="<?php echo $h(site_asset_url('canvass/assets/canvass.js')); ?>"></script>
 </body>
 </html>

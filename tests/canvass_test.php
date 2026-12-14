@@ -223,6 +223,12 @@ $oldPdo = null;
 $api = (string)file_get_contents($root . '/domains/canvass/http/api.php');
 $js = (string)file_get_contents($root . '/app/canvass/assets/canvass.js');
 check('API で家を足し、消せる', str_contains($api, "\$action === 'add'") && str_contains($api, "\$action === 'delete'") && str_contains($api, 'canvass_detail_for('));
+// 本番のコンテナには app/ が無い（html/ にある）。自分で app/ を見て版の番号を作ると 0 のままになり、
+// 直した JavaScript や CSS がブラウザに届かない（2026-12-14、「家を足す」が動かなかった）。
+$assetPages = ['domains/canvass/http/index.php', 'domains/canvass/http/admin.php', 'domains/canvass/http/list.php', 'domains/groups/http/layout.php'];
+check('署名マップとグループの画面は、版の番号を site_asset_url で付ける', array_filter($assetPages, static fn(string $f): bool =>
+    str_contains((string)file_get_contents($root . '/' . $f), "/app/") || !str_contains((string)file_get_contents($root . '/' . $f), 'site_asset_url(')) === []
+    && str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), "site_asset_url('canvass/assets/canvass.js')"));
 check('地図に「家を足す」ボタン', str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), 'id="add-house">家を足す</button>')
     && str_contains($js, "action: 'add'") && str_contains($js, "action: 'delete'") && str_contains($js, 'detail.can_delete'));
 

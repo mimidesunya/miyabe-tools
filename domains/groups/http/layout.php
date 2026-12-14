@@ -15,14 +15,13 @@ function groups_render(string $title, string $body, int $status = 200): never
 {
     http_response_code($status);
     header('Content-Type: text/html; charset=UTF-8');
-    $css = (int)@filemtime(dirname(__DIR__, 3) . '/app/groups/assets/groups.css');
     echo '<!doctype html><html lang="ja"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex, nofollow">'
         . '<title>' . groups_h($title) . '｜自治体マップ</title>'
         . site_render_favicon_links()
         . site_render_stylesheet()
-        . '<link rel="stylesheet" href="/groups/assets/groups.css?v=' . $css . '">'
+        . '<link rel="stylesheet" href="' . groups_h(site_asset_url('groups/assets/groups.css')) . '">'
         . '</head><body>'
         . site_render_header('login')
         . '<main id="main" class="docs-page groups-page">' . $body . '</main>'

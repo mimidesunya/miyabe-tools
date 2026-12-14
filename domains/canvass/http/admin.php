@@ -94,7 +94,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
     <meta name="robots" content="noindex, nofollow">
     <title>世話役の画面｜<?php echo $h($title); ?></title>
     <?php echo site_render_favicon_links(); ?>
-    <link rel="stylesheet" href="/canvass/assets/canvass.css?v=<?php echo (int)@filemtime(dirname(__DIR__, 3) . '/app/canvass/assets/canvass.css'); ?>">
+    <link rel="stylesheet" href="<?php echo htmlspecialchars(site_asset_url('canvass/assets/canvass.css'), ENT_QUOTES, 'UTF-8'); ?>">
 </head>
 <body class="canvass-admin">
 <main>
