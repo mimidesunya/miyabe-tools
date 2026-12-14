@@ -189,6 +189,20 @@ foreach ([
 }
 check('上限で断った家は残さない', (int)$pdo->query("SELECT COUNT(*) FROM households WHERE address LIKE '%喜志町98'")->fetchColumn() === 0);
 
+check('住所の細かさ: 丁目のあとの番まで、無ければ番地まで', canvass_address_is_specific('大阪府富田林市寺池台2丁目5') && canvass_address_is_specific('喜志町10')
+    && !canvass_address_is_specific('大阪府富田林市寺池台二丁目') && !canvass_address_is_specific('喜志町') && !canvass_address_is_specific(''));
+$townA = canvass_add_household($pdo, '大阪府富田林市寺池台二丁目', '', '', [34.4801, 135.6001], $walker, $fake);
+$townB = canvass_add_household($pdo, '寺池台二丁目', '', '', [34.4810, 135.6020], $walker, $fake);
+$townC = canvass_add_household($pdo, '寺池台二丁目', '北 三郎', '', [34.4810, 135.6020], $walker, $fake);
+check('町名だけの住所で地図に置いた家は、位置が違えば別の家にする', $townA['created'] && $townB['created'] && $townA['id'] !== $townB['id']);
+check('町名だけの住所でも、同じ位置なら同じ家にする', !$townC['created'] && $townC['id'] === $townB['id'] && $townC['person_added']);
+$reverse = static fn(string $json): callable => static fn(string $url): ?string => str_contains($url, 'LonLatToAddress?lat=34.480000&lon=135.600000') || !str_contains($url, '34.48') ? $json : null;
+check('位置から住所: 市区町村と町名', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{"muniCd":"27214","lv01Nm":"富田林町"}}')) === '大阪府富田林市富田林町');
+check('位置から住所: 政令市の区は市の名前まで', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{"muniCd":"14131","lv01Nm":"駅前本町"}}')) === '神奈川県川崎市駅前本町'
+    && canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{"muniCd":"1101","lv01Nm":"北一条西"}}')) === '北海道札幌市北一条西');
+check('位置から住所: 町名が無ければ市区町村だけ', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{"muniCd":"27214","lv01Nm":"－"}}')) === '大阪府富田林市');
+check('位置から住所: 分からなければ空', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{}}')) === '' && canvass_reverse_geocode(34.48, 135.6, static fn(string $u): ?string => null) === '');
+
 check('消せるのは足した人と世話役', canvass_can_delete($pdo, $placed['id'], $walker, false) && !canvass_can_delete($pdo, $placed['id'], $other, false)
     && canvass_can_delete($pdo, $placed['id'], $other, true));
 check('名簿から取り込んだ家は世話役でも消せない', !canvass_can_delete($pdo, $same['id'], $walker, true));
@@ -233,6 +247,9 @@ check('ピンを置いている間は家の印をタップできない', str_con
 check('署名マップとグループの画面は、版の番号を site_asset_url で付ける', array_filter($assetPages, static fn(string $f): bool =>
     str_contains((string)file_get_contents($root . '/' . $f), "/app/") || !str_contains((string)file_get_contents($root . '/' . $f), 'site_asset_url(')) === []
     && str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), "site_asset_url('canvass/assets/canvass.js')"));
+// 「家を足す」はまず地図にピンを置くモードにし、住所は置いた位置から入れる（2026-12-14、住所を先に求めて置くモードに入れなかった）。
+check('「家を足す」は先にピンを置き、住所は位置から入れる', str_contains($js, "addEventListener('click', startAdding)") && str_contains($js, "startPlacing(null, placeMessage, '次へ'")
+    && str_contains($js, "'action=reverse&lat='") && str_contains($api, "\$action === 'reverse'"));
 check('地図に「家を足す」ボタン', str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), 'id="add-house">家を足す</button>')
     && str_contains($js, "action: 'add'") && str_contains($js, "action: 'delete'") && str_contains($js, 'detail.can_delete'));
 

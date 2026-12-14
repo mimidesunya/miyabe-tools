@@ -4,6 +4,7 @@ declare(strict_types=1);
 // 署名マップの API。名簿の仲間（承認された人）だけが使える。
 //   GET  ?p=名簿&action=list            地図に出す全部の家と人、状態ごとの軒数
 //   GET  ?p=名簿&action=detail&id=家    1 軒の詳しいことと履歴
+//   GET  ?p=名簿&action=reverse&lat=&lon=  地図で置いた位置の住所（町名まで。「家を足す」の欄に入れる）
 //   POST JSON {action: status|memo|move, id, ...}  ヘッダー X-CSRF-Token が要る
 //   POST JSON {action: add, address, name, kana, lat?, lon?}  地図から家を足す（仲間なら誰でも）
 //   POST JSON {action: delete, id}  地図から足した家を消す（足した人と世話役）
@@ -25,6 +26,16 @@ if ($method === 'GET') {
     if ($action === 'detail') {
         $detail = canvass_detail_for($pdo, (int)($_GET['id'] ?? 0), $gate);
         $detail === null ? canvass_json(['error' => '見つかりません'], 404) : canvass_json(['household' => $detail]);
+    }
+    if ($action === 'reverse') {
+        $lat = is_numeric($_GET['lat'] ?? null) ? (float)$_GET['lat'] : NAN;
+        $lon = is_numeric($_GET['lon'] ?? null) ? (float)$_GET['lon'] : NAN;
+        try {
+            canvass_check_position($lat, $lon);
+        } catch (InvalidArgumentException $e) {
+            canvass_json(['error' => $e->getMessage()], 400);
+        }
+        canvass_json(['address' => canvass_reverse_geocode($lat, $lon)]);
     }
     canvass_json(['error' => 'action が正しくありません'], 400);
 }

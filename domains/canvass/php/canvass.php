@@ -813,6 +813,10 @@ function canvass_add_household(PDO $pdo, string $address, string $name, string $
     }
     $full = canvass_full_address($address, canvass_meta($pdo, 'prefix'));
     $key = canvass_household_key($full);
+    // 番地の無い住所（町名や丁目だけ）で地図に置いた家は、同じ町のほかの家とまとめないよう、位置を鍵に足す。
+    if ($position !== null && !canvass_address_is_specific($full)) {
+        $key .= sprintf('@%.5f,%.5f', (float)$position[0], (float)$position[1]);
+    }
     $find = $pdo->prepare('SELECT id FROM households WHERE address_key = ?');
     $find->execute([$key]);
     // 位置は DB を握る前に探す（国土地理院を待つ間、ほかの人の記録を止めない）。
@@ -863,6 +867,43 @@ function canvass_add_household(PDO $pdo, string $address, string $name, string $
         throw $e;
     }
     return ['id' => $id, 'created' => $created, 'person_added' => $personAdded];
+}
+
+/** 住所が 1 軒を指すくらい細かいか。丁目のある住所は丁目のあとの番まで、無い住所は番地まであれば細かいと見る。 */
+function canvass_address_is_specific(string $address): bool
+{
+    if (preg_match('/^(.*?)([0-9][0-9-]*)/u', canvass_address_key($address), $m) !== 1) {
+        return false;
+    }
+    $nums = array_values(array_filter(explode('-', $m[2]), static fn(string $n): bool => $n !== ''));
+    $chome = preg_match('/[0-9〇一二三四五六七八九十]+丁目/u', canvass_norm($address)) === 1;
+    return count($nums) >= ($chome ? 2 : 1);
+}
+
+/**
+ * 地図で置いた位置の住所（市区町村と町名まで）を国土地理院で調べる。送るのは位置だけ。
+ * 「家を足す」の住所の欄に初めから入れ、番地は回る人が書き足す。分からなければ空。
+ * @param callable(string): ?string|null $fetch 試験用（canvass_geocode と同じ）
+ */
+function canvass_reverse_geocode(float $lat, float $lon, ?callable $fetch = null): string
+{
+    $fetch ??= 'canvass_http_get';
+    $body = $fetch(sprintf('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=%.6f&lon=%.6f', $lat, $lon));
+    $data = is_string($body) ? json_decode($body, true) : null;
+    $code = is_array($data) ? (string)($data['results']['muniCd'] ?? '') : '';
+    $town = is_array($data) ? canvass_norm((string)($data['results']['lv01Nm'] ?? '')) : '';
+    if (preg_match('/^[0-9]{4,5}$/', $code) !== 1) {
+        return '';
+    }
+    $code = str_pad($code, 5, '0', STR_PAD_LEFT);
+    $index = load_municipality_master_index();
+    // 政令市の区（川崎市川崎区は 14131）は、市の番号（14130）で市の名前にする。区の名前は回る人が書き足す。
+    $entry = $index[$code] ?? $index[substr($code, 0, 4) . '0'] ?? null;
+    $city = $entry !== null ? (preg_replace('/\s+/u', '', (string)$entry['full_name']) ?? '') : '';
+    if ($city === '') {
+        return '';
+    }
+    return $city . (in_array($town, ['', '-', '－'], true) ? '' : $town);
 }
 
 /** 地図から足した家を消せる人か。足した人と、名簿の世話役。名簿から取り込んだ家は誰も消せない（名簿ごと消す）。 */

@@ -16,6 +16,7 @@
         sources: [],
         openId: null,
         adding: false,
+        addPin: null,
         moving: null,
         me: null,
     };
@@ -268,18 +269,20 @@
     // ---- 1 軒の画面 ----
 
     function closePanel() {
-        stopMoving();
-        state.openId = null;
         state.adding = false;
+        stopMoving();
+        clearAddPin();
+        state.openId = null;
         document.getElementById('panel').hidden = true;
     }
 
     function openPanel(id, fly) {
         var h = state.byId[id];
         if (!h) return;
-        stopMoving();
-        state.openId = id;
         state.adding = false;
+        stopMoving();
+        clearAddPin();
+        state.openId = id;
         if (fly && h.lat !== null) map.setView(state.markers[id] ? state.markers[id].getLatLng() : [h.lat, h.lon], Math.max(map.getZoom(), 18));
         renderPanel(h, null);
         api('action=detail&id=' + id).then(function (j) {
@@ -421,6 +424,7 @@
     function stopMoving() {
         if (state.moving) { map.removeLayer(state.moving); state.moving = null; }
         document.body.classList.remove('placing');
+        if (state.addPin) state.addPin.setOpacity(1);
         var bar = document.getElementById('move-bar');
         if (bar) {
             bar.remove();
@@ -430,84 +434,116 @@
 
     // ---- 家を足す ----
 
-    // 名簿に無い家を、回っている人が地図に足す。同じ住所の家がもうあれば、その家に名前を足す。
-    function openAddForm() {
+    // 名簿に無い家を、回っている人が地図に足す。まず地図で位置を決め、次に住所（町名までは地図から入れる）と名前を書く。
+    var placeMessage = '足す家の位置にピンを置いてください（地図をタップするか、ピンを動かす）。';
+
+    function clearAddPin() {
+        if (state.addPin) { map.removeLayer(state.addPin); state.addPin = null; }
+    }
+
+    // スマホでは欄が地図の下半分を覆うので、置いたピンが欄の上に見えるよう地図をずらす。
+    function showAbovePanel(latlng) {
+        var panel = document.getElementById('panel');
+        map.setView(latlng, map.getZoom(), { animate: false });
+        if (window.innerWidth < 760 && !panel.hidden) map.panBy([0, panel.offsetHeight / 2], { animate: false });
+    }
+
+    function startAdding() {
+        closePanel();
+        document.getElementById('results').hidden = true;
+        startPlacing(null, placeMessage, '次へ', function (ll) { openAddForm(ll); });
+    }
+
+    function openAddForm(ll) {
+        var pos = ll;
         stopMoving();
         state.openId = null;
         state.adding = true;
-        document.getElementById('results').hidden = true;
+        clearAddPin();
+        state.addPin = L.marker(pos, { interactive: false }).addTo(map);
         var panel = document.getElementById('panel');
         panel.textContent = '';
         panel.hidden = false;
 
-        var address = el('input', { type: 'text', class: 'note', maxlength: '200', autocomplete: 'off', placeholder: '例: 若葉町1丁目2-3 コーポ若葉101' });
+        var address = el('input', { type: 'text', class: 'note', maxlength: '200', autocomplete: 'off', placeholder: '住所を調べています…' });
         var name = el('input', { type: 'text', class: 'note', maxlength: '100', autocomplete: 'off', placeholder: '分からなければ空のまま' });
         var kana = el('input', { type: 'text', class: 'note', maxlength: '100', autocomplete: 'off', placeholder: '任意' });
-        var byAddress = el('button', { type: 'button', class: 'primary', text: '住所から位置を探して足す' });
-        var byMap = el('button', { type: 'button', text: '地図で位置を選んで足す' });
+        var hint = el('p', { class: 'hint', text: '番地と部屋番号を書き足してください。' });
+        var addButton = el('button', { type: 'button', class: 'primary', text: 'この家を足す' });
+        var again = el('button', { type: 'button', text: '位置を置き直す' });
 
-        function busy(on) {
-            byAddress.disabled = on;
-            byMap.disabled = on;
-            byAddress.textContent = on ? '足しています…' : '住所から位置を探して足す';
+        function lookUp() {
+            api('action=reverse&lat=' + pos.lat + '&lon=' + pos.lng).then(function (j) {
+                if (j.address && (address.value === '' || address.dataset.auto === '1')) {
+                    address.value = j.address;
+                    address.dataset.auto = '1';
+                }
+            }).catch(function () {}).then(function () {
+                address.placeholder = '例: 若葉町1丁目2-3 コーポ若葉101';
+            });
         }
+        address.addEventListener('input', function () { address.dataset.auto = ''; });
 
-        function submit(ll) {
+        function submit() {
             if (address.value.trim() === '') {
-                stopMoving();
-                toast('住所を書いてください');
+                toast('住所を書いてください（分からなければ町名だけでも足せます）');
                 address.focus();
                 return;
             }
-            var body = { action: 'add', address: address.value, name: name.value, kana: kana.value };
-            if (ll) { body.lat = ll.lat; body.lon = ll.lng; }
             var who = name.value.trim();
-            busy(true);
-            api('', body).then(function (j) {
+            addButton.disabled = true;
+            again.disabled = true;
+            addButton.textContent = '足しています…';
+            api('', { action: 'add', address: address.value, name: name.value, kana: kana.value, lat: pos.lat, lon: pos.lng }).then(function (j) {
                 state.adding = false;
-                stopMoving();
+                clearAddPin();
                 var d = j.household;
                 return load(false).then(function () {
-                    var h = state.byId[d.id];
-                    if (!h) return;
+                    if (!state.byId[d.id]) return;
                     if (!j.created) {
                         toast(j.person_added ? 'この住所の家はもうあったので、その家に「' + who + '」さんを足しました' : 'この住所の家はもう地図にあります');
-                        openPanel(d.id, true);
-                    } else if (d.lat === null) {
-                        toast('家を足しました。住所から位置が見つからなかったので、地図をタップして置いてください');
-                        openPanel(d.id);
-                        startMoving(h);
                     } else {
-                        toast(d.geo_status === 'approx' ? '家を足しました。位置はおおよそなので、ずれていたら「位置を直す」で直してください' : '家を足しました');
-                        openPanel(d.id, true);
+                        toast('家を足しました');
                     }
+                    openPanel(d.id, true);
                 });
-            }).catch(function (e) { toast(e.message); }).then(function () { busy(false); });
+            }).catch(function (e) { toast(e.message); }).then(function () {
+                addButton.disabled = false;
+                again.disabled = false;
+                addButton.textContent = 'この家を足す';
+            });
         }
 
-        byAddress.addEventListener('click', function () { submit(null); });
-        byMap.addEventListener('click', function () {
-            if (address.value.trim() === '') { toast('住所を書いてください'); address.focus(); return; }
-            startPlacing(null, 'ピンを動かすか、地図をタップして、家の位置に置いてください。', 'ここに足す', function (ll) { submit(ll); });
+        addButton.addEventListener('click', submit);
+        again.addEventListener('click', function () {
+            startPlacing(pos, placeMessage, '決める', function (ll2) {
+                pos = ll2;
+                stopMoving();
+                if (state.addPin) state.addPin.setLatLng(pos);
+                showAbovePanel(pos);
+                if (address.dataset.auto === '1') lookUp();
+            });
+            // 置き直している間は、前のピンを隠す（やめれば stopMoving が戻す）。
+            if (state.addPin) state.addPin.setOpacity(0);
         });
 
         panel.appendChild(el('div', { class: 'panel-head' }, [
             el('p', { class: 'addr', text: '家を足す' }),
             el('button', { type: 'button', class: 'close', 'aria-label': '閉じる', text: '×', onclick: closePanel }),
         ]));
-        panel.appendChild(el('p', { class: 'added-note', text: '名簿に無い家を地図に足します。足した人と日時は記録に残ります。' }));
-        var form = el('div', { class: 'add-form' }, [
-            el('label', {}, ['住所（部屋番号まで）', address]),
-            config.prefix ? el('p', { class: 'hint', text: '「' + config.prefix + '」は書かなくても付けます。' }) : null,
+        panel.appendChild(el('p', { class: 'added-note', text: '名簿に無い家を、地図のピンの位置に足します。足した人と日時は記録に残ります。' }));
+        panel.appendChild(el('div', { class: 'add-form' }, [
+            el('label', {}, ['住所', address]),
+            hint,
             el('label', {}, ['名前', name]),
             el('label', {}, ['ふりがな', kana]),
-            el('div', { class: 'actions' }, [byAddress, byMap]),
-        ]);
-        panel.appendChild(form);
-        address.focus();
+            el('div', { class: 'actions' }, [addButton, again]),
+        ]));
+        showAbovePanel(pos);
+        lookUp();
     }
 
-    document.getElementById('add-house').addEventListener('click', openAddForm);
+    document.getElementById('add-house').addEventListener('click', startAdding);
 
     // ---- 現在地 ----
 
