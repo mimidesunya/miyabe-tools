@@ -164,7 +164,7 @@
                 fillOpacity: 0.9,
             });
             marker.bindTooltip(h.p.map(function (p) { return p.n; }).join('・') || h.a, { direction: 'top' });
-            marker.on('click', function () { openPanel(h.id); });
+            marker.on('click', function () { if (!state.moving) openPanel(h.id); });
             marker.addTo(markerLayer);
             state.markers[h.id] = marker;
         });
@@ -395,6 +395,8 @@
         stopMoving();
         start = start || (state.me ? state.me.getLatLng() : map.getCenter());
         state.moving = L.marker(start, { draggable: true, autoPan: true }).addTo(map);
+        // 置いている間は家の印をタップできなくする。近くの家の印に当たると、置くのをやめてその家が開いていた。
+        document.body.classList.add('placing');
         map.setView(start, Math.max(map.getZoom(), 18));
         var bar = el('div', { class: 'move-bar' }, [
             el('span', { text: message }),
@@ -418,6 +420,7 @@
 
     function stopMoving() {
         if (state.moving) { map.removeLayer(state.moving); state.moving = null; }
+        document.body.classList.remove('placing');
         var bar = document.getElementById('move-bar');
         if (bar) {
             bar.remove();

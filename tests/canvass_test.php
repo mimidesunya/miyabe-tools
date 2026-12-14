@@ -226,6 +226,10 @@ check('API で家を足し、消せる', str_contains($api, "\$action === 'add'"
 // 本番のコンテナには app/ が無い（html/ にある）。自分で app/ を見て版の番号を作ると 0 のままになり、
 // 直した JavaScript や CSS がブラウザに届かない（2026-12-14、「家を足す」が動かなかった）。
 $assetPages = ['domains/canvass/http/index.php', 'domains/canvass/http/admin.php', 'domains/canvass/http/list.php', 'domains/groups/http/layout.php'];
+// ピンを置いている間に近くの家の印をタップすると、置くのをやめてその家が開いていた（2026-12-14）。
+check('ピンを置いている間は家の印をタップできない', str_contains($js, "document.body.classList.add('placing')") && str_contains($js, "document.body.classList.remove('placing')")
+    && str_contains($js, 'if (!state.moving) openPanel(h.id)')
+    && str_contains((string)file_get_contents($root . '/app/canvass/assets/canvass.css'), ".placing .leaflet-overlay-pane path.leaflet-interactive {\n    pointer-events: none;"));
 check('署名マップとグループの画面は、版の番号を site_asset_url で付ける', array_filter($assetPages, static fn(string $f): bool =>
     str_contains((string)file_get_contents($root . '/' . $f), "/app/") || !str_contains((string)file_get_contents($root . '/' . $f), 'site_asset_url(')) === []
     && str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), "site_asset_url('canvass/assets/canvass.js')"));

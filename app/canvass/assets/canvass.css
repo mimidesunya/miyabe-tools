@@ -407,6 +407,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 .move-bar span { flex: 1 1 12rem; }
 
+/* ピンを置いている間（canvass.js の startPlacing）は、家の印をタップできなくし、薄くする。
+   地図のどこをタップしてもピンが動く。 */
+.placing .leaflet-overlay-pane path.leaflet-interactive {
+    pointer-events: none;
+    opacity: 0.5;
+}
+
 .toast {
     position: fixed;
     z-index: 1400;
