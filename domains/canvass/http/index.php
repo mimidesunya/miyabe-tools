@@ -23,6 +23,7 @@ $config = [
     'statuses' => CANVASS_STATUSES,
     'me' => (string)($gate['user']['name'] ?? ''),
     'canManage' => $gate['can_manage'],
+    'prefix' => canvass_meta($pdo, 'prefix'),
 ];
 $query = '?p=' . rawurlencode($project);
 ?><!DOCTYPE html>
@@ -44,6 +45,7 @@ $query = '?p=' . rawurlencode($project);
     <input type="search" id="search" placeholder="名前・ふりがな・住所で探す" aria-label="名前・ふりがな・住所で探す" autocomplete="off">
     <button type="button" id="filter-toggle" aria-expanded="false" aria-controls="filters">絞り込み</button>
     <button type="button" id="gps">現在地</button>
+    <button type="button" id="add-house">家を足す</button>
     <a href="/canvass/">一覧</a>
     <?php if ($config['canManage']): ?><a href="/canvass/admin.php<?php echo $h($query); ?>">世話役</a><?php endif; ?>
 </header>

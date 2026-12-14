@@ -311,6 +311,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 .memo + button { margin-top: 6px; }
 
+/* 地図から家を足す（app/canvass/assets/canvass.js の openAddForm）。 */
+.panel .added-note {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.add-form label {
+    display: block;
+    margin-top: 12px;
+    font-weight: 600;
+}
+
+.add-form .note { font-weight: 400; }
+
+.add-form .hint {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.add-form .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.panel button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.panel button.danger {
+    border-color: #b42318;
+    color: #b42318;
+}
+
+.panel button:disabled { opacity: 0.6; cursor: default; }
+
 .tools {
     display: flex;
     flex-wrap: wrap;

@@ -143,6 +143,89 @@ $summary = canvass_summary($pdo);
 check('位置がまだの家だけ探す（手で直した家は触らない）', $pending['done'] === 2 && $pending['remaining'] === 0
     && ($summary['geo']['manual'] ?? 0) === 1 && ($summary['geo']['found'] ?? 0) === 1 && ($summary['geo']['approx'] ?? 0) === 1);
 
+// ---- 地図から家を足す ----
+canvass_set_meta($pdo, 'prefix', '大阪府富田林市');
+$walker = ['id' => 'U-walker', 'name' => '回る人'];
+$other = ['id' => 'U-other', 'name' => 'ほかの人'];
+$householdsBefore = (int)$pdo->query('SELECT COUNT(*) FROM households')->fetchColumn();
+$same = canvass_add_household($pdo, '喜志町10番地', '田中 花子', 'タナカ ハナコ', null, $walker, $fake);
+$kishi = canvass_detail($pdo, $same['id']);
+check('同じ住所の家があれば足さず、その家に名前を足す', !$same['created'] && $same['person_added'] && $kishi['added_at'] === null
+    && (int)$pdo->query('SELECT COUNT(*) FROM people WHERE household_id = ' . $same['id'])->fetchColumn() === 2
+    && $kishi['history'][0]['kind'] === 'person' && $kishi['history'][0]['note'] === '田中 花子');
+$again = canvass_add_household($pdo, '富田林市喜志町10', '田中　花子', '', null, $walker, $fake);
+check('同じ家に同じ名前の人は足さない', !$again['created'] && !$again['person_added'] && $again['id'] === $same['id']);
+$placed = canvass_add_household($pdo, '寺池台3丁目1-1 コーポ若葉101', '', '', [34.481, 135.601], $walker, $fake);
+$placedDetail = canvass_detail($pdo, $placed['id']);
+check('地図で置いた位置で足し、名簿の住所の頭を付ける', $placed['created'] && !$placed['person_added']
+    && $placedDetail['address'] === '大阪府富田林市寺池台3丁目1-1 コーポ若葉101' && $placedDetail['geo_status'] === 'manual'
+    && (float)$placedDetail['lat'] === 34.481 && $placedDetail['added_by'] === '回る人' && $placedDetail['added_at'] !== null
+    && count($placedDetail['history']) === 1 && $placedDetail['history'][0]['kind'] === 'add');
+$calls = [];
+$geocoded = canvass_add_household($pdo, '喜志町10番地の2', '', '', null, $walker, static function (string $url) use ($fake): ?string {
+    return $fake(str_replace(rawurlencode('喜志町10-2'), rawurlencode('喜志町10'), $url));
+});
+check('位置を置かなければ住所から探す', canvass_detail($pdo, $geocoded['id'])['geo_status'] !== 'pending' && canvass_detail($pdo, $geocoded['id'])['lat'] !== null);
+$lost = canvass_add_household($pdo, 'どこでもない町1', '新井 一', '', null, $walker, $fake);
+check('位置が見つからなくても足す（地図で置いてもらう）', $lost['created'] && $lost['person_added'] && canvass_detail($pdo, $lost['id'])['lat'] === null
+    && canvass_detail($pdo, $lost['id'])['geo_status'] === 'not_found');
+$listed = array_column(canvass_list($pdo), null, 'id');
+check('地図の一覧で足した家が分かる', $listed[$placed['id']]['ad'] === true && $listed[$same['id']]['ad'] === false && $listed[$placed['id']]['p'] === []);
+check('足した家の数', (int)$pdo->query('SELECT COUNT(*) FROM households')->fetchColumn() === $householdsBefore + 3);
+foreach ([
+    '住所が空なら足さない' => static fn() => canvass_add_household($pdo, '　', '名前', '', null, $walker, $fake),
+    '住所が長すぎれば足さない' => static fn() => canvass_add_household($pdo, str_repeat('長', CANVASS_ADDRESS_MAX + 1), '', '', null, $walker, $fake),
+    '名前が長すぎれば足さない' => static fn() => canvass_add_household($pdo, '喜志町99', str_repeat('名', CANVASS_NAME_MAX + 1), '', null, $walker, $fake),
+    '日本の外には置かない' => static fn() => canvass_add_household($pdo, '喜志町99', '', '', [0.0, 0.0], $walker, $fake),
+    '名簿の人数の上限を超えて足さない' => static fn() => canvass_add_household($pdo, '喜志町98', '上限 超え', '', [34.5, 135.6], $walker, $fake, 1),
+] as $label => $fn) {
+    $threw = false;
+    try {
+        $fn();
+    } catch (InvalidArgumentException) {
+        $threw = true;
+    }
+    check($label, $threw);
+}
+check('上限で断った家は残さない', (int)$pdo->query("SELECT COUNT(*) FROM households WHERE address LIKE '%喜志町98'")->fetchColumn() === 0);
+
+check('消せるのは足した人と世話役', canvass_can_delete($pdo, $placed['id'], $walker, false) && !canvass_can_delete($pdo, $placed['id'], $other, false)
+    && canvass_can_delete($pdo, $placed['id'], $other, true));
+check('名簿から取り込んだ家は世話役でも消せない', !canvass_can_delete($pdo, $same['id'], $walker, true));
+$threw = false;
+try {
+    canvass_delete_household($pdo, $same['id'], $walker, true);
+} catch (InvalidArgumentException) {
+    $threw = true;
+}
+check('名簿から取り込んだ家を消そうとすると断る', $threw && canvass_detail($pdo, $same['id']) !== null);
+canvass_set_status($pdo, $lost['id'], 'absent', '', $walker);
+check('足した家を消すと、人と記録も消える', canvass_delete_household($pdo, $lost['id'], $walker, false) && canvass_detail($pdo, $lost['id']) === null
+    && (int)$pdo->query('SELECT COUNT(*) FROM people WHERE household_id = ' . $lost['id'])->fetchColumn() === 0
+    && (int)$pdo->query('SELECT COUNT(*) FROM history WHERE household_id = ' . $lost['id'])->fetchColumn() === 0);
+check('無い家を消すと false', canvass_delete_household($pdo, 99999, $walker, true) === false);
+
+// 足した人の列が無い古い DB を開くと、列を足す。
+$oldPath = canvass_db_path('old');
+mkdir(dirname($oldPath), 0777, true);
+$oldPdo = new PDO('sqlite:' . $oldPath);
+$oldPdo->exec("CREATE TABLE households (id INTEGER PRIMARY KEY, address_key TEXT NOT NULL UNIQUE, address TEXT NOT NULL, lat REAL, lon REAL,
+    geo_status TEXT NOT NULL DEFAULT 'pending', geo_title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'unvisited',
+    memo TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT)");
+$oldPdo->exec("INSERT INTO households(address_key, address) VALUES('k', '古い家')");
+$oldPdo = null;
+$oldPdo = canvass_open('old');
+$oldColumns = array_column($oldPdo->query('PRAGMA table_info(households)')->fetchAll(), 'name');
+check('古い DB に足した人の列を足す（取り込んだ家は空のまま）', in_array('added_by', $oldColumns, true) && in_array('added_by_id', $oldColumns, true)
+    && in_array('added_at', $oldColumns, true) && canvass_list($oldPdo)[0]['ad'] === false);
+$oldPdo = null;
+
+$api = (string)file_get_contents($root . '/domains/canvass/http/api.php');
+$js = (string)file_get_contents($root . '/app/canvass/assets/canvass.js');
+check('API で家を足し、消せる', str_contains($api, "\$action === 'add'") && str_contains($api, "\$action === 'delete'") && str_contains($api, 'canvass_detail_for('));
+check('地図に「家を足す」ボタン', str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), 'id="add-house">家を足す</button>')
+    && str_contains($js, "action: 'add'") && str_contains($js, "action: 'delete'") && str_contains($js, 'detail.can_delete'));
+
 // ---- 名簿とグループ（doc/groups.md 3.5・3.6） ----
 $groupsPdo = groups_open();
 $admin = ['id' => (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? ''), 'name' => '管理者'];

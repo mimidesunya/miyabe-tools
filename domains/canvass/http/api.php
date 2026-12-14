@@ -5,6 +5,8 @@ declare(strict_types=1);
 //   GET  ?p=名簿&action=list            地図に出す全部の家と人、状態ごとの軒数
 //   GET  ?p=名簿&action=detail&id=家    1 軒の詳しいことと履歴
 //   POST JSON {action: status|memo|move, id, ...}  ヘッダー X-CSRF-Token が要る
+//   POST JSON {action: add, address, name, kana, lat?, lon?}  地図から家を足す（仲間なら誰でも）
+//   POST JSON {action: delete, id}  地図から足した家を消す（足した人と世話役）
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 
@@ -21,7 +23,7 @@ if ($method === 'GET') {
         ]);
     }
     if ($action === 'detail') {
-        $detail = canvass_detail($pdo, (int)($_GET['id'] ?? 0));
+        $detail = canvass_detail_for($pdo, (int)($_GET['id'] ?? 0), $gate);
         $detail === null ? canvass_json(['error' => '見つかりません'], 404) : canvass_json(['household' => $detail]);
     }
     canvass_json(['error' => 'action が正しくありません'], 400);
@@ -39,8 +41,19 @@ if (!is_array($data)) {
 }
 $id = (int)($data['id'] ?? 0);
 $user = $gate['user'];
+$action = (string)($data['action'] ?? '');
 try {
-    $ok = match ((string)($data['action'] ?? '')) {
+    if ($action === 'add') {
+        $position = is_numeric($data['lat'] ?? null) && is_numeric($data['lon'] ?? null) ? [(float)$data['lat'], (float)$data['lon']] : null;
+        $added = canvass_add_household($pdo, (string)($data['address'] ?? ''), (string)($data['name'] ?? ''), (string)($data['kana'] ?? ''), $position, $user);
+        canvass_json(['household' => canvass_detail_for($pdo, $added['id'], $gate), 'created' => $added['created'], 'person_added' => $added['person_added']]);
+    }
+    if ($action === 'delete') {
+        canvass_delete_household($pdo, $id, $user, (bool)$gate['can_manage'])
+            ? canvass_json(['deleted' => $id])
+            : canvass_json(['error' => '見つかりません'], 404);
+    }
+    $ok = match ($action) {
         'status' => canvass_set_status($pdo, $id, (string)($data['status'] ?? ''), (string)($data['note'] ?? ''), $user),
         'memo' => canvass_set_memo($pdo, $id, (string)($data['memo'] ?? ''), $user),
         'move' => canvass_move($pdo, $id, (float)($data['lat'] ?? NAN), (float)($data['lon'] ?? NAN), $user),
@@ -52,4 +65,4 @@ try {
 if (!$ok) {
     canvass_json(['error' => '見つかりません'], 404);
 }
-canvass_json(['household' => canvass_detail($pdo, $id)]);
+canvass_json(['household' => canvass_detail_for($pdo, $id, $gate)]);

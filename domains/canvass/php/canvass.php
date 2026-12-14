@@ -34,6 +34,9 @@ const CANVASS_STATUSES = [
 ];
 
 const CANVASS_MEMO_MAX = 2000;
+// 地図から家を足すときの住所と名前の長さの上限。
+const CANVASS_ADDRESS_MAX = 200;
+const CANVASS_NAME_MAX = 100;
 
 // ---- 名簿の置き場所と DB ----
 
@@ -112,6 +115,21 @@ function canvass_migrate(PDO $pdo): void
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_history_household ON history(household_id, id)");
+    // 地図から手で足した家の、足した人と日時（名簿から取り込んだ家は空）。2026-12-14 に足した列なので、古い DB には足す。
+    $columns = array_column($pdo->query('PRAGMA table_info(households)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    foreach (['added_by' => "TEXT NOT NULL DEFAULT ''", 'added_by_id' => "TEXT NOT NULL DEFAULT ''", 'added_at' => 'TEXT'] as $column => $type) {
+        if (in_array($column, $columns, true)) {
+            continue;
+        }
+        try {
+            $pdo->exec("ALTER TABLE households ADD COLUMN {$column} {$type}");
+        } catch (PDOException $e) {
+            // 同時に開いたほかの要求が先に足したときは、そのまま使う。
+            if (!str_contains($e->getMessage(), 'duplicate column')) {
+                throw $e;
+            }
+        }
+    }
 }
 
 function canvass_meta(PDO $pdo, string $key, string $default = ''): string
@@ -655,7 +673,7 @@ function canvass_geocode_pending(PDO $pdo, int $limit, ?callable $fetch = null, 
 function canvass_list(PDO $pdo): array
 {
     $households = [];
-    foreach ($pdo->query('SELECT id, address, lat, lon, geo_status, status, memo, updated_at FROM households ORDER BY id') as $h) {
+    foreach ($pdo->query('SELECT id, address, lat, lon, geo_status, status, memo, updated_at, added_at FROM households ORDER BY id') as $h) {
         $households[(int)$h['id']] = [
             'id' => (int)$h['id'],
             'a' => (string)$h['address'],
@@ -665,6 +683,7 @@ function canvass_list(PDO $pdo): array
             's' => (string)$h['status'],
             'm' => mb_substr((string)$h['memo'], 0, 80),
             'u' => (string)($h['updated_at'] ?? ''),
+            'ad' => $h['added_at'] !== null,
             'p' => [],
         ];
     }
@@ -687,7 +706,7 @@ function canvass_list(PDO $pdo): array
 /** 1 軒の詳しいこと（履歴つき）。 */
 function canvass_detail(PDO $pdo, int $id): ?array
 {
-    $stmt = $pdo->prepare('SELECT id, address, lat, lon, geo_status, geo_title, status, memo, updated_by, updated_at FROM households WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT id, address, lat, lon, geo_status, geo_title, status, memo, updated_by, updated_at, added_by, added_at FROM households WHERE id = ?');
     $stmt->execute([$id]);
     $h = $stmt->fetch();
     if ($h === false) {
@@ -697,6 +716,16 @@ function canvass_detail(PDO $pdo, int $id): ?array
     $history->execute([$id]);
     $h['history'] = $history->fetchAll();
     return $h;
+}
+
+/** 画面に返す 1 軒の詳しいこと。見ている人がこの家を消せるか（can_delete）を添える。 */
+function canvass_detail_for(PDO $pdo, int $id, array $gate): ?array
+{
+    $detail = canvass_detail($pdo, $id);
+    if ($detail !== null) {
+        $detail['can_delete'] = canvass_can_delete($pdo, $id, $gate['user'], (bool)$gate['can_manage']);
+    }
+    return $detail;
 }
 
 /** 状態を変える（メモを添えられる）。履歴に残す。 */
@@ -741,15 +770,125 @@ function canvass_set_memo(PDO $pdo, int $id, string $memo, array $user): bool
 /** ピンの位置を手で直す。 */
 function canvass_move(PDO $pdo, int $id, float $lat, float $lon, array $user): bool
 {
-    if (!is_finite($lat) || !is_finite($lon) || $lat < 20 || $lat > 46 || $lon < 122 || $lon > 154) {
-        throw new InvalidArgumentException('位置が日本の中ではありません');
-    }
+    canvass_check_position($lat, $lon);
     $stmt = $pdo->prepare("UPDATE households SET lat = ?, lon = ?, geo_status = 'manual', updated_by = ?, updated_at = datetime('now') WHERE id = ?");
     $stmt->execute([$lat, $lon, (string)($user['name'] ?? ''), $id]);
     if ($stmt->rowCount() === 0) {
         return false;
     }
     canvass_add_history($pdo, $id, $user, 'move', null, sprintf('%.6f,%.6f', $lat, $lon));
+    return true;
+}
+
+function canvass_check_position(float $lat, float $lon): void
+{
+    if (!is_finite($lat) || !is_finite($lon) || $lat < 20 || $lat > 46 || $lon < 122 || $lon > 154) {
+        throw new InvalidArgumentException('位置が日本の中ではありません');
+    }
+}
+
+/**
+ * 地図から家を 1 軒足す（名簿に無い家を、回っている人が見つけたとき）。住所には名簿の住所の頭を付けてそろえる。
+ * 同じ住所の家がもうあれば足さずにその家を返し、名前があればその家の人として足す。
+ * 位置は、地図で置いた位置（$position = [緯度, 経度]）があればそれ、無ければ住所から国土地理院で探す。
+ * @param callable(string): ?string|null $fetch 試験用（canvass_geocode と同じ）
+ * @return array{id: int, created: bool, person_added: bool}
+ */
+function canvass_add_household(PDO $pdo, string $address, string $name, string $kana, ?array $position, array $user, ?callable $fetch = null, int $maxPeople = CANVASS_PEOPLE_MAX): array
+{
+    $address = canvass_norm($address);
+    $name = canvass_norm($name);
+    $kana = canvass_norm($kana);
+    if ($address === '') {
+        throw new InvalidArgumentException('住所を書いてください');
+    }
+    if (mb_strlen($address) > CANVASS_ADDRESS_MAX) {
+        throw new InvalidArgumentException('住所が長すぎます（' . CANVASS_ADDRESS_MAX . ' 字まで）');
+    }
+    if (mb_strlen($name) > CANVASS_NAME_MAX || mb_strlen($kana) > CANVASS_NAME_MAX) {
+        throw new InvalidArgumentException('名前が長すぎます（' . CANVASS_NAME_MAX . ' 字まで）');
+    }
+    if ($position !== null) {
+        canvass_check_position((float)$position[0], (float)$position[1]);
+    }
+    $full = canvass_full_address($address, canvass_meta($pdo, 'prefix'));
+    $key = canvass_household_key($full);
+    $find = $pdo->prepare('SELECT id FROM households WHERE address_key = ?');
+    $find->execute([$key]);
+    // 位置は DB を握る前に探す（国土地理院を待つ間、ほかの人の記録を止めない）。
+    $geo = ['status' => 'pending', 'lat' => null, 'lon' => null, 'title' => ''];
+    if ($find->fetchColumn() === false) {
+        $geo = $position !== null
+            ? ['status' => 'manual', 'lat' => (float)$position[0], 'lon' => (float)$position[1], 'title' => '']
+            : canvass_geocode($full, $fetch);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $find->execute([$key]);
+        $id = $find->fetchColumn();
+        $created = $id === false;
+        if ($created) {
+            $pdo->prepare("INSERT INTO households(address_key, address, lat, lon, geo_status, geo_title, added_by, added_by_id, added_at, updated_by, updated_at)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'))")
+                ->execute([$key, $full, $geo['lat'], $geo['lon'], $geo['status'], $geo['title'],
+                    mb_substr((string)($user['name'] ?? ''), 0, 100), (string)($user['id'] ?? ''), mb_substr((string)($user['name'] ?? ''), 0, 100)]);
+            $id = (int)$pdo->lastInsertId();
+            canvass_add_history($pdo, $id, $user, 'add', null, '');
+        }
+        $id = (int)$id;
+        $personAdded = false;
+        if ($name !== '') {
+            // 同じ家に同じ名前の人がいれば足さない（取り込んだ人の鍵は生年月日なので、名前で見る）。
+            $names = $pdo->prepare('SELECT name FROM people WHERE household_id = ?');
+            $names->execute([$id]);
+            $already = in_array(canvass_name_key($name), array_map('canvass_name_key', $names->fetchAll(PDO::FETCH_COLUMN)), true);
+            if (!$already) {
+                if ((int)$pdo->query('SELECT COUNT(*) FROM people')->fetchColumn() >= $maxPeople) {
+                    throw new InvalidArgumentException('1 つの名簿に入れられるのは ' . number_format($maxPeople) . ' 人までです');
+                }
+                $pdo->prepare('INSERT OR IGNORE INTO people(household_id, person_key, name, kana) VALUES(?, ?, ?, ?)')
+                    ->execute([$id, canvass_name_key($name) . '|addr:' . $key, $name, $kana]);
+                if ($pdo->query('SELECT changes()')->fetchColumn() > 0) {
+                    canvass_add_history($pdo, $id, $user, 'person', null, $name);
+                    $personAdded = true;
+                }
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    return ['id' => $id, 'created' => $created, 'person_added' => $personAdded];
+}
+
+/** 地図から足した家を消せる人か。足した人と、名簿の世話役。名簿から取り込んだ家は誰も消せない（名簿ごと消す）。 */
+function canvass_can_delete(PDO $pdo, int $id, array $user, bool $canManage): bool
+{
+    $stmt = $pdo->prepare('SELECT added_at, added_by_id FROM households WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if ($row === false || $row['added_at'] === null) {
+        return false;
+    }
+    return $canManage || ((string)$row['added_by_id'] !== '' && (string)$row['added_by_id'] === (string)($user['id'] ?? ''));
+}
+
+/** 地図から足した家を消す（住所の書き間違いなど）。その家の人と記録も消える。 */
+function canvass_delete_household(PDO $pdo, int $id, array $user, bool $canManage): bool
+{
+    $exists = $pdo->prepare('SELECT 1 FROM households WHERE id = ?');
+    $exists->execute([$id]);
+    if ($exists->fetchColumn() === false) {
+        return false;
+    }
+    if (!canvass_can_delete($pdo, $id, $user, $canManage)) {
+        throw new InvalidArgumentException('消せるのは、地図から足した家だけです（足した人と世話役が消せます）');
+    }
+    $pdo->prepare('DELETE FROM households WHERE id = ?')->execute([$id]);
     return true;
 }
 
