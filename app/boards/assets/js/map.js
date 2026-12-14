@@ -63,12 +63,12 @@ export function setupGps(map) {
 	gpsBtn.addEventListener('click', function () {
 		gpsActive = !gpsActive;
 		const gpsLabel = document.getElementById('gps-label');
-		if (gpsLabel) gpsLabel.textContent = gpsActive ? 'GPS: ON' : 'GPS: OFF';
-		else gpsBtn.textContent = gpsActive ? 'GPS: ON' : 'GPS: OFF';
+		if (gpsLabel) gpsLabel.textContent = gpsActive ? '現在地を追うのをやめる' : '現在地を追う';
+		else gpsBtn.textContent = gpsActive ? '現在地を追うのをやめる' : '現在地を追う';
 		gpsBtn.classList.toggle('active', gpsActive);
 		if (gpsActive) {
 			if (location.protocol !== 'https:' && !/^localhost$|^127\.0\.0\.1$/.test(location.hostname)) {
-				alert('位置情報はHTTPS接続でのみ動作する場合があります。');
+				alert('https で開いていないと、現在地を取れないことがあります。');
 			}
 			if ('geolocation' in navigator) {
 				gpsWatchId = navigator.geolocation.watchPosition(
@@ -79,7 +79,7 @@ export function setupGps(map) {
 							gpsMarker.setLatLng(latlng);
 						} else {
 							const icon = L.divIcon({ className: 'gps-marker', iconSize: [18, 18], iconAnchor: [9, 9] });
-							gpsMarker = L.marker(latlng, { icon, zIndexOffset: 1000 }).addTo(map).bindPopup('あなたの現在地');
+							gpsMarker = L.marker(latlng, { icon, zIndexOffset: 1000 }).addTo(map).bindPopup('いまいる場所');
 						}
 						if (Number.isFinite(accuracy)) {
 							if (gpsAccCircle) {
@@ -99,12 +99,12 @@ export function setupGps(map) {
 						}
 					},
 					(err) => {
-						alert(err && err.message ? err.message : '位置情報を取得できませんでした');
+						alert(err && err.message ? err.message : '現在地を取れませんでした');
 					},
 					{ enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 }
 				);
 			} else {
-				alert('お使いのブラウザは位置情報取得に未対応です');
+				alert('このブラウザでは現在地を取れません。');
 			}
 		} else {
 			if (gpsMarker) { map.removeLayer(gpsMarker); gpsMarker = null; }
@@ -168,7 +168,7 @@ export function setupDragForMarker(marker, code, map, authState, adjustMode, slu
 				document.dispatchEvent(event);
 			} catch (err) {
 				console.error('Marker move failed:', err);
-				alert('位置の保存に失敗しました: ' + (err.message || 'Unknown error'));
+				alert('位置を保存できませんでした: ' + (err.message || '原因は分かりません'));
 				marker.setLatLng(startLatLng);
 			}
 		}

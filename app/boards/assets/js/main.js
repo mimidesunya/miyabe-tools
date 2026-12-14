@@ -48,7 +48,7 @@ let slug = ''; // parsed from URL path /boards/[slug]/
 	window.addEventListener('unhandledrejection', function (e) {
 		const r = e && e.reason;
 		const msg = r && (r.message || r.toString()) || 'unknown rejection';
-		showErr('Promiseエラー: ' + msg);
+		showErr('エラー: ' + msg);
 	});
 })();
 
@@ -184,13 +184,13 @@ function loadAll(skipFitBounds = false) {
 			  <div class="info-edit" style="margin-bottom:8px; display:${authState.loggedIn && adjustMode ? 'block' : 'none'};">
 				<input type="text" class="edit-desc" value="${Ui.escapeHtml(r.desc)}" placeholder="設置場所" style="width:100%; margin-bottom:4px; padding:4px; border:1px solid #ccc; border-radius:4px;">
 				<input type="text" class="edit-addr" value="${Ui.escapeHtml(r.address)}" placeholder="住所" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;">
-				<div class="edit-status" style="font-size:11px; color:#666; text-align:right; min-height:1.2em; margin-top:2px;">(変更で自動保存)</div>
+				<div class="edit-status" style="font-size:11px; color:#666; text-align:right; min-height:1.2em; margin-top:2px;">（書き換えると、そのまま保存されます）</div>
 			  </div>
 			  <div style="margin:6px 0 8px; font-size:13px;"><a href="https://www.google.com/maps/search/?api=1&query=${baseLat},${baseLng}" target="_blank" rel="noopener" style="color:#1a73e8; text-decoration:none; font-weight:600;">📍 Googleマップで開く</a></div>
 			  <div class="task-panel" data-code="${Ui.escapeHtml(r.code)}">
-				<div class="task-status" style="display:none;">ステータス: <span class="task-status-text">読み込み中...</span></div>
+				<div class="task-status" style="display:none;">状態: <span class="task-status-text">読み込み中…</span></div>
 				<div class="task-select" style="margin-top:6px; ${authState.loggedIn ? '' : 'display:none;'}">
-				  <label>ステータス:
+				  <label>状態:
 					<select class="status-select">
 					  <option value="pending">未着手</option>
 					  <option value="in_progress">⏳ 着手</option>
@@ -286,7 +286,7 @@ function loadAll(skipFitBounds = false) {
 							editStatus.style.color = '#34a853';
 							setTimeout(() => { 
 								if (editStatus) {
-									editStatus.textContent = '(変更で自動保存)';
+									editStatus.textContent = '（書き換えると、そのまま保存されます）';
 									editStatus.style.color = '#666';
 								}
 							}, 2000);
@@ -323,7 +323,7 @@ function loadAll(skipFitBounds = false) {
 			if (selectWrap) selectWrap.style.display = authState.loggedIn ? '' : 'none';
 			if (commentEl) commentEl.style.display = authState.loggedIn ? '' : 'none';
 			if (lastEl) lastEl.style.display = authState.loggedIn ? 'none' : '';
-			if (statusEl) statusEl.textContent = '読み込み中...';
+			if (statusEl) statusEl.textContent = '読み込み中…';
             
 			const info = await Api.fetchTaskStatus(slug, code);
 			if (!info || !info.status) { return; }
@@ -394,7 +394,7 @@ function loadAll(skipFitBounds = false) {
 								updateCounts();
 							}
 						} catch (e) {
-							alert(e && e.message ? e.message : '更新に失敗しました');
+							alert(e && e.message ? e.message : '状態を保存できませんでした');
 						}
 					};
 				}
@@ -506,7 +506,7 @@ function runSearch() {
 		return code.includes(q) || addr.includes(q) || desc.includes(q);
 	}).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
 	if (results.length === 0) {
-		alert('該当がありません');
+		alert('見つかりませんでした。');
 		return;
 	}
 	if (results.length === 1) {
@@ -572,12 +572,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 	if (offsetToggleEl) {
 		offsetToggleEl.addEventListener('click', () => {
 			if (!authState || !authState.loggedIn) {
-				alert('ログインすると位置調整が可能です');
+				alert('ログインすると位置を直せます。');
 				return;
 			}
 			adjustMode = !adjustMode;
 			map.closePopup();
-			offsetToggleEl.textContent = adjustMode ? '位置調整: ON' : '位置調整: OFF';
+			offsetToggleEl.textContent = adjustMode ? '位置を直すのをやめる' : '位置を直す';
 			offsetToggleEl.classList.toggle('active', adjustMode);
 			codeToMarker.forEach((marker, code) => MapUtils.setupDragForMarker(marker, code, map, authState, adjustMode, slug));
 		});
@@ -671,7 +671,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			await updateCounts();
 			await fetchAndRenderVisible();
 		} catch (err) {
-			alert('データの読込に失敗しました: ' + err.message);
+			alert('掲示場を読み込めませんでした: ' + err.message);
 		}
 	}
 });

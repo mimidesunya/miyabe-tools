@@ -184,3 +184,49 @@ function poster_boards_upsert_user(PDO $pdo, array $sessionUser, bool $isAttache
         throw $exception;
     }
 }
+
+/**
+ * 掲示場を区で分けられるときの区の一覧（掲示場の番号の順）。分けられなければ空。
+ *
+ * 政令市（今は川崎市）では、市長の選挙は市全体が、市議会の選挙は区ごとが選挙区になる。
+ * そこで、住所が「中原区 …」のように区の名前で始まり、区が 2 つ以上あるときは、地図・一覧・数を区で絞れるようにする。
+ * 京都市のように区ごとに別の自治体として持っているところは、区が 1 つなので分けない。
+ */
+function poster_boards_wards(PDO $boardsPdo): array
+{
+    $wards = [];
+    try {
+        foreach ($boardsPdo->query('SELECT address FROM boards ORDER BY code') as $row) {
+            if (preg_match('/^(\S{1,8}?区) /u', (string)$row['address'], $m) === 1 && !in_array($m[1], $wards, true)) {
+                $wards[] = $m[1];
+            }
+        }
+    } catch (Throwable $exception) {
+        return [];
+    }
+    return count($wards) >= 2 ? $wards : [];
+}
+
+/** ?ku= の区。区の一覧に無い値なら null（市全体）。 */
+function poster_boards_selected_ward(array $wards, mixed $input): ?string
+{
+    return is_string($input) && in_array($input, $wards, true) ? $input : null;
+}
+
+/**
+ * 区で絞る条件（SQL の一部と値）。区が無ければ [null, []]。
+ * $column は掲示場の住所の列（例 'b.address'）。区の名前に % や _ は入らない（poster_boards_wards の形）。
+ */
+function poster_boards_ward_condition(?string $ward, string $column = 'b.address'): array
+{
+    if ($ward === null) {
+        return [null, []];
+    }
+    return ["{$column} LIKE :ward_prefix", [':ward_prefix' => $ward . ' %']];
+}
+
+/** 区を URL に足す（&ku=…）。区が無ければ空。 */
+function poster_boards_ward_query(?string $ward): string
+{
+    return $ward !== null ? '&ku=' . rawurlencode($ward) : '';
+}

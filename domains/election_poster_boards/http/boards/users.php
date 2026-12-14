@@ -45,27 +45,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $me = poster_boards_current_user();
     if (!$me) {
         http_response_code(401);
-        echo json_encode(['error' => 'ログインが必要です']);
+        echo json_encode(['error' => 'ログインしてください']);
         exit;
     }
 
     if (!poster_boards_is_admin($me)) {
         http_response_code(403);
-        echo json_encode(['error' => 'このページへのアクセス権限がありません']);
+        echo json_encode(['error' => 'この頁は管理者だけが開けます']);
         exit;
     }
 
     $toUserId = (int)($_POST['to_user_id'] ?? 0);
     if ($toUserId <= 0) {
         http_response_code(400);
-        echo json_encode(['error' => '割り振り先のユーザーを選択してください']);
+        echo json_encode(['error' => '割り振る相手を選んでください']);
         exit;
     }
 
     $slug = get_slug($_POST['slug'] ?? null);
     if ($slug === '') {
         http_response_code(400);
-        echo json_encode(['error' => '自治体(slug)が正しく指定されていません']);
+        echo json_encode(['error' => '自治体の指定が正しくありません']);
         exit;
     }
 
@@ -79,17 +79,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt = $pdo->prepare('SELECT name FROM users.users WHERE id = ?');
         $stmt->execute([$toUserId]);
         $toUser = $stmt->fetch();
-        $toUserName = $toUser ? $toUser['name'] : 'ユーザー';
+        $toUserName = $toUser ? $toUser['name'] . ' さん' : '相手';
 
         echo json_encode([
             'success' => true,
-            'message' => "{$result['reassigned_count']} 件の着手中タスクを {$toUserName} に割り振りました",
+            'message' => "着手中の掲示場 {$result['reassigned_count']} 件を {$toUserName}に割り振りました",
             'reassigned_count' => $result['reassigned_count'],
             'tasks' => $result['tasks']
         ]);
     } catch (Throwable $e) {
         http_response_code(500);
-        echo json_encode(['error' => '一括割り振りに失敗しました: ' . $e->getMessage()]);
+        echo json_encode(['error' => '割り振れませんでした: ' . $e->getMessage()]);
     }
     exit;
 }
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 redirect_to_canonical_query_slug_if_needed();
 $slug = get_slug();
 if ($slug === '') {
-    die('自治体(slug)が正しく指定されていません。');
+    die('自治体の指定が正しくありません。');
 }
 $requestSlug = municipality_public_slug($slug);
 
@@ -214,7 +214,7 @@ if (!$me) {
 if (!poster_boards_is_admin($me)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=UTF-8');
-    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>403 Forbidden</title><body><h1>403 Forbidden</h1><p>このページへのアクセス権限がありません。</p></body></html>';
+    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>開けません</title><body><h1>開けません</h1><p>この頁は管理者だけが開けます。</p></body></html>';
     exit;
 }
 
@@ -223,7 +223,7 @@ if (!poster_boards_is_admin($me)) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ユーザー一覧 - <?php echo h($municipalityName); ?> 掲示場タスク</title>
+  <title>記録した人の一覧 - <?php echo h($municipalityName); ?> 選挙ポスター掲示場</title>
   <?php echo site_render_favicon_links(); ?>
   <style>
     :root { --bg:#f6f8fb; --card:#fff; --text:#222; --muted:#667788; --accent:#275ea3; --success:#10b981; --error:#ef4444; --warning:#f59e0b; }
@@ -273,14 +273,14 @@ if (!poster_boards_is_admin($me)) {
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <header>
     <div class="title-wrap">
-      <div class="title">ユーザー一覧</div>
+      <div class="title">記録した人の一覧</div>
       <div class="subtitle"><?php echo h($municipalityName); ?></div>
     </div>
     <div class="links">
       <a href="/">トップ</a>
-      <a href="/boards/<?php echo h($requestSlug); ?>/">マップ</a>
+      <a href="/boards/<?php echo h($requestSlug); ?>/">地図</a>
       <a href="/boards/list.php?slug=<?php echo h($requestSlug); ?>">一覧</a>
-      <select aria-label="自治体切り替え" onchange="if (this.value) { window.location.href = this.value; }">
+      <select aria-label="自治体を選ぶ" onchange="if (this.value) { window.location.href = this.value; }">
         <?php foreach ($switcherItems as $item): ?>
           <?php $switchMunicipality = poster_boards_municipality_entry((string)$item['slug']); ?>
           <?php $switchUrl = (string)($switchMunicipality['boards']['users_url'] ?? ''); ?>
@@ -301,29 +301,29 @@ if (!poster_boards_is_admin($me)) {
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=done">掲示が多い順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=in_progress">着手が多い順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=issue">異常が多い順</a>
-      <a href="?slug=<?php echo h($requestSlug); ?>&sort=boards">更新地点が多い順</a>
-      <a href="?slug=<?php echo h($requestSlug); ?>&sort=last">最終更新が新しい順</a>
+      <a href="?slug=<?php echo h($requestSlug); ?>&sort=boards">記録した掲示場が多い順</a>
+      <a href="?slug=<?php echo h($requestSlug); ?>&sort=last">最後に記録したのが新しい順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=name">名前順</a>
       <div style="margin-left:auto;">
-        <?php if ($me) { echo '<span class="muted">ログイン中: ' . h($me['name'] ?? '') . '</span>'; } else { echo '<a href="/line/login.php?slug=' . h($requestSlug) . '">LINEでログイン</a>'; } ?>
+        <?php if ($me) { echo '<span class="muted">' . h($me['name'] ?? '') . ' さんでログイン中</span>'; } else { echo '<a href="/line/login.php?slug=' . h($requestSlug) . '">LINEでログイン</a>'; } ?>
       </div>
     </div>
 
     <?php if (poster_boards_is_admin($me) && !empty($users)): ?>
     <div class="bulk-reassign">
-      <h3>📋 一括割り振り</h3>
-      <p class="muted" style="margin: 0 0 12px 0;">自分が着手中の掲示場を他のユーザーに一括で割り振ることができます。</p>
+      <h3>📋 着手中の掲示場をまとめて割り振る</h3>
+      <p class="muted" style="margin: 0 0 12px 0;">自分が「着手」にしている掲示場を、まとめてほかの人に割り振れます。</p>
       <form id="bulkReassignForm" onsubmit="handleBulkReassign(event)">
         <input type="hidden" name="slug" value="<?php echo h($requestSlug); ?>">
         <div class="form-row">
           <div class="form-group">
-            <label for="toUserId">割り振り先ユーザー</label>
+            <label for="toUserId">割り振る相手</label>
             <select id="toUserId" name="to_user_id" required>
-              <option value="">選択してください</option>
+              <option value="">選んでください</option>
               <?php foreach ($users as $u): ?>
                 <?php if ($u['line_user_id'] !== ($me['id'] ?? '')): ?>
                 <option value="<?php echo (int)$u['id']; ?>">
-                  <?php echo h($u['name'] ?: '（名称未設定）'); ?>
+                  <?php echo h($u['name'] ?: '（名前なし）'); ?>
                   (着手: <?php echo (int)$u['in_progress_count']; ?>件)
                 </option>
                 <?php endif; ?>
@@ -331,7 +331,7 @@ if (!poster_boards_is_admin($me)) {
             </select>
           </div>
           <div class="form-group">
-            <button type="submit" id="reassignBtn">一括割り振り実行</button>
+            <button type="submit" id="reassignBtn">まとめて割り振る</button>
           </div>
         </div>
         <div id="statusMessage" class="status-message" style="display: none;"></div>
@@ -340,9 +340,9 @@ if (!poster_boards_is_admin($me)) {
     <?php endif; ?>
 
     <?php if (!$pdo): ?>
-      <div class="muted">tasks.sqlite が見つからないため、ユーザー情報を表示できません。</div>
+      <div class="muted">記録がまだ無いので、出せるものがありません。</div>
     <?php elseif (empty($users)): ?>
-      <div class="muted">ユーザーがまだ登録されていません。</div>
+      <div class="muted">まだだれも記録していません。</div>
     <?php else: ?>
       <div class="grid">
         <?php foreach ($users as $u): ?>
@@ -355,7 +355,7 @@ if (!poster_boards_is_admin($me)) {
               <?php endif; ?>
             </div>
             <div style="flex:1 1 auto; min-width:0;">
-              <div class="name"><?php echo h($u['name'] ?: '（名称未設定）'); ?></div>
+              <div class="name"><?php echo h($u['name'] ?: '（名前なし）'); ?></div>
               <div class="muted">LINE ID: <?php echo h($u['line_user_id']); ?></div>
               <div class="stats">
                 <div class="stat">
@@ -372,9 +372,9 @@ if (!poster_boards_is_admin($me)) {
                 </div>
               </div>
               <div class="meta">
-                <div>更新地点: <strong><?php echo (int)$u['boards_updated']; ?></strong></div>
+                <div>記録した掲示場: <strong><?php echo (int)$u['boards_updated']; ?></strong></div>
                 <div>コメント: <strong><?php echo (int)$u['comments_count']; ?></strong></div>
-                <div>最終更新: <strong><?php echo $u['last_activity'] ? h(app_format_tokyo_datetime((string)$u['last_activity'])) : '—'; ?></strong></div>
+                <div>最後に記録: <strong><?php echo $u['last_activity'] ? h(app_format_tokyo_datetime((string)$u['last_activity'])) : '—'; ?></strong></div>
               </div>
             </div>
           </div>
@@ -395,7 +395,7 @@ if (!poster_boards_is_admin($me)) {
       const statusMsg = document.getElementById('statusMessage');
 
       btn.disabled = true;
-      btn.textContent = '実行中...';
+      btn.textContent = '割り振っています…';
       statusMsg.style.display = 'none';
 
       try {
@@ -420,16 +420,16 @@ if (!poster_boards_is_admin($me)) {
           }, 2000);
         } else {
           statusMsg.className = 'status-message error';
-          statusMsg.textContent = result.error || '一括割り振りに失敗しました';
+          statusMsg.textContent = result.error || '割り振れませんでした';
           statusMsg.style.display = 'block';
         }
       } catch (error) {
         statusMsg.className = 'status-message error';
-        statusMsg.textContent = '通信エラーが発生しました';
+        statusMsg.textContent = 'つながりませんでした。もう一度試してください';
         statusMsg.style.display = 'block';
       } finally {
         btn.disabled = false;
-        btn.textContent = '一括割り振り実行';
+        btn.textContent = 'まとめて割り振る';
       }
     }
   </script>

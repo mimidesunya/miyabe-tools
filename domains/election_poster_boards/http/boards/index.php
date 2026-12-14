@@ -24,8 +24,16 @@ if ($municipality === null) {
 $record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/' . $requestSlug . '/?r=' . (string)($_GET['r'] ?? ''));
 $recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
 $switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
+// 川崎市のように区で分けられるときは、市全体か区かを選べる（市長の選挙は市全体、市議会の選挙は区ごと）。
+$wards = !empty($municipality['boards']['has_data']) ? poster_boards_wards(poster_boards_open_boards_pdo($slug)) : [];
+$ward = poster_boards_selected_ward($wards, $_GET['ku'] ?? null);
+$wardQuery = poster_boards_ward_query($ward);
+$mapBaseUrl = '/boards/' . $requestSlug . '/' . ($record !== null ? '?r=' . rawurlencode($record['record']) : '');
 $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (string)$record['group']['name']
     : (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
+if ($ward !== null) {
+    $pageTitle .= '（' . $ward . '）';
+}
 ?><!DOCTYPE html>
 <html lang="ja">
 
@@ -132,12 +140,20 @@ $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (stri
       <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（仲間だけが見られます）</div>
     <?php endif; ?>
     <div class="page-links">
-      <a href="<?php echo h((string)$municipality['boards']['list_url'] . $recordQuery); ?>">一覧</a>
-      <a href="/boards/api/kml.php?slug=<?php echo h($requestSlug . $recordQuery); ?>" download class="kml-link">KML</a>
+      <?php if ($wards !== []): ?>
+      <select aria-label="市全体か区か" onchange="window.location.href = this.value;">
+        <option value="<?php echo h($mapBaseUrl); ?>" <?php echo $ward === null ? 'selected' : ''; ?>>市全体</option>
+        <?php foreach ($wards as $wardName): ?>
+          <option value="<?php echo h($mapBaseUrl . ($record !== null ? '&' : '?') . 'ku=' . rawurlencode($wardName)); ?>" <?php echo $wardName === $ward ? 'selected' : ''; ?>><?php echo h($wardName); ?></option>
+        <?php endforeach; ?>
+      </select>
+      <?php endif; ?>
+      <a href="<?php echo h((string)$municipality['boards']['list_url'] . $recordQuery . $wardQuery); ?>">一覧</a>
+      <a href="/boards/api/kml.php?slug=<?php echo h($requestSlug . $recordQuery . $wardQuery); ?>" download class="kml-link">KML</a>
       <?php if ($record !== null): ?>
       <a href="/boards/records.php">記録を選ぶ</a>
       <?php else: ?>
-      <select aria-label="自治体切り替え" onchange="if (this.value) { window.location.href = this.value; }">
+      <select aria-label="自治体を選ぶ" onchange="if (this.value) { window.location.href = this.value; }">
         <?php foreach ($switcherItems as $item): ?>
           <?php if (!$item['enabled'] && $item['slug'] !== $slug) continue; ?>
           <option value="<?php echo h($item['url']); ?>" <?php echo $item['slug'] === $slug ? 'selected' : ''; ?>>
@@ -151,16 +167,16 @@ $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (stri
   <div id="controls">
     <div id="auth" style="display:flex; gap:8px; align-items:center; justify-content:flex-end;">
       <span id="auth-name" style="display:none;"></span>
-      <a id="auth-login" href="/line/login.php?slug=<?php echo h($requestSlug); ?>" style="display:none;">LINEでログインして編集</a>
+      <a id="auth-login" href="/line/login.php?slug=<?php echo h($requestSlug); ?>" style="display:none;">LINEでログインして記録する</a>
       <a id="auth-logout" href="/line/logout.php" style="display:none;">ログアウト</a>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
-      <input id="search-input" type="text" placeholder="code / 住所 / 設置場所 で検索" />
-      <button id="search-btn">検索</button>
-      <button id="help-btn">ヘルプ</button>
+      <input id="search-input" type="text" placeholder="番号・住所・設置場所で探す" />
+      <button id="search-btn">探す</button>
+      <button id="help-btn">使い方</button>
     </div>
     <div style="display:flex; gap:6px; align-items:center; justify-content:flex-end;">
-      <button id="gps-btn"><span id="gps-label">GPS: OFF</span><span class="gps-hint">現在地を追従させるにはこちら</span></button>
+      <button id="gps-btn"><span id="gps-label">現在地を追う</span><span class="gps-hint">歩くのに合わせて地図が動きます</span></button>
     </div>
 
   </div>
@@ -181,11 +197,11 @@ $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (stri
       </div>
       <hr style="border:none;border-top:1px solid #eee;margin:8px 0;">
       <div style="font-size:13px; color:#333; line-height:1.3;">
-        <div>👤: あなたが更新</div>
-        <div>💬: コメントあり</div>
+        <div>👤 自分が記録した</div>
+        <div>💬 コメントあり</div>
       </div>
     </div>
-    <button id="offset-toggle" style="display:none;">位置調整: OFF</button>
+    <button id="offset-toggle" style="display:none;">位置を直す</button>
   </div>
   <div id="help-modal"
     style="display:none; position:fixed; inset:0; background: rgba(0,0,0,0.4); z-index:2000; align-items:center; justify-content:center;">
@@ -193,47 +209,50 @@ $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (stri
       style="background:#fff; max-width: 92vw; width: 600px; max-height: 86vh; overflow:auto; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,0.25);">
       <div
         style="padding:14px 16px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
-        <div style="font-weight:700;">使い方ガイド</div>
+        <div style="font-weight:700;">使い方</div>
         <button id="help-close"
           style="border:none; background:#f3f4f6; border-radius:6px; padding:6px 10px; cursor:pointer;">閉じる</button>
       </div>
       <div style="padding:14px 16px; font-size:14px; color:#333; line-height:1.7;">
-        <p style="margin-bottom: 1em;">このマップは、選挙ポスター掲示場の設置・撤去状況をリアルタイムで共有するためのツールです。</p>
+        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかを仲間と共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
         <?php if ($record !== null): ?>
         <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループの仲間だけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
         <?php else: ?>
-        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、誰でも見られます。陣営や団体ごとに仲間だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体の仲間だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <?php endif; ?>
+        <?php if ($wards !== []): ?>
+        <p style="margin-bottom: 1em;">市長の選挙は市全体が、市議会の選挙は区ごとが選挙区です。上の「市全体」を区に切り替えると、その区の掲示場だけを地図・一覧・数に出します。記録は市全体と区で共通です。</p>
         <?php endif; ?>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">基本操作</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">見る・探す</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li><b>検索:</b> 掲示場番号 (code)、住所、設置場所名で検索できます。</li>
-          <li><b>GPS:</b> 画面右上の「GPS: OFF」ボタンを押すと、現在地を追跡してマップを自動移動します。</li>
-          <li><b>詳細表示:</b> マーカー（番号）をタップすると、詳細情報やGoogleマップへのリンクが表示されます。</li>
+          <li><b>探す:</b> 掲示場の番号・住所・設置場所の名前で探せます。</li>
+          <li><b>現在地を追う:</b> 押すと、歩くのに合わせて地図が動きます。もう一度押すとやめます。</li>
+          <li><b>掲示場の番号を押す:</b> 設置場所の説明と、Google マップで開くリンクが出ます。</li>
         </ul>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">ステータスの更新（ログイン必須）</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">状態を記録する（LINE でのログインが要ります）</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li>ログイン後、マーカーをタップしてステータスを変更できます。</li>
-          <li><b>未着手:</b> まだ作業を行っていない状態。</li>
-          <li><b>⏳ 着手:</b> 作業予定、または作業中の状態。</li>
-          <li><b>✅ 掲示:</b> ポスター掲示（または撤去）が完了した状態。</li>
-          <li><b>⚠️ 異常:</b> 掲示場が破損している、他陣営のポスターで埋まっているなど、作業できない状態。</li>
-          <li>異常時はコメント欄に詳細を記入してください。</li>
+          <li>ログインしてから掲示場の番号を押し、状態を選びます。</li>
+          <li><b>未着手:</b> まだ手を付けていない。</li>
+          <li><b>⏳ 着手:</b> これから貼る、または貼っている途中。</li>
+          <li><b>✅ 掲示:</b> 貼り終えた（はがす作業なら、はがし終えた）。</li>
+          <li><b>⚠️ 異常:</b> 掲示場が壊れている、ほかのポスターでふさがっているなど、貼れない。</li>
+          <li>異常のときは、コメントに様子を書いてください。</li>
         </ul>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">アイコンの意味</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">印の意味</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li>👤 <b>人型アイコン:</b> あなたが最後に更新した掲示場です。</li>
-          <li>💬 <b>吹き出し:</b> コメントが登録されている掲示場です。</li>
+          <li>👤: 最後に記録したのが自分の掲示場。</li>
+          <li>💬: コメントが付いている掲示場。</li>
         </ul>
 
       <div id="help-offset-section" style="display:none;">
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">位置調整（ログイン必須）</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">位置を直す（ログインが要ります）</h3>
         <p style="margin:0;">
-          選管による位置変更や、実際の掲示場位置が地図とずれている場合などに使用します。<br>
-          画面右下の「位置調整: OFF」ボタンを押して ON にすると、マーカーをドラッグして表示位置を修正できます。<br>
-          ※ 変更した位置情報はデータベースに保存され、他のユーザーにも共有されます。
+          選挙管理委員会が掲示場を移したときや、地図の位置が実際とずれているときに使います。<br>
+          右下の「位置を直す」を押してから、掲示場の番号を引っぱって正しい場所に動かします。<br>
+          直した位置は、ほかの人の地図にも出ます。
         </p>
       </div>
       </div>

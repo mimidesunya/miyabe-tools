@@ -1,7 +1,5 @@
 <?php
-// 管理者用: タスクフィルター付き掲示場一覧
-// ステータスごとにグループ化された掲示場と統計合計を表示します。
-// ログインが必要です。
+// 掲示場の一覧。状態・自分が記録したもの・区（川崎市など）で絞れる。
 
 declare(strict_types=1);
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'records.php';
@@ -22,6 +20,9 @@ $record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/records.p
 $recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
 $switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
 $boardsPdo = poster_boards_open_boards_with_tasks_pdo($slug, $record['tasks_path'] ?? null);
+// 川崎市のように区で分けられるときは、市全体か区かを選べる（市長の選挙は市全体、市議会の選挙は区ごと）。
+$wards = poster_boards_wards($boardsPdo);
+$ward = poster_boards_selected_ward($wards, $_GET['ku'] ?? null);
 
 // 初期値
 $boards = [];
@@ -68,6 +69,12 @@ try {
             }
         }
 
+        [$wardSql, $wardParams] = poster_boards_ward_condition($ward);
+        if ($wardSql !== null) {
+            $whereParts[] = $wardSql;
+            $params += $wardParams;
+        }
+
         $whereSql = '';
         if (!empty($whereParts)) {
             $whereSql = 'WHERE ' . implode(' AND ', $whereParts);
@@ -90,7 +97,7 @@ try {
     }
 } catch (Throwable $e) {
     error_log('boards list failed: ' . $e->getMessage());
-    $message = 'データの取得に失敗しました。';
+    $message = '掲示場を読み込めませんでした。';
     $boards = [];
 }
 
@@ -105,7 +112,7 @@ $statusLabels = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>掲示場一覧 - <?php echo h($record !== null ? (string)$record['item']['title'] : $municipalityName); ?></title>
+    <title>掲示場の一覧 - <?php echo h(($record !== null ? (string)$record['item']['title'] : $municipalityName) . ($ward !== null ? '　' . $ward : '')); ?></title>
     <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php endif; ?>
     <?php echo site_render_favicon_links(); ?>
     <style>
@@ -234,25 +241,26 @@ $statusLabels = [
     <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
     <div class="header">
         <div>
-            <h1>掲示場一覧</h1>
-            <div class="header-meta"><?php echo h($municipalityName); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。仲間だけが見られます）<?php endif; ?></div>
+            <h1>掲示場の一覧</h1>
+            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。仲間だけが見られます）<?php endif; ?></div>
         </div>
         <div class="header-links">
-            <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?>件表示中</span>
+            <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?> 件</span>
             <a href="/">トップ</a>
-            <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $record !== null ? '?r=' . h($record['record']) : ''; ?>">マップ表示</a>
+            <?php $mapQuery = ltrim(($record !== null ? '&r=' . rawurlencode($record['record']) : '') . poster_boards_ward_query($ward), '&'); ?>
+            <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $mapQuery !== '' ? '?' . h($mapQuery) : ''; ?>">地図で見る</a>
             <?php if ($record !== null): ?><a href="/boards/records.php">記録を選ぶ</a><?php endif; ?>
             <?php if ($me): ?>
-                <span>ようこそ、<?php echo h($me['name'] ?? ''); ?>さん</span>
+                <span><?php echo h($me['name'] ?? ''); ?> さんでログイン中</span>
                 <?php if (poster_boards_is_admin($me) && $record === null): ?>
-                    <a href="/boards/users.php?slug=<?php echo h($requestSlug); ?>">ユーザー一覧</a>
+                    <a href="/boards/users.php?slug=<?php echo h($requestSlug); ?>">記録した人の一覧</a>
                 <?php endif; ?>
                 <a href="/line/logout.php">ログアウト</a>
             <?php else: ?>
                 <a href="/line/login.php?slug=<?php echo h($requestSlug); ?>">LINEでログイン</a>
             <?php endif; ?>
             <?php if ($record === null): ?>
-            <select aria-label="自治体切り替え" onchange="if (this.value) { window.location.href = this.value; }">
+            <select aria-label="自治体を選ぶ" onchange="if (this.value) { window.location.href = this.value; }">
                 <?php foreach ($switcherItems as $item): ?>
                     <?php $switchMunicipality = poster_boards_municipality_entry((string)$item['slug']); ?>
                     <?php $switchUrl = (string)($switchMunicipality['boards']['list_url'] ?? ''); ?>
@@ -279,9 +287,18 @@ $statusLabels = [
                 <input type="hidden" name="slug" value="<?php echo h($requestSlug); ?>">
                 <?php if ($record !== null): ?><input type="hidden" name="r" value="<?php echo h($record['record']); ?>"><?php endif; ?>
                 <div class="batch-controls">
-                    <label for="status">ステータスで絞り込み:</label>
+                    <?php if ($wards !== []): ?>
+                    <label for="ku">区:</label>
+                    <select name="ku" id="ku" onchange="this.form.submit()">
+                        <option value="">市全体</option>
+                        <?php foreach ($wards as $wardName): ?>
+                        <option value="<?php echo h($wardName); ?>" <?php echo $wardName === $ward ? 'selected' : ''; ?>><?php echo h($wardName); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php endif; ?>
+                    <label for="status"<?php echo $wards !== [] ? ' style="margin-left: 15px;"' : ''; ?>>状態:</label>
                     <select name="status" id="status" onchange="this.form.submit()">
-                        <option value="">すべて表示</option>
+                        <option value="">すべて</option>
                         <option value="pending" <?php echo $selectedStatus === 'pending' ? 'selected' : ''; ?>>未着手</option>
                         <option value="in_progress" <?php echo $selectedStatus === 'in_progress' ? 'selected' : ''; ?>>⏳ 着手</option>
                         <option value="done" <?php echo $selectedStatus === 'done' ? 'selected' : ''; ?>>✅ 掲示</option>
@@ -291,7 +308,7 @@ $statusLabels = [
                     <?php if ($me): ?>
                         <label style="margin-left: 15px;">
                             <input type="checkbox" name="mine" value="1" onchange="this.form.submit()" <?php echo $onlyMine ? 'checked' : ''; ?>>
-                            自分が手を付けたものだけ
+                            自分が記録したものだけ
                         </label>
                     <?php endif; ?>
                 </div>
@@ -302,18 +319,18 @@ $statusLabels = [
             <table>
                 <thead>
                     <tr>
-                        <th>コード</th>
+                        <th>番号</th>
                         <th>住所</th>
                         <th>設置場所</th>
-                        <th>ステータス</th>
-                        <th>更新日時</th>
+                        <th>状態</th>
+                        <th>記録した日時</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($boards)): ?>
                         <tr>
                             <td colspan="5" style="text-align: center; padding: 40px 20px; color: #999;">
-                                データがありません
+                                当てはまる掲示場はありません
                             </td>
                         </tr>
                     <?php else: ?>

@@ -17,6 +17,10 @@ if ($municipality === null) {
 // r=<記録> があればグループの記録の状態で色を付ける（doc/groups.md 2.8）。
 $gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
 $pdo = poster_boards_open_boards_with_tasks_pdo($slug, $gate['tasks_path'] ?? null);
+// ku=<区> があればその区の掲示場だけ（川崎市など。poster_boards_wards）。
+$ward = poster_boards_selected_ward(poster_boards_wards($pdo), $_GET['ku'] ?? null);
+[$wardSql, $wardParams] = poster_boards_ward_condition($ward, 'b.address');
+$wardWhere = $wardSql !== null ? "AND {$wardSql}" : '';
 
 $withTasks = false;
 $stmt = $pdo->query("PRAGMA database_list");
@@ -31,18 +35,21 @@ if ($withTasks) {
           FROM boards b
      LEFT JOIN tasks.task_status ts ON ts.board_code = b.code
          WHERE b.lat IS NOT NULL AND b.lat != '' AND b.lon IS NOT NULL AND b.lon != ''
+           $wardWhere
       ORDER BY b.code ASC
     SQL;
 } else {
     $sql = <<<SQL
-        SELECT code, address, place, lat, lon, 'pending' AS task_status
-          FROM boards
-         WHERE lat IS NOT NULL AND lat != '' AND lon IS NOT NULL AND lon != ''
-      ORDER BY code ASC
+        SELECT b.code, b.address, b.place, b.lat, b.lon, 'pending' AS task_status
+          FROM boards b
+         WHERE b.lat IS NOT NULL AND b.lat != '' AND b.lon IS NOT NULL AND b.lon != ''
+           $wardWhere
+      ORDER BY b.code ASC
     SQL;
 }
 
-$stmt = $pdo->query($sql);
+$stmt = $pdo->prepare($sql);
+$stmt->execute($wardParams);
 $boards = $stmt->fetchAll();
 
 // ステータス別スタイルID
@@ -62,6 +69,9 @@ $colors = [
 
 $name = $gate !== null ? (string)$gate['item']['title'] . '（' . (string)$gate['group']['name'] . '）'
     : (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
+if ($ward !== null) {
+    $name .= '　' . $ward;
+}
 $filename = $slug . '-boards' . ($gate !== null ? '-' . $gate['record'] : '') . '.kml';
 
 header('Content-Type: application/vnd.google-earth.kml+xml; charset=UTF-8');

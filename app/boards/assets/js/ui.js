@@ -82,18 +82,18 @@ export function updateAuthUi(authState, adjustMode) {
 		const offsetToggle = document.getElementById('offset-toggle');
     
 		if (authState && authState.loggedIn) {
-				name.textContent = authState.user && authState.user.name ? `ようこそ、${authState.user.name} さん` : 'ログイン中';
+				name.textContent = authState.user && authState.user.name ? `${authState.user.name} さんでログイン中` : 'ログイン中';
 				name.style.display = '';
 				logout.style.display = '';
 				login.style.display = 'none';
 				if (preLogin) preLogin.style.display = 'none';
-				if (offsetToggle) { offsetToggle.disabled = false; offsetToggle.title = 'ドラッグでラベル位置を調整'; }
+				if (offsetToggle) { offsetToggle.disabled = false; offsetToggle.title = '掲示場の番号を引っぱって位置を直す'; }
 		} else {
 				name.style.display = 'none';
 				logout.style.display = 'none';
 				login.style.display = '';
 				if (preLogin) preLogin.style.display = '';
-				if (offsetToggle) { offsetToggle.disabled = true; offsetToggle.title = 'ログインで利用できます'; }
+				if (offsetToggle) { offsetToggle.disabled = true; offsetToggle.title = 'ログインすると使えます'; }
 		}
 }
 

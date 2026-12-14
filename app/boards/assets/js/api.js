@@ -1,6 +1,9 @@
 // ?r=<記録> があればグループの記録（doc/groups.md 2.8）。API にも同じ記録を渡す。
 export const RECORD = new URLSearchParams(window.location.search).get('r') || '';
+// ?ku=<区> があればその区の掲示場だけ（川崎市など。市長の選挙は市全体、市議会の選挙は区ごと）。地図と数を区で絞る。
+export const KU = new URLSearchParams(window.location.search).get('ku') || '';
 const recordQuery = RECORD ? `&r=${encodeURIComponent(RECORD)}` : '';
+const wardQuery = KU ? `&ku=${encodeURIComponent(KU)}` : '';
 
 // 断られたとき（ログインが切れた・仲間でなくなった・記録が消えた）はサーバーの文を出す。err.status に HTTP の番号。
 async function failure(res, fallback) {
@@ -28,16 +31,17 @@ export async function fetchTaskStatus(slug, code) {
 }
 
 export async function fetchStats(slug) {
-	const res = await fetch(`/boards/api/stats.php?slug=${encodeURIComponent(slug)}${recordQuery}`, { cache: 'no-store' });
-	if (!res.ok) throw await failure(res, '統計データの取得に失敗しました');
+	const res = await fetch(`/boards/api/stats.php?slug=${encodeURIComponent(slug)}${recordQuery}${wardQuery}`, { cache: 'no-store' });
+	if (!res.ok) throw await failure(res, '状態ごとの数を読み込めませんでした');
 	return await res.json();
 }
 
 export async function fetchQuery(slug, params) {
 	params.append('slug', slug);
 	if (RECORD) params.append('r', RECORD);
+	if (KU) params.append('ku', KU);
 	const res = await fetch('/boards/api/query.php?' + params.toString());
-	if (!res.ok) throw await failure(res, 'データの取得に失敗しました');
+	if (!res.ok) throw await failure(res, '掲示場を読み込めませんでした');
 	return await res.json();
 }
 
@@ -47,7 +51,7 @@ export async function setStatus(slug, code, status, note) {
 		body: JSON.stringify({ action: 'set_status', slug, record: RECORD, board_code: code, status, note })
 	});
 	if (res.redirected) { window.location.href = res.url; return null; }
-	if (!res.ok) throw await failure(res, 'ステータスの更新に失敗しました');
+	if (!res.ok) throw await failure(res, '状態を変えられませんでした');
 	return await res.json();
 }
 
@@ -57,7 +61,7 @@ export async function postComment(slug, code, note) {
 		body: JSON.stringify({ action: 'comment', slug, record: RECORD, board_code: code, note })
 	});
 	if (res.redirected) { window.location.href = res.url; return null; }
-	if (!res.ok) throw await failure(res, 'コメントの投稿に失敗しました');
+	if (!res.ok) throw await failure(res, 'コメントを残せませんでした');
 	return await res.json();
 }
 

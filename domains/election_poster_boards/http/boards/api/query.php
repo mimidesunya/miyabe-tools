@@ -7,6 +7,7 @@
 //   - bbox パラメータが指定された場合、R-Tree を使用してバウンディングボックス内のポイントを返す。
 //   - bbox パラメータがない場合、すべての行を返す（limit まで）。
 //   - r=<記録> があればグループの記録の状態を重ねる（doc/groups.md 2.8。グループの仲間だけ）。
+//   - ku=<区> があればその区の掲示場だけ（川崎市など。poster_boards_wards）。
 //   - 書いた人は「自分か」（mine）だけ返す。LINE の ID は返さない。
 
 declare(strict_types=1);
@@ -21,6 +22,8 @@ $slug = get_slug();
 $gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
 $pdo = poster_boards_open_boards_with_tasks_pdo($slug, $gate['tasks_path'] ?? null);
 $meId = boards_current_user_db_id($pdo);
+[$wardSql, $wardParams] = poster_boards_ward_condition(poster_boards_selected_ward(poster_boards_wards($pdo), $_GET['ku'] ?? null));
+$wardWhere = $wardSql !== null ? "AND {$wardSql}" : '';
 
 // tasks DB がアタッチされているか確認
 $withTasks = false;
@@ -61,6 +64,7 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
           AND r.min_lat <= :max_lat AND r.max_lat >= :min_lat
           AND b.lat IS NOT NULL AND b.lat != ''
           AND b.lon IS NOT NULL AND b.lon != ''
+          $wardWhere
         ORDER BY b.code ASC
         LIMIT :limit
     SQL;
@@ -70,6 +74,7 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
     $stmt->bindValue(':max_lat', $maxLat, PDO::PARAM_STR);
     $stmt->bindValue(':min_lat', $minLat, PDO::PARAM_STR);
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    foreach ($wardParams as $name => $value) { $stmt->bindValue($name, $value, PDO::PARAM_STR); }
 } else {
     $join = '';
     if (isset($withTasks) && $withTasks) { $join = 'LEFT JOIN tasks.task_status ts ON ts.board_code = b.code'; }
@@ -82,11 +87,13 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
         $join
         WHERE b.lat IS NOT NULL AND b.lat != ''
           AND b.lon IS NOT NULL AND b.lon != ''
+          $wardWhere
         ORDER BY b.code ASC
         LIMIT :limit
     SQL;
     $stmt = $pdo->prepare($sql);
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    foreach ($wardParams as $name => $value) { $stmt->bindValue($name, $value, PDO::PARAM_STR); }
 }
 
 try { $stmt->execute(); } catch (Throwable $e) {
