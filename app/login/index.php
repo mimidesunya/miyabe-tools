@@ -6,6 +6,7 @@ declare(strict_types=1);
 // 掲示場のユーザー DB には触らない。
 
 require_once dirname(__DIR__, 2) . '/domains/election_poster_boards/php/runtime.php';
+require_once dirname(__DIR__, 2) . '/domains/election_poster_boards/php/qr_login.php';
 require_once dirname(__DIR__, 2) . '/lib/site_assets.php';
 require_once dirname(__DIR__, 2) . '/lib/notes.php';
 require_once dirname(__DIR__, 2) . '/domains/groups/php/groups.php';
@@ -13,11 +14,11 @@ require_once dirname(__DIR__, 2) . '/domains/groups/php/groups.php';
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
 
-// 「LINE でログイン」を押したら、済んだあとここへ戻るように覚えてから LINE へ送る。
+// 「LINE でログイン」を押したら、済んだあとここへ戻るようにしてから LINE へ送る。
 if (($_GET['start'] ?? '') === '1') {
     unset($_SESSION['login_return_slug']);
     $_SESSION['login_return_path'] = '/login/';
-    header('Location: /line/login.php');
+    header('Location: /line/login.php?via=line');
     exit;
 }
 
@@ -38,6 +39,10 @@ if ($user) {
         error_log('login portal groups failed: ' . $e->getMessage());
     }
 }
+// パソコンでは、スマホで QR コードを読んでログインする道も出す（domains/election_poster_boards/php/qr_login.php）。
+// ほかの画面から送られてきたとき（?choose=1。line/login.php）は、戻り先をセッションに残したまま LINE へ進める。
+$isMobile = qr_login_is_mobile((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+$lineHref = ($_GET['choose'] ?? '') === '1' ? '/line/login.php?via=line' : '/login/?start=1';
 $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マップ';
 ?><!doctype html>
 <html lang="ja">
@@ -58,9 +63,29 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
             <h1>ログイン</h1>
             <p>LINE のアカウントでログインします。検索や閲覧には、ログインは要りません。</p>
         </header>
+<?php if (!$isMobile): ?>
+        <section class="docs-section qr-login" data-qr-login data-csrf="<?php echo $h(qr_login_csrf()); ?>">
+            <h2>スマホで読み取ってログイン</h2>
+            <div class="qr-login-box">
+                <div class="qr-login-code" data-qr-code><p class="note">QR コードを用意しています…</p></div>
+                <ol class="docs-steps qr-login-steps">
+                    <li>スマホのカメラで、この QR コードを読み取ります。</li>
+                    <li>スマホに出る「パソコンでログインする」を押します。スマホでこのサイトにログインしていなければ、先に LINE でログインします。</li>
+                    <li>このパソコンが、そのままログインします。</li>
+                </ol>
+            </div>
+            <p class="qr-login-status" data-qr-status aria-live="polite"></p>
+            <p><button type="button" class="button-quiet" data-qr-renew hidden>QR コードを出し直す</button></p>
+        </section>
+<?php endif; ?>
         <section class="docs-section">
+<?php if (!$isMobile): ?>
+            <h2>LINE でログイン</h2>
+            <p>パソコンの LINE のログインの画面に進みます。LINE に登録したメールアドレスとパスワードでもログインできます。</p>
+<?php else: ?>
             <p>ログインすると、選挙ポスター掲示場の作業を記録できます。サイト管理者は、管理用の画面も開けます。</p>
-            <p><a class="button login-line" href="/login/?start=1">LINE でログイン</a></p>
+<?php endif; ?>
+            <p><a class="button login-line" href="<?php echo $h($lineHref); ?>">LINE でログイン</a></p>
             <p class="note">LINE から受け取るのは、表示名とプロフィール画像と、LINE の利用者を見分ける番号だけです。くわしくは<a href="/privacy/#line-login">プライバシーポリシー</a>をご覧ください。</p>
         </section>
 <?php else: ?>
@@ -125,11 +150,82 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
         </section>
 <?php endif; ?>
 
+<?php if ($isMobile): ?>
+        <section class="docs-section">
+            <h2>パソコンでもログインする</h2>
+            <p>パソコンで <strong>tools.miya.be/login/</strong> を開くと、QR コードが出ます。それをこのスマホのカメラで読み取り、「パソコンでログインする」を押すと、パソコンもログインします。名簿の Excel の取り込みなどは、パソコンのほうが楽です。</p>
+        </section>
+<?php endif; ?>
+
         <section class="docs-section">
             <p><a class="button-quiet" href="/line/logout.php">ログアウト</a></p>
         </section>
 <?php endif; ?>
     </main>
+<?php if (!$user && !$isMobile): ?>
+    <script>
+    (function () {
+        // スマホで読み取ってログイン: QR コードを出し、スマホで押されるのを 2 秒おきに待つ（app/login/qr.php）。
+        var box = document.querySelector('[data-qr-login]');
+        if (!box) return;
+        var code = box.querySelector('[data-qr-code]');
+        var status = box.querySelector('[data-qr-status]');
+        var renew = box.querySelector('[data-qr-renew]');
+        var timer = null;
+        var deadline = 0;
+        function stop(message) {
+            if (timer) clearInterval(timer);
+            timer = null;
+            code.classList.add('is-expired');
+            status.textContent = message;
+            renew.hidden = false;
+        }
+        function poll() {
+            var left = Math.ceil((deadline - Date.now()) / 60000);
+            if (left <= 0) { stop('QR コードの期限（10 分）が切れました。「QR コードを出し直す」を押してください。'); return; }
+            status.textContent = 'スマホで読み取るのを待っています（あと ' + left + ' 分使えます）。';
+            fetch('/login/qr.php?action=poll', { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!timer) return;
+                    if (d.state === 'done') {
+                        clearInterval(timer);
+                        timer = null;
+                        status.textContent = 'ログインしました。画面を移ります…';
+                        location.href = d.next || '/login/';
+                    } else if (d.state === 'denied') {
+                        stop('スマホで「やめる」が押されました。ログインするときは、「QR コードを出し直す」を押してください。');
+                    } else if (d.state === 'expired') {
+                        stop('この QR コードは使えなくなりました。「QR コードを出し直す」を押してください。');
+                    }
+                })
+                .catch(function () {});
+        }
+        function start() {
+            if (timer) clearInterval(timer);
+            timer = null;
+            renew.hidden = true;
+            code.classList.remove('is-expired');
+            status.textContent = '';
+            var body = new URLSearchParams();
+            body.set('action', 'start');
+            body.set('csrf', box.getAttribute('data-csrf'));
+            fetch('/login/qr.php', { method: 'POST', body: body, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.svg) throw new Error(d.error || '');
+                    code.innerHTML = d.svg;
+                    deadline = Date.now() + d.expires_in * 1000;
+                    timer = setInterval(poll, 2000);
+                    poll();
+                })
+                .catch(function (e) { stop(e.message || 'QR コードを出せませんでした。「QR コードを出し直す」を押してください。'); });
+        }
+        renew.addEventListener('click', start);
+        start();
+    })();
+    </script>
+<?php endif; ?>
 
 <?php echo site_render_footer(); ?>
 </body>

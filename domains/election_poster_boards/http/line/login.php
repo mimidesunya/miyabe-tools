@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'qr_login.php';
 $config = load_config();
 
 $clientId = $config['LINE_CHANNEL_ID'] ?? '';
@@ -24,6 +25,13 @@ if ($slug && preg_match('/^[a-z0-9_-]+$/', $slug)) {
     if (poster_boards_municipality_entry($slug) !== null) {
         $_SESSION['login_return_slug'] = $slug;
     }
+}
+
+// パソコンでは、先にログインの入口（/login/）を出し、スマホで QR コードを読んでログインする道も選べるようにする（php/qr_login.php）。
+// 入口の「LINE でログイン」は via=line を付けて来るので、そのまま LINE へ進む。戻り先（login_return_path・login_return_slug）はセッションに残したまま。
+if (($_GET['via'] ?? '') !== 'line' && !qr_login_is_mobile((string)($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
+    header('Location: /login/?choose=1');
+    exit;
 }
 
 $state = bin2hex(random_bytes(16));

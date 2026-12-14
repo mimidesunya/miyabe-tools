@@ -155,8 +155,11 @@ check('消したグループには記録を作れない（古い配列でも）'
 // ---- ログインのあとに戻る道 ----
 check('戻ってよい道: 記録の一覧と記録の地図', boards_is_return_path('/boards/records.php') && boards_is_return_path('/boards/' . $kawasaki . '/?r=' . $r2));
 check('戻ってよくない道', !boards_is_return_path('/boards/records.php?x=1') && !boards_is_return_path('https://evil.example/') && !boards_is_return_path('/boards/' . $kawasaki . '/?r=' . $r2 . '&x=1'));
-$callback = (string)file_get_contents($root . '/domains/election_poster_boards/http/line/callback.php');
-check('callback.php も同じ形で戻す', str_contains($callback, "'#^/boards/(?:records\\.php|[a-z0-9_-]+/\\?r=[a-z0-9]{10})$#'"));
+$_SESSION['login_return_path'] = '/boards/records.php';
+$back1 = poster_boards_after_login_location();
+$_SESSION['login_return_path'] = '/boards/14130-kawasaki-shi/?r=abcdefghij';
+$back2 = poster_boards_after_login_location();
+check('LINE のログインのあとも同じ形で戻す（poster_boards_after_login_location）', $back1 === '/boards/records.php' && $back2 === '/boards/14130-kawasaki-shi/?r=abcdefghij');
 
 // ---- 招待の QR（R15） ----
 $m = qr_matrix('a');
@@ -187,7 +190,7 @@ check('地図の JS も LINE の ID を比べない', !str_contains((string)file
 // ---- 配備（記録はサーバーにだけある。同期の --delete で消さない） ----
 $deploy = (string)file_get_contents($root . '/deploy/deploy.py');
 check('配備は data/boards/records を同期しない（消さない）', str_contains($deploy, '"exclude:/records/"'));
-check('配備は記録の置き場所をほかの人に読ませない（2770）', str_contains($deploy, 'for d in canvass groups boards/records alerts; do') && str_contains($deploy, '-path {dest_dir}/data/boards/records -prune'));
+check('配備は記録の置き場所をほかの人に読ませない（2770）', str_contains($deploy, 'for d in canvass groups boards/records alerts login; do') && str_contains($deploy, '-path {dest_dir}/data/boards/records -prune'));
 
 // ---- 案内の頁（R16）の数は、道具の上限と同じ ----
 $team = (string)file_get_contents($root . '/app/team/index.php');

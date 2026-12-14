@@ -202,7 +202,7 @@ check('通知を押して開くのは同じサイトの頁だけ', str_contains(
 $nginx = $read('nginx/default.conf');
 check('nginx は裏の台本を長く保存させない', str_contains($nginx, "location = /alerts/sw.js {\n        add_header Cache-Control \"no-cache\" always;"));
 check('nginx は設定ファイルの種類を manifest にする', str_contains($nginx, 'default_type application/manifest+json;'));
-check('配備は購読と鍵の置き場をほかの人に読ませない（2770）', str_contains($read('deploy/deploy.py'), 'for d in canvass groups boards/records alerts; do'));
+check('配備は購読と鍵の置き場をほかの人に読ませない（2770）', str_contains($read('deploy/deploy.py'), 'for d in canvass groups boards/records alerts login; do'));
 $privacy = $read('app/privacy/index.php');
 check('プライバシーポリシーに通知で預かる情報がある', str_contains($privacy, 'id="alerts"') && str_contains($privacy, 'メールアドレス、名前、位置は預かりません'));
 $gikaiLive = $read('app/gikai-live/index.php');

@@ -53,8 +53,10 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - LINE ログインと管理者の判定（`ADMIN_LINE_IDS`）。ログインの入口とログイン後のポータル `/login/`
   （全ページのヘッダーの右端からリンク）と、管理者だけが開ける画面に限る（議会中継の録音
   `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）と、管理者にだけ見せる調査メモの下書き（`lib/notes.php` の `notes_show_drafts`）。掲示場のユーザー DB には触らない。
-  LINE から戻る先（`callback.php` の `login_return_path`）は、この二つと、署名マップ（`canvass_is_return_path`）と
-  グループ（`groups_is_return_path`）と掲示場の記録（`boards_is_return_path`）の決まった形だけを許す。ポータルには、入っているグループと署名マップへの入口を出す
+  ログインのあとに戻る先（`runtime.php` の `poster_boards_after_login_location`。LINE の `callback.php` とスマホでのログインで同じ）は、この二つと、署名マップ（`canvass_is_return_path`）と
+  グループ（`groups_is_return_path`）と掲示場の記録（`boards_is_return_path`）と、スマホでの確認の画面（`/login/qr.php?t=`）の決まった形だけを許す。
+  スマホでパソコンにログインする（2026-12-15）: パソコンでは `line/login.php` が先に `/login/` を出し、そこに使い捨ての番号の QR コードを出す。
+  ログインしたスマホで読み取って「パソコンでログインする」を押すと、パソコンがその人としてログインする（`php/qr_login.php` に仕組みと注意。番号は 10 分・1 回きり、DB は `data/login/qr_login.sqlite` にハッシュだけ）。ポータルには、入っているグループと署名マップへの入口を出す
 
 トップページから掲示場への独立リンクは置けますが、`/api/home.php` の自治体一覧には
 掲示場の機能・状態・集計を含めません。掲示場の一覧と操作は `/boards/` 以下で完結させます。

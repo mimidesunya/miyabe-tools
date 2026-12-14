@@ -383,14 +383,18 @@ check('ダミーを取り込める（重なりがまとまる）', $rd['people_n
 // ---- 配線 ----
 check('ログイン後に戻ってよい道', canvass_is_return_path('/canvass/') && canvass_is_return_path('/canvass/admin.php?p=tondabayashi')
     && !canvass_is_return_path('/canvass/../login/') && !canvass_is_return_path('https://example.com/canvass/'));
-$callback = (string)file_get_contents($root . '/domains/election_poster_boards/http/line/callback.php');
-check('LINE のログインの戻り先に署名マップがある', str_contains($callback, "#^/canvass/(?:admin\\.php)?(?:\\?p=[a-z0-9][a-z0-9-]{0,40})?$#"));
-check('LINE のログインの戻り先にグループがある（groups_is_return_path と同じ形）', str_contains($callback, "#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#")
+$backTo = static function (string $path): string {
+    $_SESSION['login_return_path'] = $path;
+    return poster_boards_after_login_location();
+};
+check('ログインのあとの戻り先に署名マップがある', $backTo('/canvass/admin.php?p=tondabayashi') === '/canvass/admin.php?p=tondabayashi' && $backTo('/canvass/') === '/canvass/');
+check('ログインのあとの戻り先にグループがある（groups_is_return_path と同じ形）', $backTo('/groups/?g=abcdefghij') === '/groups/?g=abcdefghij' && $backTo('/groups/join.php') === '/groups/join.php'
     && str_contains((string)file_get_contents($root . '/domains/groups/php/groups.php'), "'#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#'"));
+check('知らない戻り先には戻さない', !str_starts_with($backTo('https://example.com/canvass/'), 'https://') && !str_starts_with($backTo('/canvass/../login/'), '/canvass/'));
 require_once $root . '/lib/site_assets.php';
 check('GA と広告を読み込まない', in_array('/canvass', SITE_GA_SKIPPED_PATH_PREFIXES, true) && in_array('/groups', SITE_GA_SKIPPED_PATH_PREFIXES, true));
 check('robots.txt で止める', str_contains((string)file_get_contents($root . '/app/robots.txt'), "Disallow: /canvass/\nDisallow: /groups/"));
-check('配備はグループの置き場所も web のグループだけにする', str_contains((string)file_get_contents($root . '/deploy/deploy.py'), 'for d in canvass groups boards/records alerts; do'));
+check('配備はグループの置き場所も web のグループだけにする', str_contains((string)file_get_contents($root . '/deploy/deploy.py'), 'for d in canvass groups boards/records alerts login; do'));
 check('nginx は取り込みのために 20MB まで受ける', str_contains((string)file_get_contents($root . '/nginx/default.conf'), "location = /canvass/admin.php {\n        client_max_body_size 20m;"));
 check('配備は名簿を同期しない', !str_contains((string)file_get_contents($root . '/deploy/deploy.py'), '("data/canvass/"'));
 

@@ -126,6 +126,41 @@ function poster_boards_end_session(): void
 
 poster_boards_start_session();
 
+// ログインが済んだあとに送る先。LINE のログイン（line/callback.php）とスマホでのログイン（/login/qr.php）で同じにする。
+// ログインのポータル（/login/）やサイト管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
+// 署名マップ（/canvass/）は名簿（?p=）付きでも戻す（形は domains/canvass の canvass_is_return_path と同じ）。
+// グループ（/groups/）は一覧・グループの画面（?g=）・招待を受ける画面に戻す（形は groups_is_return_path と同じ）。
+// 掲示場のグループの記録（/boards/records.php、/boards/<自治体>/?r=）にも戻す（形は boards_is_return_path と同じ）。
+// スマホでパソコンにログインする確認の画面（/login/qr.php?t=）にも戻す（スマホでまだログインしていなかったとき）。
+function poster_boards_after_login_location(): string
+{
+    $returnPath = (string)($_SESSION['login_return_path'] ?? '');
+    unset($_SESSION['login_return_path']);
+    if (in_array($returnPath, ['/login/', '/gikai-live/recordings/'], true)
+        || preg_match('#^/canvass/(?:admin\.php)?(?:\?p=[a-z0-9][a-z0-9-]{0,40})?$#', $returnPath) === 1
+        || preg_match('#^/groups/(?:join\.php|\?g=[a-z0-9]{10})?$#', $returnPath) === 1
+        || preg_match('#^/boards/(?:records\.php|[a-z0-9_-]+/\?r=[a-z0-9]{10})$#', $returnPath) === 1
+        || preg_match('#^/login/qr\.php\?t=[A-Za-z0-9_-]{43}$#', $returnPath) === 1) {
+        unset($_SESSION['login_return_slug']);
+        return $returnPath;
+    }
+
+    // セッションから戻り先のスラッグを取得
+    $defaultSlug = get_default_slug();
+    $allowed = municipality_slugs();
+    $returnSlug = $_SESSION['login_return_slug'] ?? $defaultSlug;
+    if ($returnSlug === '' && !empty($allowed)) $returnSlug = $allowed[0];
+    unset($_SESSION['login_return_slug']);
+
+    // リダイレクト前にスラッグを検証
+    if (!is_string($returnSlug) || !preg_match('/^[a-z0-9_-]+$/', $returnSlug) || (!empty($allowed) && !in_array($returnSlug, $allowed))) {
+        $returnSlug = !empty($allowed) ? $allowed[0] : '';
+    }
+
+    // ログイン直後はアカウント情報ページを表示し、そこからマップへ進んでもらう
+    return '/line/profile.php' . ($returnSlug !== '' ? '?slug=' . rawurlencode($returnSlug) : '');
+}
+
 function poster_boards_current_user(): ?array
 {
     return $_SESSION['user'] ?? null;

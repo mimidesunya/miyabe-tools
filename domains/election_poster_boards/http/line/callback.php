@@ -118,38 +118,5 @@ $_SESSION['user'] = [
     'avatar' => $picture,
 ];
 
-// ログインのポータル（/login/）やサイト管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
-$returnPath = (string)($_SESSION['login_return_path'] ?? '');
-unset($_SESSION['login_return_path']);
-// 署名マップ（/canvass/）は名簿（?p=）付きでも戻す（形は domains/canvass の canvass_is_return_path と同じ）。
-// グループ（/groups/）は一覧・グループの画面（?g=）・招待を受ける画面に戻す（形は groups_is_return_path と同じ）。
-// 掲示場のグループの記録（/boards/records.php、/boards/<自治体>/?r=）にも戻す（形は boards_is_return_path と同じ）。
-if (in_array($returnPath, ['/login/', '/gikai-live/recordings/'], true)
-    || preg_match('#^/canvass/(?:admin\.php)?(?:\?p=[a-z0-9][a-z0-9-]{0,40})?$#', $returnPath) === 1
-    || preg_match('#^/groups/(?:join\.php|\?g=[a-z0-9]{10})?$#', $returnPath) === 1
-    || preg_match('#^/boards/(?:records\.php|[a-z0-9_-]+/\?r=[a-z0-9]{10})$#', $returnPath) === 1) {
-    header('Location: ' . $returnPath);
-    exit;
-}
-
-// セッションから戻り先のスラッグを取得
-$defaultSlug = get_default_slug();
-$allowed = municipality_slugs();
-$returnSlug = $_SESSION['login_return_slug'] ?? $defaultSlug;
-if ($returnSlug === '' && !empty($allowed)) $returnSlug = $allowed[0];
-unset($_SESSION['login_return_slug']);
-
-// リダイレクト前にスラッグを検証
-if (!preg_match('/^[a-z0-9_-]+$/', $returnSlug) || (!empty($allowed) && !in_array($returnSlug, $allowed))) {
-    $returnSlug = !empty($allowed) ? $allowed[0] : '';
-}
-
-// ログイン直後はアカウント情報ページを表示し、そこからマップへ進んでもらう
-$profileUrl = '/line/profile.php';
-if ($returnSlug !== '') {
-    $profileUrl .= '?slug=' . rawurlencode($returnSlug);
-}
-
-header('Location: ' . $profileUrl);
+header('Location: ' . poster_boards_after_login_location());
 exit;
-?>

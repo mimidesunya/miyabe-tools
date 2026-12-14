@@ -745,6 +745,72 @@ mark {
     border-radius: 0 var(--radius-small) var(--radius-small) 0;
 }
 
+/* スマホで読み取ってログイン（/login/ と /login/qr.php）。QR はスマホのカメラで読めるよう、白地に大きく出す。 */
+.qr-login-box {
+    display: grid;
+    gap: 16px 28px;
+    align-items: start;
+}
+
+@media (min-width: 700px) {
+    .qr-login-box {
+        grid-template-columns: 240px minmax(0, 1fr);
+    }
+}
+
+.qr-login-code {
+    width: 240px;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    background: #fff;
+}
+
+.qr-login-code svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.qr-login-code.is-expired svg {
+    opacity: 0.12;
+}
+
+.qr-login-status {
+    min-height: 1.6em;
+    color: var(--ink-soft);
+    font-weight: 700;
+}
+
+.qr-approve-device {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.qr-approve-device dt {
+    color: var(--muted);
+}
+
+.qr-approve-device dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.qr-approve-warn {
+    border-left-color: #b3261e;
+}
+
+.qr-approve-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
 /* 議会中継の新着通知（/alerts/）への案内。トップページと議会中継の頁で使う。押せる所だと分かるよう、枠とボタンを付ける。 */
 .alerts-invite {
     display: flex;

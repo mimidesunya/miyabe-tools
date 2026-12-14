@@ -123,6 +123,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
         <p>Excel（.xlsx）を選んでください。シートごとに、1 行目の見出しから「氏名」「フリガナ」「住所１」「住所２」「生年月日」の列を探します（「氏名②」があれば同じ家の人として登録します）。
             シートの名前を「署名の種類」として記録します。同じ人（名前と生年月日が同じ）は 1 人にまとめ、同じ住所の人は 1 軒にまとめます。
             何度取り込んでも、訪問の履歴は消えません。1 つの名簿に入れられるのは <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです（超えるときは名簿を分けてください）。</p>
+        <p class="note">Excel がパソコンにあるときは、パソコンでこの画面を開いてください。パソコンに出る QR コードをスマホのカメラで読み取れば、LINE のパスワードを入れずにログインできます。</p>
         <form method="post" enctype="multipart/form-data">
             <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
             <input type="hidden" name="action" value="import">
