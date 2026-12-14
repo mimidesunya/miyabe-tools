@@ -68,35 +68,3 @@
     outline: 2px solid var(--line);
     outline-offset: 4px;
 }
-
-/* 新着通知（/alerts/）への案内。押せる所だと分かるよう、枠とボタンを付ける。 */
-.gikai-live-alerts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 20px;
-    margin-block: 24px;
-    padding: 16px;
-    border: 2px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--accent-tint);
-}
-
-.gikai-live-alerts > div {
-    display: grid;
-    gap: 4px;
-    flex: 1 1 18rem;
-}
-
-.gikai-live-alerts p {
-    margin: 0;
-}
-
-.gikai-live-alerts-title {
-    font-weight: 700;
-}
-
-.gikai-live-alerts .button {
-    flex: none;
-}

@@ -164,6 +164,7 @@ $homeExamples = [
             <p>このサイトは川崎市から始めました。川崎市は、ほかの自治体より多くのことを載せています。</p>
         </div>
         <?php echo gikai_live_public_ticker(gikai_live_public_latest()); ?>
+        <?php echo gikai_live_public_alerts_invite(); ?>
         <div class="home-kawasaki-ways">
             <div class="more-way">
                 <h3>議会の中継の書き起こし</h3>
@@ -181,8 +182,8 @@ $homeExamples = [
                 <a class="button-quiet" href="/boards/?slug=14130-kawasaki-shi">掲示場の地図を開く</a>
             </div>
             <div class="more-way">
-                <h3>団体の仲間で使う道具</h3>
-                <p>名簿の家を地図に出して訪問の結果を共有する戸別訪問マップと、掲示場ごとに貼ったかを記録する掲示場の記録を、団体の仲間だけで使えます。党派や団体を問わず無料です。</p>
+                <h3>戸別訪問マップ・掲示場の記録</h3>
+                <p>名簿の家を地図に出して、訪ねた結果を書き込めます。掲示場ごとに、ポスターを貼ったかも記録できます。書き込んだ内容は、グループに入った人だけが見られます。党派や団体を問わず無料です。</p>
                 <a class="button-quiet" href="/team/">使い方を見る</a>
             </div>
         </div>

@@ -745,6 +745,38 @@ mark {
     border-radius: 0 var(--radius-small) var(--radius-small) 0;
 }
 
+/* 議会中継の新着通知（/alerts/）への案内。トップページと議会中継の頁で使う。押せる所だと分かるよう、枠とボタンを付ける。 */
+.alerts-invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-block: 24px;
+    padding: 16px;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent-tint);
+}
+
+.alerts-invite > div {
+    display: grid;
+    gap: 4px;
+    flex: 1 1 18rem;
+}
+
+.alerts-invite p {
+    margin: 0;
+}
+
+.alerts-invite-title {
+    font-weight: 700;
+}
+
+.alerts-invite .button {
+    flex: none;
+}
+
 .docs-caution {
     padding: 20px 16px;
     border: 2px solid var(--wait);

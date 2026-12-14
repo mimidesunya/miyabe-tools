@@ -206,9 +206,13 @@ check('配備は購読と鍵の置き場をほかの人に読ませない（2770
 $privacy = $read('app/privacy/index.php');
 check('プライバシーポリシーに通知で預かる情報がある', str_contains($privacy, 'id="alerts"') && str_contains($privacy, 'メールアドレス、名前、位置は預かりません'));
 $gikaiLive = $read('app/gikai-live/index.php');
-check('議会中継の頁に通知の案内の枠とボタンがある', str_contains($gikaiLive, 'class="gikai-live-alerts"') && str_contains($gikaiLive, '<a class="button" href="/alerts/">通知を受け取る</a>'));
-check('案内の枠は一覧の上（検索結果を除く）と、会議の要約の下に出す', str_contains($gikaiLive, '<?php if (!$isDetail && !$isSearch): echo $alertsInvite; endif; ?>')
+check('案内の枠は通知の頁へのボタン付き', str_contains(gikai_live_public_alerts_invite(), '<a class="button" href="/alerts/">通知を受け取る</a>')
+    && str_contains(gikai_live_public_alerts_invite(), 'class="alerts-invite"'));
+check('議会中継の頁は、一覧の上（検索結果を除く）と会議の要約の下に案内を出す', str_contains($gikaiLive, '$alertsInvite = gikai_live_public_alerts_invite();')
+    && str_contains($gikaiLive, '<?php if (!$isDetail && !$isSearch): echo $alertsInvite; endif; ?>')
     && preg_match('#</section>\s*<\?php echo \$alertsInvite; \?>\s*<section id="transcript"#', $gikaiLive) === 1);
+check('トップページの川崎市の欄に案内を出す', str_contains($read('app/index.php'), "gikai_live_public_ticker(gikai_live_public_latest()); ?>\n        <?php echo gikai_live_public_alerts_invite(); ?>"));
+check('案内の見た目は両方の頁で読む site.css にある', str_contains($read('app/assets/css/site.css'), '.alerts-invite {'));
 check('サイトマップに通知の頁がある', str_contains($read('app/sitemap.xml'), '<loc>https://tools.miya.be/alerts/</loc>'));
 
 // 後片付け

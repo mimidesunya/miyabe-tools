@@ -84,7 +84,7 @@ ob_start();
 <section class="docs-section">
     <p class="groups-question"><?php echo groups_h($question); ?></p>
     <ul>
-        <li>入ると、このグループの仲間の名前と、グループの道具（戸別訪問マップの名簿など）が見られるようになります。</li>
+        <li>入ると、このグループの仲間の名前と、戸別訪問マップの名簿や掲示場の記録が見られるようになります。</li>
         <li>あなたの LINE の表示名（<?php echo groups_h($name !== '' ? $name : '名前なし'); ?>）が、グループの仲間に見えます。</li>
         <?php if ($check['invite']['role'] === 'leader'): ?>
             <li>世話役は、仲間を招いたり外したりでき、名簿の取り込みと設定もします。</li>

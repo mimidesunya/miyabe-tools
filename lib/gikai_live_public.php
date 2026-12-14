@@ -330,6 +330,15 @@ function gikai_live_public_notice(): string
         . '正確な内容は、議会の会議録・<a href="https://kawasaki-city.stream.jfit.co.jp/">川崎市議会の録画中継</a>で確かめてください。</p></aside>';
 }
 
+/** 議会中継の新着通知（/alerts/）への案内の枠。トップページと議会中継の頁で同じ物を出す（見た目は site.css の .alerts-invite）。 */
+function gikai_live_public_alerts_invite(): string
+{
+    return '<aside class="alerts-invite" aria-labelledby="alerts-invite-title"><div>'
+        . '<p id="alerts-invite-title" class="alerts-invite-title">議会中継の新着を通知で受け取る</p>'
+        . '<p>要約がそろった日の夕方に、スマホやパソコンへ通知を 1 つ送ります。登録やログインは要りません。</p>'
+        . '</div><a class="button" href="/alerts/">通知を受け取る</a></aside>';
+}
+
 function gikai_live_public_progress(array $session): string
 {
     $minutes = (int)floor($session['until'] / 60);

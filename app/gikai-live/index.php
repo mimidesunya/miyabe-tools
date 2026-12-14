@@ -28,10 +28,7 @@ $description = $session !== null && $session['summary']['headline'] !== ''
 $canonical = $session !== null ? '/gikai-live/' . $session['id'] . '/' : '/gikai-live/';
 $days = [];
 // 議会中継の新着通知（/alerts/）への案内。一覧の上と、会議の要約の下に出す。
-$alertsInvite = '<aside class="gikai-live-alerts" aria-labelledby="gikai-live-alerts-title"><div>'
-    . '<p id="gikai-live-alerts-title" class="gikai-live-alerts-title">議会中継の新着を通知で受け取る</p>'
-    . '<p>要約がそろった日の夕方に、スマホやパソコンへ通知を 1 つ送ります。登録やログインは要りません。</p>'
-    . '</div><a class="button" href="/alerts/">通知を受け取る</a></aside>';
+$alertsInvite = gikai_live_public_alerts_invite();
 foreach ($sessions as $item) {
     $days[$item['day']][] = $item;
 }

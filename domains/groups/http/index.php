@@ -133,7 +133,7 @@ if ($action !== '') {
                 groups_render_message('グループ', '「' . $group['name'] . '」を消しました。仲間・招待リンク・記録も消え、元に戻せません。');
             case 'close':
                 groups_close($pdo, $group, $user);
-                $notice = 'グループを閉じました。仲間はグループの画面も道具も開けなくなり、使えるリンクは全部取り消しました。';
+                $notice = 'グループを閉じました。仲間はグループの画面も、戸別訪問マップの名簿も掲示場の記録も開けなくなり、使えるリンクは全部取り消しました。';
                 break;
             case 'reopen':
                 groups_reopen($pdo, $group, $user);
@@ -173,10 +173,10 @@ ob_start();
 <?php endif; ?>
 
 <section class="docs-section">
-    <h2>このグループの道具</h2>
+    <h2>このグループで使えるもの</h2>
     <ul class="groups-list">
-        <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果を仲間と共有します。<?php echo $canManage ? '名簿は世話役が戸別訪問マップで作ります。' : ''; ?></span></li>
-        <li><a href="/boards/records.php">選挙ポスター掲示場の記録</a> <span class="note">掲示場の地図に、どこまで貼ったかを仲間だけで記録します。<?php echo $canManage ? '記録は世話役が掲示場の記録の画面で作ります。' : ''; ?></span></li>
+        <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果をグループの人と共有します。<?php echo $canManage ? '名簿は世話役が戸別訪問マップで作ります。' : ''; ?></span></li>
+        <li><a href="/boards/records.php">選挙ポスター掲示場の記録</a> <span class="note">掲示場の地図に、貼った掲示場をグループの中だけで記録します。<?php echo $canManage ? '記録は世話役が掲示場の記録の画面で作ります。' : ''; ?></span></li>
     </ul>
     <?php if ($items !== []): ?>
         <h3>このグループのデータ</h3>
@@ -294,7 +294,7 @@ ob_start();
 <?php if (in_array($memberState, ['member', 'leader'], true) && $group['status'] === 'active'): ?>
     <section class="docs-section">
         <h2>抜ける</h2>
-        <p class="note">抜けると、このグループの道具は使えなくなります。また入るには招待リンクが要ります。<?php echo $memberState === 'leader' ? '最後の世話役は抜けられません。' : ''; ?></p>
+        <p class="note">抜けると、このグループの名簿と記録は使えなくなります。また入るには招待リンクが要ります。<?php echo $memberState === 'leader' ? '最後の世話役は抜けられません。' : ''; ?></p>
         <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」から抜けます。">
             <?php echo groups_form_fields('leave'); ?>
             <button class="button-quiet">このグループから抜ける</button>
