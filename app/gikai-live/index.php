@@ -27,6 +27,11 @@ $description = $session !== null && $session['summary']['headline'] !== ''
     : '川崎市議会の中継を AI で書き起こし、要約しています。公式の会議録ではなく、誤りを含みます。';
 $canonical = $session !== null ? '/gikai-live/' . $session['id'] . '/' : '/gikai-live/';
 $days = [];
+// 議会中継の新着通知（/alerts/）への案内。一覧の上と、会議の要約の下に出す。
+$alertsInvite = '<aside class="gikai-live-alerts" aria-labelledby="gikai-live-alerts-title"><div>'
+    . '<p id="gikai-live-alerts-title" class="gikai-live-alerts-title">議会中継の新着を通知で受け取る</p>'
+    . '<p>要約がそろった日の夕方に、スマホやパソコンへ通知を 1 つ送ります。登録やログインは要りません。</p>'
+    . '</div><a class="button" href="/alerts/">通知を受け取る</a></aside>';
 foreach ($sessions as $item) {
     $days[$item['day']][] = $item;
 }
@@ -53,11 +58,12 @@ foreach ($sessions as $item) {
     <header class="docs-hero">
         <h1><?php echo $h($title); ?></h1>
         <?php if (!$isDetail): echo gikai_live_public_ticker(gikai_live_public_latest()); endif; ?>
-        <?php if (!$isDetail): ?><p>川崎市議会の中継の書き起こしと要約を、新しい日から載せています。中継中のものも、書き起こせた分から読めます。要約がそろった日の夕方に<a href="/alerts/">通知で受け取る</a>こともできます。</p><?php endif; ?>
+        <?php if (!$isDetail): ?><p>川崎市議会の中継の書き起こしと要約を、新しい日から載せています。中継中のものも、書き起こせた分から読めます。</p><?php endif; ?>
         <?php if ($session !== null): ?>
         <p><?php echo $h(gikai_live_public_clock($session['day'], 'Y年n月j日')); ?> ／ <?php echo $h(gikai_live_public_clock($session['started_at'], 'H:i') . '〜' . gikai_live_public_clock($session['ended_at'], 'H:i')); ?>（日本時間） ／ 長さ <?php echo $h(gikai_live_format_duration($session['duration'])); ?></p>
         <?php endif; ?>
     </header>
+    <?php if (!$isDetail && !$isSearch): echo $alertsInvite; endif; ?>
     <?php echo gikai_live_public_notice(); ?>
 <?php if (!$notFound): ?>
     <form method="get" action="<?php echo $h($canonical); ?>" class="gikai-live-search" role="search">
@@ -121,6 +127,7 @@ foreach ($sessions as $item) {
         <?php endif; ?>
         <?php endif; ?>
     </section>
+    <?php echo $alertsInvite; ?>
     <section id="transcript" class="docs-section">
         <h2>書き起こし全文</h2>
         <p>録音の<?php echo (int)floor($session['until'] / 60); ?>分まで。時刻は配信の日本時間です。時刻が分からない区間は録音内の位置を示します。声のない区間や読み取れなかった区間は省いています。</p>

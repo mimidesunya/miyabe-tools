@@ -205,7 +205,10 @@ check('nginx は設定ファイルの種類を manifest にする', str_contains
 check('配備は購読と鍵の置き場をほかの人に読ませない（2770）', str_contains($read('deploy/deploy.py'), 'for d in canvass groups boards/records alerts; do'));
 $privacy = $read('app/privacy/index.php');
 check('プライバシーポリシーに通知で預かる情報がある', str_contains($privacy, 'id="alerts"') && str_contains($privacy, 'メールアドレス、名前、位置は預かりません'));
-check('議会中継の頁から通知の頁へ行ける', str_contains($read('app/gikai-live/index.php'), 'href="/alerts/"'));
+$gikaiLive = $read('app/gikai-live/index.php');
+check('議会中継の頁に通知の案内の枠とボタンがある', str_contains($gikaiLive, 'class="gikai-live-alerts"') && str_contains($gikaiLive, '<a class="button" href="/alerts/">通知を受け取る</a>'));
+check('案内の枠は一覧の上（検索結果を除く）と、会議の要約の下に出す', str_contains($gikaiLive, '<?php if (!$isDetail && !$isSearch): echo $alertsInvite; endif; ?>')
+    && preg_match('#</section>\s*<\?php echo \$alertsInvite; \?>\s*<section id="transcript"#', $gikaiLive) === 1);
 check('サイトマップに通知の頁がある', str_contains($read('app/sitemap.xml'), '<loc>https://tools.miya.be/alerts/</loc>'));
 
 // 後片付け
