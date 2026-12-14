@@ -6,6 +6,7 @@ REST API と OpenAPI 定義は互換のために維持・掲載する位置づ�
 公開ガイドでは「MCP 対応ならどの AI でも同じように使える」とは案内しません。サービスごとに契約条件、
 管理者の許可、設定画面が異なるためです。2026年7月時点の公式情報を基に、Claudeを初心者向けの主な手順とし、
 ChatGPTは契約・管理者設定・段階提供の注意を明記します。Copilot StudioとGemini CLIは開発者向けとして分けます。
+2026-12-14 の OpenAI の説明では、ChatGPT で自分で MCP サーバーを足せるのは Business・Enterprise・Edu だけ（Free・Go・Plus・Pro は不可、ブラウザだけ、開発者モードは不要）。カスタム GPT は 2026-12-11 に終わり、GPT のアクション（OpenAPI）での案内も使えなくなったので、`/api-guide/` から外した。Free〜Pro の人が使えるのは、プラグインディレクトリに載ってから。
 通常のGeminiウェブ版とGemini CLI、通常のMicrosoft CopilotとCopilot Studioも混同しないでください。
 
 会議録・例規集・事務事業評価検索は MCP の Streamable HTTP エンドポイントでも公開します。

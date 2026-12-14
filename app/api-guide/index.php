@@ -66,36 +66,31 @@ function api_guide_h(?string $value): string
         <section class="docs-section">
             <h2>ChatGPTにつなぐ</h2>
             <p>
-                ChatGPTでは、外部サービスとの接続を「アプリ」と呼びます
-                （2026年7月9日に、それまでのアプリディレクトリがプラグインディレクトリへ変わりました）。
-                自治体マップは「日本自治体会議録例規集横断調査」という名前で登録しています。
-                名前は違いますが、本サイトと同じサービスです。
-            </p>
-            <p>
-                ChatGPTのMCP機能は、契約の種類と管理者の設定によって使える範囲が違います。
-                メニューが見当たらなくても、操作を間違えたとは限りません。
+                ChatGPTで自分でMCPサーバーを足せるのは、<strong>Business・Enterprise・Edu</strong>の契約だけです。
+                Free・Go・Plus・Proでは足せません（2026年12月のOpenAIの説明による）。
+                設定はパソコンのブラウザでだけできます。スマートフォンのアプリではできません。
             </p>
             <ol class="docs-steps">
-                <li>パソコンのブラウザでChatGPTを開きます。現在、この設定はスマートフォン版ではできません。</li>
-                <li><strong>「設定」</strong>→<strong>「アプリ」</strong>→<strong>「詳細設定」</strong>で、開発者モードを有効にします。</li>
-                <li>アプリを作成する画面で、アドレスに <code>https://tools.miya.be/mcp</code> を指定します。</li>
+                <li>パソコンのブラウザでChatGPTを開き、<strong>「プラグイン」</strong>の画面を開きます。</li>
+                <li><strong>「＋」</strong>から、自分のMCPサーバーを追加する項目を選びます（英語の画面では「Add custom MCP server」）。</li>
+                <li>名前（例：自治体マップ）を入れ、接続先に <code>https://tools.miya.be/mcp</code> を入れます。認証は「なし」にします。</li>
+                <li>注意書きを読んで進み、プラグインとして作ります。開発者モードを先に有効にする必要はありません。</li>
             </ol>
             <p class="docs-note">
-                Business・Enterprise・Eduでは、管理者の許可が必要です。
-                Proを含むそれ以外の契約では、開発者モードで検索と本文取得までは使えますが、
-                MCPの全機能はBusiness・Enterprise・Eduに限られます。自治体マップは検索と本文取得だけなので、
-                開発者モードで使えます。
+                Businessでは、管理者か所有者だけが追加できます。Enterprise・Eduでは管理者が追加し、
+                ほかの人に追加を許すこともできます。メニューが見当たらないときは、組織の管理者に聞いてください。
             </p>
             <p>
-                MCPを追加できない場合でも、「GPTを作成」の「アクション」が使える契約なら、
-                <a href="/openapi.json">OpenAPI JSON</a>を読み込ませる方法があります。認証は「なし」です。
-                なお、1つのGPTで「アプリ」と「アクション」を同時には使えません。
-                Proモードの応答ではアクションを使えません。
+                <strong>Free・Go・Plus・Proの人へ：</strong>
+                OpenAIのプラグインディレクトリへ「日本自治体会議録例規集横断調査」という名前で載せるよう申し込んでいますが、
+                2026年12月14日の時点で審査が終わっておらず、まだ載っていません。載るまでは、ChatGPTからは使えません。
+                以前ここで案内していた「GPTを作成」の「アクション」は、OpenAIがGPT（カスタムGPT）を2026年12月11日に終えたため、使えなくなりました。
+                Claudeなら無料版でもつなげます（上の説明）。
             </p>
             <p>
                 <a href="https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta" target="_blank" rel="noopener">ChatGPTのMCPに関する公式説明</a>
                 ／
-                <a href="https://help.openai.com/en/articles/9442513" target="_blank" rel="noopener">GPTアクションの公式説明</a>
+                <a href="https://help.openai.com/en/articles/9442513" target="_blank" rel="noopener">GPTを終えることについての公式説明</a>
             </p>
         </section>
 
