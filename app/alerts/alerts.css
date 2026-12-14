@@ -1,0 +1,32 @@
+/* 議会中継の新着通知（/alerts/）。サイト共通の docs-page に足す分だけ。 */
+
+.alerts-field {
+    display: grid;
+    gap: 6px;
+    max-width: 24rem;
+    font-weight: 700;
+}
+
+.alerts-field select {
+    min-height: 48px;
+    padding: 8px 12px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.alerts-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.alerts-status {
+    margin-top: 12px;
+    font-weight: 700;
+}
+
+.alerts-note {
+    color: var(--muted);
+    font-size: 0.875rem;
+}

@@ -187,7 +187,7 @@ check('地図の JS も LINE の ID を比べない', !str_contains((string)file
 // ---- 配備（記録はサーバーにだけある。同期の --delete で消さない） ----
 $deploy = (string)file_get_contents($root . '/deploy/deploy.py');
 check('配備は data/boards/records を同期しない（消さない）', str_contains($deploy, '"exclude:/records/"'));
-check('配備は記録の置き場所をほかの人に読ませない（2770）', str_contains($deploy, 'for d in canvass groups boards/records; do') && str_contains($deploy, '-path {dest_dir}/data/boards/records -prune'));
+check('配備は記録の置き場所をほかの人に読ませない（2770）', str_contains($deploy, 'for d in canvass groups boards/records alerts; do') && str_contains($deploy, '-path {dest_dir}/data/boards/records -prune'));
 
 // ---- 案内の頁（R16）の数は、道具の上限と同じ ----
 $team = (string)file_get_contents($root . '/app/team/index.php');

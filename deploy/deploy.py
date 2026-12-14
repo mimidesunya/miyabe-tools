@@ -632,8 +632,9 @@ chmod 2775 {dest_dir}/data {dest_dir}/data/boards
 if [ -d {dest_dir}/data/boards ]; then find {dest_dir}/data/boards -path {dest_dir}/data/boards/records -prune -o -type d -exec chgrp {web_group} {{}} + -exec chmod 2775 {{}} +; fi
 if [ -f {dest_dir}/data/boards/users.sqlite ]; then chgrp {web_group} {dest_dir}/data/boards/users.sqlite && chmod 664 {dest_dir}/data/boards/users.sqlite; fi
 if [ -f {dest_dir}/data/config.json ]; then chgrp {web_group} {dest_dir}/data/config.json && chmod 664 {dest_dir}/data/config.json; fi
-# 戸別訪問マップの名簿（私人の個人情報）とグループ（仲間の名前と招待）と、掲示場のグループの記録。同期せずサーバーにだけ置き、ほかの人には読ませない。
-for d in canvass groups boards/records; do
+# 戸別訪問マップの名簿（私人の個人情報）とグループ（仲間の名前と招待）と、掲示場のグループの記録と、議会中継の新着通知の購読と鍵。
+# 同期せずサーバーにだけ置き、ほかの人には読ませない。
+for d in canvass groups boards/records alerts; do
   mkdir -p {dest_dir}/data/$d
   chgrp {web_group} {dest_dir}/data/$d
   chmod 2770 {dest_dir}/data/$d

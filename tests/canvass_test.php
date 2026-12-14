@@ -246,7 +246,7 @@ check('LINE のログインの戻り先にグループがある（groups_is_retu
 require_once $root . '/lib/site_assets.php';
 check('GA と広告を読み込まない', in_array('/canvass', SITE_GA_SKIPPED_PATH_PREFIXES, true) && in_array('/groups', SITE_GA_SKIPPED_PATH_PREFIXES, true));
 check('robots.txt で止める', str_contains((string)file_get_contents($root . '/app/robots.txt'), "Disallow: /canvass/\nDisallow: /groups/"));
-check('配備はグループの置き場所も web のグループだけにする', str_contains((string)file_get_contents($root . '/deploy/deploy.py'), 'for d in canvass groups boards/records; do'));
+check('配備はグループの置き場所も web のグループだけにする', str_contains((string)file_get_contents($root . '/deploy/deploy.py'), 'for d in canvass groups boards/records alerts; do'));
 check('nginx は取り込みのために 20MB まで受ける', str_contains((string)file_get_contents($root . '/nginx/default.conf'), "location = /canvass/admin.php {\n        client_max_body_size 20m;"));
 check('配備は名簿を同期しない', !str_contains((string)file_get_contents($root . '/deploy/deploy.py'), '("data/canvass/"'));
 

@@ -12,6 +12,7 @@
 - [gikai-live.md](gikai-live.md) — 議会中継の録音と書き起こし。JFIT の生中継から部屋ごとに音声だけを録る常駐の容器 `gikai-live`、録っている途中から gpt-transcribe で書き起こし gpt-6-luna で要約する `gikai-live-transcribe`（区間の切り方・費用・歯止め）、置き場の形、管理者だけが聞ける `/gikai-live/recordings/`
 - [mcp.md](mcp.md) — MCP 連携。`/mcp` エンドポイント、ツール定義、設定項目
 - [notes.md](notes.md) — 調査メモ（`/notes/`）。会議録などを調べて分かったことを短くまとめる記事。記事の置き場 `lib/notes/`、頭の欄、下書き、書き方の決まり（事実と指摘を分ける・実名は公人だけ）、公開の手順
+- [alerts.md](alerts.md) — 議会中継の新着通知（`/alerts/`）。自治体を選んで購読し、議会中継の要約がそろった日の夕方にプッシュ通知を 1 つ送る（メール・位置は使わない）。中身の無いプッシュと VAPID の署名、送ってよい窓口、預かる情報、購読の状態、API、cron、iPhone の手順、公職選挙法
 
 ## 設計・運用
 

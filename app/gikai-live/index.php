@@ -53,7 +53,7 @@ foreach ($sessions as $item) {
     <header class="docs-hero">
         <h1><?php echo $h($title); ?></h1>
         <?php if (!$isDetail): echo gikai_live_public_ticker(gikai_live_public_latest()); endif; ?>
-        <?php if (!$isDetail): ?><p>川崎市議会の中継の書き起こしと要約を、新しい日から載せています。中継中のものも、書き起こせた分から読めます。</p><?php endif; ?>
+        <?php if (!$isDetail): ?><p>川崎市議会の中継の書き起こしと要約を、新しい日から載せています。中継中のものも、書き起こせた分から読めます。要約がそろった日の夕方に<a href="/alerts/">通知で受け取る</a>こともできます。</p><?php endif; ?>
         <?php if ($session !== null): ?>
         <p><?php echo $h(gikai_live_public_clock($session['day'], 'Y年n月j日')); ?> ／ <?php echo $h(gikai_live_public_clock($session['started_at'], 'H:i') . '〜' . gikai_live_public_clock($session['ended_at'], 'H:i')); ?>（日本時間） ／ 長さ <?php echo $h(gikai_live_format_duration($session['duration'])); ?></p>
         <?php endif; ?>
