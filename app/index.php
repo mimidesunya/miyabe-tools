@@ -182,7 +182,7 @@ $homeExamples = [
                 <a class="button-quiet" href="/boards/?slug=14130-kawasaki-shi">掲示場の地図を開く</a>
             </div>
             <div class="more-way">
-                <h3>戸別訪問マップ・掲示場の記録</h3>
+                <h3>署名マップ・掲示場の記録</h3>
                 <p>名簿の家を地図に出して、訪ねた結果を書き込めます。掲示場ごとに、ポスターを貼ったかも記録できます。書き込んだ内容は、グループに入った人だけが見られます。党派や団体を問わず無料です。</p>
                 <a class="button-quiet" href="/team/">使い方を見る</a>
             </div>

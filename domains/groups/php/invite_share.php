@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // 作った招待リンクを渡すための欄（リンク・写す・LINE で送る・QR・印刷）。doc/groups.md 2.3・R15。
-// グループの画面と、戸別訪問マップの名簿の世話役の画面が使う。見た目は groups.css と canvass.css の .invite-share。
+// グループの画面と、署名マップの名簿の世話役の画面が使う。見た目は groups.css と canvass.css の .invite-share。
 
 require_once __DIR__ . '/groups.php';
 require_once dirname(__DIR__, 3) . '/lib/qr.php';

@@ -51,7 +51,7 @@ if ($slug === '') {
     ?>
     <header class="docs-hero">
         <h1>グループ</h1>
-        <p>団体ごとの仲間の集まりです。仲間だけで、戸別訪問マップの名簿などを使います。仲間に入るには、グループの世話役から招待リンクをもらって開いてください。
+        <p>団体ごとの仲間の集まりです。仲間だけで、署名マップの名簿などを使います。仲間に入るには、グループの世話役から招待リンクをもらって開いてください。
             自分でグループを作ることもできます（作った人が世話役になります）。</p>
     </header>
     <?php if ($error !== ''): ?><p class="groups-error"><?php echo groups_h($error); ?></p><?php endif; ?>
@@ -66,7 +66,7 @@ if ($slug === '') {
                         <span class="note"><?php echo groups_h(GROUPS_ROLE_LABELS[$g['role']] ?? '管理者'); ?><?php echo $g['status'] === 'closed' ? '・閉じています' : ''; ?></span></li>
                 <?php endforeach; ?>
             </ul>
-            <p><a href="/canvass/">戸別訪問マップ</a></p>
+            <p><a href="/canvass/">署名マップ</a></p>
         <?php endif; ?>
     </section>
     <section class="docs-section">
@@ -133,7 +133,7 @@ if ($action !== '') {
                 groups_render_message('グループ', '「' . $group['name'] . '」を消しました。仲間・招待リンク・記録も消え、元に戻せません。');
             case 'close':
                 groups_close($pdo, $group, $user);
-                $notice = 'グループを閉じました。仲間はグループの画面も、戸別訪問マップの名簿も掲示場の記録も開けなくなり、使えるリンクは全部取り消しました。';
+                $notice = 'グループを閉じました。仲間はグループの画面も、署名マップの名簿も掲示場の記録も開けなくなり、使えるリンクは全部取り消しました。';
                 break;
             case 'reopen':
                 groups_reopen($pdo, $group, $user);
@@ -175,7 +175,7 @@ ob_start();
 <section class="docs-section">
     <h2>このグループで使えるもの</h2>
     <ul class="groups-list">
-        <li><a href="/canvass/">戸別訪問マップ</a> <span class="note">名簿の家を地図に出し、回った結果をグループの人と共有します。<?php echo $canManage ? '名簿は世話役が戸別訪問マップで作ります。' : ''; ?></span></li>
+        <li><a href="/canvass/">署名マップ</a> <span class="note">名簿の家を地図に出し、回った結果をグループの人と共有します。<?php echo $canManage ? '名簿は世話役が署名マップで作ります。' : ''; ?></span></li>
         <li><a href="/boards/records.php">選挙ポスター掲示場の記録</a> <span class="note">掲示場の地図に、貼った掲示場をグループの中だけで記録します。<?php echo $canManage ? '記録は世話役が掲示場の記録の画面で作ります。' : ''; ?></span></li>
     </ul>
     <?php if ($items !== []): ?>
@@ -313,7 +313,7 @@ ob_start();
         <h3>グループを消す</h3>
         <?php if ($items !== []): ?>
             <p>このグループには <?php echo groups_h(implode('、', array_map(static fn(array $i): string => $i['noun'] . '「' . $i['title'] . '」', $items))); ?> が残っています。
-                消すには、先にこれらを消してください（名簿は戸別訪問マップの名簿の世話役の画面で、掲示場の記録は<a href="/boards/records.php">掲示場の記録の画面</a>で消します）。</p>
+                消すには、先にこれらを消してください（名簿は署名マップの名簿の世話役の画面で、掲示場の記録は<a href="/boards/records.php">掲示場の記録の画面</a>で消します）。</p>
         <?php else: ?>
             <p>仲間・招待リンク・記録を全部消します。<strong>元に戻せません。</strong></p>
             <form method="post" class="groups-form" data-confirm="「<?php echo groups_h($group['name']); ?>」を消します。元に戻せません。">

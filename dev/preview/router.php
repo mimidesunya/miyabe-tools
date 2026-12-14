@@ -58,7 +58,7 @@ if (preg_match('#^/data/gyosei/([a-z0-9][a-z0-9-]*)/([0-9]{2,3}\.pdf)$#', $path,
     return true;
 }
 
-// 戸別訪問マップ（/canvass/）とグループ（/groups/）と掲示場（/boards/）は、手元で確かめるときは MIYABE_PREVIEW_CANVASS を付けて起動する。
+// 署名マップ（/canvass/）とグループ（/groups/）と掲示場（/boards/）は、手元で確かめるときは MIYABE_PREVIEW_CANVASS を付けて起動する。
 // admin なら手元の data/config.json の最初の管理者、ほかの値（例: tanaka）なら「preview-tanaka」という LINE の人として
 // ログインした扱いにする（招待リンクで入る流れを確かめるため）。クッキーの値が guest ならログインしていない扱い。
 // 名簿は MIYABE_CANVASS_DIR、グループは MIYABE_GROUPS_DIR、掲示場のグループの記録は MIYABE_BOARDS_RECORDS_DIR

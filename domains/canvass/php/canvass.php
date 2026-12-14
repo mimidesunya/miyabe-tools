@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップ（/canvass/）。署名集めなどで家を 1 軒ずつ回るための地図と記録。
+// 署名マップ（/canvass/）。署名集めなどで家を 1 軒ずつ回るための地図と記録。
 //
 // - 名簿（Excel）を取り込み、住所ごとに 1 軒としてまとめ、地図にピンを立てる。同じ人は 1 人にまとめる。
 // - 回った結果（状態）とメモを、名簿のグループの仲間（domains/groups、doc/groups.md）と共有する。
@@ -292,9 +292,9 @@ function canvass_page_message(string $message, int $status): never
     header('Content-Type: text/html; charset=UTF-8');
     $h = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<meta name="robots" content="noindex"><title>戸別訪問マップ</title>'
+        . '<meta name="robots" content="noindex"><title>署名マップ</title>'
         . '<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#1f2933}</style></head>'
-        . '<body><h1 style="font-size:1.2rem">戸別訪問マップ</h1><p>' . $h . '</p><p><a href="/canvass/">名簿の一覧</a>　<a href="/groups/">グループ</a>　<a href="/line/logout.php">ログアウト</a></p></body></html>';
+        . '<body><h1 style="font-size:1.2rem">署名マップ</h1><p>' . $h . '</p><p><a href="/canvass/">名簿の一覧</a>　<a href="/groups/">グループ</a>　<a href="/line/logout.php">ログアウト</a></p></body></html>';
     exit;
 }
 

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの地図の画面。名簿のグループの仲間だけが開ける。?p= が無ければ名簿の一覧（list.php）。
+// 署名マップの地図の画面。名簿のグループの仲間だけが開ける。?p= が無ければ名簿の一覧（list.php）。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';

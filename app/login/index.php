@@ -29,7 +29,7 @@ $avatar = (string)($user['avatar'] ?? '');
 $avatar = preg_match('#^https://#', $avatar) === 1 ? $avatar : '';
 
 $drafts = $isAdmin ? notes_drafts() : [];
-// 入っているグループ（グループの画面と戸別訪問マップへの入口を出すため）。開けなくてもポータルは出す。
+// 入っているグループ（グループの画面と署名マップへの入口を出すため）。開けなくてもポータルは出す。
 $myGroups = [];
 if ($user) {
     try {
@@ -83,11 +83,11 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 </li>
                 <li>
                     <a href="/groups/">グループ</a>
-                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。仲間の一覧と、招待リンク（世話役）。' : 'グループを作ると、戸別訪問マップや掲示場の記録を、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。仲間の一覧と、招待リンク（世話役）。' : 'グループを作ると、署名マップや掲示場の記録を、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
                 </li>
 <?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
-                    <a href="/canvass/">戸別訪問マップ</a>
+                    <a href="/canvass/">署名マップ</a>
                     <span class="note">グループの名簿の家を地図に出し、回った結果をグループの人と共有します。</span>
                 </li>
                 <li>

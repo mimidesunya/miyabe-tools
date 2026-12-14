@@ -80,7 +80,7 @@ const SITE_GA_ALLOWED_PARAMS = [
     'doc_type', 'doctype', 'year', 'tag', 'page', 'sort',
 ];
 
-// 数えないページ。ログインと、選挙ポスター掲示場の作業の画面と、戸別訪問マップ（名簿の個人情報がある）と、
+// 数えないページ。ログインと、選挙ポスター掲示場の作業の画面と、署名マップ（名簿の個人情報がある）と、
 // グループ（仲間の名前と招待リンクがある）。
 const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line', '/canvass', '/groups'];
 

@@ -27,21 +27,21 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - 実行時データ: `data/boards/`
 - 入力TSV: `dev/boards/data/`
 
-## 3. グループと戸別訪問マップ
+## 3. グループと署名マップ
 
-団体ごとの仲間（グループ）と、その仲間だけで使う戸別訪問マップ。私人の個人情報を扱うので、
+団体ごとの仲間（グループ）と、その仲間だけで使う署名マップ。私人の個人情報を扱うので、
 公開の画面・API・MCP・検索・GA には出さない。仕様は `doc/groups.md` と `doc/canvass.md`。
 
 主な配置:
 
 - グループ: `domains/groups/`、公開URLアダプター `app/groups/`、実行時データ `data/groups/`
-- 戸別訪問マップ: `domains/canvass/`（グループを使う）、公開URLアダプター `app/canvass/`、実行時データ `data/canvass/`
+- 署名マップ: `domains/canvass/`（グループを使う）、公開URLアダプター `app/canvass/`、実行時データ `data/canvass/`
 - 選挙ポスター掲示場のグループの記録: `domains/election_poster_boards/php/records.php`（グループを使う）、画面 `/boards/records.php`、
   実行時データ `data/boards/records/<記録>/tasks.sqlite`（配備で同期しない・2770）。地図と一覧は `?r=` のときだけ記録を使う
 - 招待の QR: `lib/qr.php`（外の QR サービスは使わない）。招待の欄は `domains/groups/php/invite_share.php` で、グループの画面と名簿の世話役の画面が使う
 - 案内の頁: `app/team/`（ログインなし・検索に載せる。道具のコードは読み込まない）
 
-選挙ポスター掲示場はグループを使う（`doc/groups.md` の 2.8）。グループから掲示場・戸別訪問マップへの依存は持たない
+選挙ポスター掲示場はグループを使う（`doc/groups.md` の 2.8）。グループから掲示場・署名マップへの依存は持たない
 （グループの画面からは入口の URL へリンクするだけ）。道具は自分のデータ（名簿など）をグループの DB の items に登録し、
 グループはその登録だけを見て「グループを消せるか」を決める（`groups_item_create`・`groups_item_delete`）。
 
@@ -53,8 +53,8 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - LINE ログインと管理者の判定（`ADMIN_LINE_IDS`）。ログインの入口とログイン後のポータル `/login/`
   （全ページのヘッダーの右端からリンク）と、管理者だけが開ける画面に限る（議会中継の録音
   `/gikai-live/recordings/`。`lib/gikai_live_admin.php` から使う）と、管理者にだけ見せる調査メモの下書き（`lib/notes.php` の `notes_show_drafts`）。掲示場のユーザー DB には触らない。
-  LINE から戻る先（`callback.php` の `login_return_path`）は、この二つと、戸別訪問マップ（`canvass_is_return_path`）と
-  グループ（`groups_is_return_path`）と掲示場の記録（`boards_is_return_path`）の決まった形だけを許す。ポータルには、入っているグループと戸別訪問マップへの入口を出す
+  LINE から戻る先（`callback.php` の `login_return_path`）は、この二つと、署名マップ（`canvass_is_return_path`）と
+  グループ（`groups_is_return_path`）と掲示場の記録（`boards_is_return_path`）の決まった形だけを許す。ポータルには、入っているグループと署名マップへの入口を出す
 
 トップページから掲示場への独立リンクは置けますが、`/api/home.php` の自治体一覧には
 掲示場の機能・状態・集計を含めません。掲示場の一覧と操作は `/boards/` 以下で完結させます。

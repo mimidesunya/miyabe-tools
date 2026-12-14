@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの名簿の一覧（/canvass/）。自分のグループの名簿を出し、世話役には「名簿を作る」欄を出す。
+// 署名マップの名簿の一覧（/canvass/）。自分のグループの名簿を出し、世話役には「名簿を作る」欄を出す。
 // index.php から ?p= が無いときに読む。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
@@ -57,14 +57,14 @@ $csrf = canvass_csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>戸別訪問マップ</title>
+    <title>署名マップ</title>
     <?php echo site_render_favicon_links(); ?>
     <link rel="stylesheet" href="/canvass/assets/canvass.css?v=<?php echo (int)@filemtime(dirname(__DIR__, 3) . '/app/canvass/assets/canvass.css'); ?>">
 </head>
 <body class="canvass-admin">
 <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
 <main>
-    <h1>戸別訪問マップ</h1>
+    <h1>署名マップ</h1>
     <?php if ($error !== ''): ?><p class="error"><?php echo $h($error); ?></p><?php endif; ?>
     <section>
         <h2>名簿</h2>

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップの API。名簿の仲間（承認された人）だけが使える。
+// 署名マップの API。名簿の仲間（承認された人）だけが使える。
 //   GET  ?p=名簿&action=list            地図に出す全部の家と人、状態ごとの軒数
 //   GET  ?p=名簿&action=detail&id=家    1 軒の詳しいことと履歴
 //   POST JSON {action: status|memo|move, id, ...}  ヘッダー X-CSRF-Token が要る

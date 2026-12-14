@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 戸別訪問マップ（domains/canvass）。`php tests/canvass_test.php` で走る。名簿はダミーだけを使う。
+// 署名マップ（domains/canvass）。`php tests/canvass_test.php` で走る。名簿はダミーだけを使う。
 
 $root = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'canvass_test_' . bin2hex(random_bytes(4));
@@ -240,7 +240,7 @@ check('ダミーを取り込める（重なりがまとまる）', $rd['people_n
 check('ログイン後に戻ってよい道', canvass_is_return_path('/canvass/') && canvass_is_return_path('/canvass/admin.php?p=tondabayashi')
     && !canvass_is_return_path('/canvass/../login/') && !canvass_is_return_path('https://example.com/canvass/'));
 $callback = (string)file_get_contents($root . '/domains/election_poster_boards/http/line/callback.php');
-check('LINE のログインの戻り先に戸別訪問マップがある', str_contains($callback, "#^/canvass/(?:admin\\.php)?(?:\\?p=[a-z0-9][a-z0-9-]{0,40})?$#"));
+check('LINE のログインの戻り先に署名マップがある', str_contains($callback, "#^/canvass/(?:admin\\.php)?(?:\\?p=[a-z0-9][a-z0-9-]{0,40})?$#"));
 check('LINE のログインの戻り先にグループがある（groups_is_return_path と同じ形）', str_contains($callback, "#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#")
     && str_contains((string)file_get_contents($root . '/domains/groups/php/groups.php'), "'#^/groups/(?:join\\.php|\\?g=[a-z0-9]{10})?$#'"));
 require_once $root . '/lib/site_assets.php';
