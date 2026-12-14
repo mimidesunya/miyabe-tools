@@ -30,7 +30,7 @@ $mapEnabled = !empty($feature['enabled']) && !empty($feature['has_data']);
 $isAdmin = poster_boards_is_admin($me);
 $kmlUrl = $requestSlug !== '' ? '/boards/api/kml.php?slug=' . rawurlencode($requestSlug) : '';
 
-// 管理者メニュー用: ユーザー一覧を開ける自治体だけ集める
+// サイト管理者メニュー用: ユーザー一覧を開ける自治体だけ集める
 $adminSwitcherItems = [];
 if ($isAdmin) {
     foreach (poster_boards_municipality_switcher_items() as $item) {
@@ -159,7 +159,7 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
         <div>
           <div class="name">
             <?php echo h($displayName !== '' ? $displayName : '名前なし'); ?>
-            <?php if ($isAdmin): ?><span class="badge">管理者</span><?php endif; ?>
+            <?php if ($isAdmin): ?><span class="badge">サイト管理者</span><?php endif; ?>
           </div>
           <div class="muted">ログイン方法: LINE</div>
         </div>
@@ -198,8 +198,8 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
 
     <?php if ($isAdmin): ?>
     <div class="card admin">
-      <h2>管理者メニュー</h2>
-      <p class="muted">このアカウントは管理者です。この欄はほかの人には出ません。</p>
+      <h2>サイト管理者メニュー</h2>
+      <p class="muted">このアカウントはサイト管理者です。この欄はほかの人には出ません。</p>
 
       <div class="admin-item">
         <div class="admin-title">記録した人の一覧・掲示場の割り振り</div>
@@ -225,7 +225,7 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
 
       <div class="admin-item">
         <div class="admin-title">掲示場の位置を直す</div>
-        <p class="muted">地図の上で掲示場の番号を引っぱると、位置を直して保存できます。管理者だけができます。</p>
+        <p class="muted">地図の上で掲示場の番号を引っぱると、位置を直して保存できます。サイト管理者だけができます。</p>
         <div class="actions">
           <?php if ($mapUrl !== '' && $mapEnabled): ?>
             <a class="btn ghost" href="<?php echo h($mapUrl); ?>">地図を開いて直す</a>

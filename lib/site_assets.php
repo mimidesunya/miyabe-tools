@@ -81,7 +81,7 @@ const SITE_GA_ALLOWED_PARAMS = [
 ];
 
 // 数えないページ。ログインと、選挙ポスター掲示場の作業の画面と、署名マップ（名簿の個人情報がある）と、
-// グループ（仲間の名前と招待リンクがある）。
+// グループ（メンバーの名前と招待リンクがある）。
 const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line', '/canvass', '/groups'];
 
 // Google AdSense（示現舎のアカウント）。審査と自動広告のためのタグ。広告の読み込みは

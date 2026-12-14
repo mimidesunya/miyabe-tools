@@ -20,7 +20,7 @@ if ($municipality === null) {
     exit;
 }
 
-// ?r=<記録> があればグループの記録（doc/groups.md 2.8）。仲間でなければここで断る。
+// ?r=<記録> があればグループの記録（doc/groups.md 2.8）。メンバーでなければここで断る。
 $record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/' . $requestSlug . '/?r=' . (string)($_GET['r'] ?? ''));
 $recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
 $switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
@@ -137,7 +137,7 @@ if ($ward !== null) {
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <div id="page-header">
     <?php if ($record !== null): ?>
-      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（仲間だけが見られます）</div>
+      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（メンバーだけが見られます）</div>
     <?php endif; ?>
     <div class="page-links">
       <?php if ($wards !== []): ?>
@@ -214,11 +214,11 @@ if ($ward !== null) {
           style="border:none; background:#f3f4f6; border-radius:6px; padding:6px 10px; cursor:pointer;">閉じる</button>
       </div>
       <div style="padding:14px 16px; font-size:14px; color:#333; line-height:1.7;">
-        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかを仲間と共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
+        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかをメンバーと共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
         <?php if ($record !== null): ?>
-        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループの仲間だけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
+        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループのメンバーだけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
         <?php else: ?>
-        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体の仲間だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体のメンバーだけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
         <?php endif; ?>
         <?php if ($wards !== []): ?>
         <p style="margin-bottom: 1em;">市長の選挙は市全体が、市議会の選挙は区ごとが選挙区です。上の「市全体」を区に切り替えると、その区の掲示場だけを地図・一覧・数に出します。記録は市全体と区で共通です。</p>

@@ -10,7 +10,7 @@
  *
  * POSTはログイン必須、GETは公開（読み取り専用）
  *
- * ?r=<記録>（POST の JSON では record）があればグループの記録（doc/groups.md 2.8）。グループの仲間だけが読み書きできる。
+ * ?r=<記録>（POST の JSON では record）があればグループの記録（doc/groups.md 2.8）。グループのメンバーだけが読み書きできる。
  * 誰でも読める共有の記録では、書いた人の LINE の ID や表示名を返さない（「自分が更新したか」の真偽だけ）。
  */
 
@@ -94,7 +94,7 @@ function get_status(PDO $pdo, string $code, bool $isGroup): array {
         'updated_by_me' => $row && $me !== null && (int)$row['updated_by'] === $me,
     ];
     if ($isGroup) {
-        // グループの記録は仲間どうしなので、書いた人の表示名を返す。
+        // グループの記録はメンバーどうしなので、書いた人の表示名を返す。
         $status['updated_by_name'] = $row ? $row['updated_by_name'] : null;
     }
 
@@ -201,7 +201,7 @@ if ($method === 'GET') {
 if ($method === 'POST') {
     $data = json_input();
     $slug = get_slug($data['slug'] ?? null);
-    // グループの記録は、ログイン・仲間かどうか・自治体を確かめる（だめなら JSON で断る）。
+    // グループの記録は、ログイン・メンバーかどうか・自治体を確かめる（だめなら JSON で断る）。
     $gate = boards_record_gate($data['record'] ?? null, $slug, false);
     $user = poster_boards_current_user();
     if (!$user) { poster_boards_require_login(); /* リダイレクトされる */ }
@@ -234,11 +234,11 @@ if ($method === 'POST') {
         echo json_encode(add_comment($pdo, (int)$uid, $code, $note, $isGroup), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     } elseif ($action === 'move' || $action === 'set_coords' || $action === 'update_info') {
-        // 権限チェック: 位置調整は管理者のみ許可
+        // 権限チェック: 位置調整はサイト管理者のみ許可
         $allowOffset = poster_boards_is_admin(poster_boards_current_user());
         if (!$allowOffset) {
             http_response_code(403);
-            echo json_encode(['error' => '位置を直せるのは管理者だけです'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['error' => '位置を直せるのはサイト管理者だけです'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 

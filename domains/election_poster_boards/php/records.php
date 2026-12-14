@@ -83,7 +83,7 @@ function boards_record_municipality(string $record): string
 }
 
 /**
- * 記録を作る（世話役・管理者。グループが運用中、管理者でなければ 1 グループ 20 まで）。
+ * 記録を作る（管理者・サイト管理者。グループが運用中、サイト管理者でなければ 1 グループ 20 まで）。
  * 規約への同意はあらためて求めない（doc/groups.md 3.6。個人情報が入らないため）。
  */
 function boards_record_create(PDO $groupsPdo, array $group, array $actor, string $municipalitySlug, string $note, ?array $choices = null): string
@@ -110,7 +110,7 @@ function boards_record_create(PDO $groupsPdo, array $group, array $actor, string
     });
 }
 
-/** 記録を消す（世話役・管理者。登録と置き場所を消す。置き場所を消せなければ登録も残す）。 */
+/** 記録を消す（管理者・サイト管理者。登録と置き場所を消す。置き場所を消せなければ登録も残す）。 */
 function boards_record_delete(PDO $groupsPdo, array $group, array $actor, string $record, bool $confirmed): void
 {
     groups_item_delete($groupsPdo, $group, $actor, boards_record_tool(), $record, $confirmed, static function () use ($record): void {
@@ -129,7 +129,7 @@ function boards_record_delete(PDO $groupsPdo, array $group, array $actor, string
     });
 }
 
-/** 自分が使える記録（グループの名前・役割・世話役か付き）。 */
+/** 自分が使える記録（グループの名前・役割・管理者か付き）。 */
 function boards_records_for_user(PDO $groupsPdo, ?array $user): array
 {
     return groups_items_for_user($groupsPdo, $user, 'boards');
@@ -164,7 +164,7 @@ function boards_record_resolve(PDO $groupsPdo, string $record, string $municipal
     if (!groups_can_use($group, $role)) {
         throw new BoardsRecordDenied($group['status'] === 'closed' && in_array($role, ['leader', 'member'], true)
             ? 'この記録のグループはいま閉じています。'
-            : 'この記録は、記録のグループの仲間だけが使えます。仲間に入るには、世話役に招待リンクをもらってください。', 403);
+            : 'この記録は、記録のグループのメンバーだけが使えます。メンバーになるには、管理者に招待リンクをもらってください。', 403);
     }
     $municipality = boards_record_municipality($record);
     if ($municipality === '' || $municipality !== resolve_municipality_slug($municipalitySlug)) {

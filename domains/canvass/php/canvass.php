@@ -4,8 +4,8 @@ declare(strict_types=1);
 // 署名マップ（/canvass/）。署名集めなどで家を 1 軒ずつ回るための地図と記録。
 //
 // - 名簿（Excel）を取り込み、住所ごとに 1 軒としてまとめ、地図にピンを立てる。同じ人は 1 人にまとめる。
-// - 回った結果（状態）とメモを、名簿のグループの仲間（domains/groups、doc/groups.md）と共有する。
-// - 名簿は私人の個人情報なので、グループの仲間にしか見せない。公開の画面・API・検索・GA には出さない。
+// - 回った結果（状態）とメモを、名簿のグループのメンバー（domains/groups、doc/groups.md）と共有する。
+// - 名簿は私人の個人情報なので、グループのメンバーにしか見せない。公開の画面・API・検索・GA には出さない。
 //   名簿の中身は data/canvass/<名簿>/canvass.sqlite、どのグループの名簿かはグループの DB の items（tool = canvass）。
 //   配備では同期しない（サーバーにだけある）。
 // 書き方の決まりと運用は doc/canvass.md。
@@ -15,26 +15,27 @@ require_once __DIR__ . '/xlsx.php';
 
 const CANVASS_PROJECT_PATTERN = '/^[a-z0-9][a-z0-9-]{0,40}$/';
 const CANVASS_TITLE_MAX = GROUPS_NAME_MAX;
-// グループのデータとしての名簿（doc/groups.md 2.5・2.6）。1 グループ 5 つまで（管理者は上限なし）。
+// グループのデータとしての名簿（doc/groups.md 2.5・2.6）。1 グループ 5 つまで（サイト管理者は上限なし）。
 const CANVASS_ROSTER_LIMIT = 5;
 const CANVASS_TOOL = ['key' => 'canvass', 'noun' => '名簿', 'url' => '/canvass/?p=', 'limit' => CANVASS_ROSTER_LIMIT];
 // 1 つの名簿に入れられる人（取り込んだあとに超えるなら、その取り込みを全部取り消す）。
 const CANVASS_PEOPLE_MAX = 20000;
 
-// 1 軒の状態。順番は画面のボタンの並び。色はピンの色。
+// 1 軒の訪問結果。順番は画面のボタンと凡例の並び。色と絵文字は地図の印に出す（掲示場の地図と同じく、色と絵文字の両方で見分ける）。
+// 鍵（unvisited など）は DB に入っているので変えない。名前は 2026-12-14 に今の言葉へ改めた（断られた→お断り、また行く→再訪問、亡くなった→死去）。
 const CANVASS_STATUSES = [
-    'unvisited' => ['label' => '未訪問', 'color' => '#7b8794'],
-    'absent' => ['label' => '不在', 'color' => '#e0a100'],
-    'signed' => ['label' => '署名済み', 'color' => '#1f9d55'],
-    'refused' => ['label' => '断られた', 'color' => '#d64545'],
-    'revisit' => ['label' => 'また行く', 'color' => '#2f6fdb'],
-    'moved' => ['label' => '転居・空き家', 'color' => '#8a4fd1'],
-    'hospital' => ['label' => '入院・施設', 'color' => '#c2588f'],
-    'deceased' => ['label' => '亡くなった', 'color' => '#2b2b2b'],
+    'unvisited' => ['label' => '未訪問', 'emoji' => '', 'color' => '#8a94a0', 'hint' => 'まだ訪問していない'],
+    'absent' => ['label' => '不在', 'emoji' => '🚪', 'color' => '#e0a100', 'hint' => '訪問したが会えなかった'],
+    'signed' => ['label' => '署名済み', 'emoji' => '✅', 'color' => '#1f9d55', 'hint' => '署名をもらえた（すでに署名していた）'],
+    'refused' => ['label' => 'お断り', 'emoji' => '❌', 'color' => '#d64545', 'hint' => '署名を断られた'],
+    'revisit' => ['label' => '再訪問', 'emoji' => '🔁', 'color' => '#2f6fdb', 'hint' => 'もう一度訪問する（約束した・出直す）'],
+    'moved' => ['label' => '転居・空き家', 'emoji' => '🏚️', 'color' => '#8a4fd1', 'hint' => 'もう住んでいない'],
+    'hospital' => ['label' => '入院・施設', 'emoji' => '🏥', 'color' => '#c2588f', 'hint' => '入院中、または施設に入っている'],
+    'deceased' => ['label' => '死去', 'emoji' => '', 'color' => '#2b2b2b', 'hint' => '亡くなっていた'],
 ];
 
 const CANVASS_MEMO_MAX = 2000;
-// 地図から家を足すときの住所と名前の長さの上限。
+// 地図から家を追加するときの住所と名前の長さの上限。
 const CANVASS_ADDRESS_MAX = 200;
 const CANVASS_NAME_MAX = 100;
 
@@ -78,7 +79,7 @@ function canvass_open(string $project): PDO
 function canvass_migrate(PDO $pdo): void
 {
     $statuses = "'" . implode("','", array_keys(CANVASS_STATUSES)) . "'";
-    // 仲間は名簿ごとでなくグループで持つ（doc/groups.md）。古い形の members・requests の表があっても使わない。
+    // メンバーは名簿ごとでなくグループで持つ（doc/groups.md）。古い形の members・requests の表があっても使わない。
     $pdo->exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS households (
         id INTEGER PRIMARY KEY,
@@ -153,7 +154,7 @@ function canvass_roster_find(PDO $groupsPdo, string $slug): ?array
 }
 
 /**
- * 名簿を作る（グループの世話役か管理者。利用規約への同意が要る）。名簿の ID（URL の ?p=）を返す。
+ * 名簿を作る（グループの管理者かサイト管理者。利用規約への同意が要る）。名簿の ID（URL の ?p=）を返す。
  * 住所の頭（例: 大阪府富田林市）は取り込みの前に決めておく。
  */
 function canvass_roster_create(PDO $groupsPdo, array $group, array $actor, string $title, string $prefix, bool $agreed): string
@@ -174,7 +175,7 @@ function canvass_roster_set_title(PDO $groupsPdo, array $group, array $actor, st
 }
 
 /**
- * 名簿を消す（世話役か管理者）。登録と置き場所（フォルダごと）を消す。元に戻せない。
+ * 名簿を消す（管理者かサイト管理者）。登録と置き場所（フォルダごと）を消す。元に戻せない。
  * 開いている名簿の DB の接続は、呼ぶ前に閉じておく（Windows では開いたファイルを消せない）。
  */
 function canvass_roster_delete(PDO $groupsPdo, array $group, array $actor, string $slug, bool $confirmed): void
@@ -200,7 +201,7 @@ function canvass_remove_dir(string $dir): void
 }
 
 /**
- * この人が開ける名簿（グループの名前と役割付き）。管理者は全部。グループごとに並べる。
+ * この人が開ける名簿（グループの名前と役割付き）。サイト管理者は全部。グループごとに並べる。
  * @return list<array{slug: string, title: string, group_slug: string, group_name: string, group_status: string, role: string, can_manage: bool}>
  */
 function canvass_rosters_for_user(PDO $groupsPdo, ?array $user): array
@@ -249,7 +250,7 @@ function canvass_require_login(bool $page, string $returnPath): array
 
 /**
  * 名簿の画面と API の入口の確かめ（doc/groups.md 3.5）。名簿は ?p= で選ぶ。
- * 名簿のグループの仲間（運用中）と管理者だけが通る。設定ができるかは can_manage。
+ * 名簿のグループのメンバー（運用中）とサイト管理者だけが通る。設定ができるかは can_manage。
  * @return array{pdo: PDO, groups: PDO, project: string, roster: array, group: array, user: array, role: string, can_manage: bool}
  */
 function canvass_gate(bool $page, string $returnPath): array
@@ -276,7 +277,7 @@ function canvass_gate(bool $page, string $returnPath): array
     }
     $role = groups_role($groupsPdo, $group, $user);
     if (!groups_can_use($group, $role)) {
-        $fail('この名簿は、名簿のグループの仲間だけが使えます。仲間に入るには、世話役に招待リンクをもらってください。', 403);
+        $fail('この名簿は、名簿のグループのメンバーだけが使えます。メンバーになるには、管理者に招待リンクをもらってください。', 403);
     }
     try {
         $pdo = canvass_open($project);
@@ -669,9 +670,16 @@ function canvass_geocode_pending(PDO $pdo, int $limit, ?callable $fetch = null, 
 
 // ---- 地図と記録 ----
 
-/** 地図に出す全部の家（人つき）。名簿の仲間にだけ返す。 */
-function canvass_list(PDO $pdo): array
+/** 地図に出す全部の家（人つき）。名簿のメンバーにだけ返す。 */
+function canvass_list(PDO $pdo, string $meId = ''): array
 {
+    // 最後に訪問結果を付けたのが自分の家（地図の印に 👤 を付ける）。
+    $mine = [];
+    if ($meId !== '') {
+        $stmt = $pdo->prepare("SELECT household_id FROM history WHERE id IN (SELECT MAX(id) FROM history WHERE kind = 'status' GROUP BY household_id) AND line_user_id = ?");
+        $stmt->execute([$meId]);
+        $mine = array_fill_keys(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)), true);
+    }
     $households = [];
     foreach ($pdo->query('SELECT id, address, lat, lon, geo_status, status, memo, updated_at, added_at FROM households ORDER BY id') as $h) {
         $households[(int)$h['id']] = [
@@ -684,6 +692,7 @@ function canvass_list(PDO $pdo): array
             'm' => mb_substr((string)$h['memo'], 0, 80),
             'u' => (string)($h['updated_at'] ?? ''),
             'ad' => $h['added_at'] !== null,
+            'w' => isset($mine[(int)$h['id']]),
             'p' => [],
         ];
     }
@@ -732,7 +741,7 @@ function canvass_detail_for(PDO $pdo, int $id, array $gate): ?array
 function canvass_set_status(PDO $pdo, int $id, string $status, string $note, array $user): bool
 {
     if (!isset(CANVASS_STATUSES[$status])) {
-        throw new InvalidArgumentException('状態が正しくありません');
+        throw new InvalidArgumentException('訪問結果が正しくありません');
     }
     $note = mb_substr(trim($note), 0, CANVASS_MEMO_MAX);
     $pdo->beginTransaction();
@@ -906,7 +915,7 @@ function canvass_reverse_geocode(float $lat, float $lon, ?callable $fetch = null
     return $city . (in_array($town, ['', '-', '－'], true) ? '' : $town);
 }
 
-/** 地図から足した家を消せる人か。足した人と、名簿の世話役。名簿から取り込んだ家は誰も消せない（名簿ごと消す）。 */
+/** 地図から足した家を消せる人か。足した人と、名簿の管理者。名簿から取り込んだ家は誰も消せない（名簿ごと消す）。 */
 function canvass_can_delete(PDO $pdo, int $id, array $user, bool $canManage): bool
 {
     $stmt = $pdo->prepare('SELECT added_at, added_by_id FROM households WHERE id = ?');
@@ -927,7 +936,7 @@ function canvass_delete_household(PDO $pdo, int $id, array $user, bool $canManag
         return false;
     }
     if (!canvass_can_delete($pdo, $id, $user, $canManage)) {
-        throw new InvalidArgumentException('消せるのは、地図から足した家だけです（足した人と世話役が消せます）');
+        throw new InvalidArgumentException('削除できるのは、地図から追加した家だけです（追加した人と管理者が削除できます）');
     }
     $pdo->prepare('DELETE FROM households WHERE id = ?')->execute([$id]);
     return true;

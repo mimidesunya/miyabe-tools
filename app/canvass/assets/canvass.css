@@ -9,6 +9,9 @@
 
 * { box-sizing: border-box; }
 
+/* display を指定した欄（位置を選ぶ帯など）も、hidden なら出さない。 */
+[hidden] { display: none !important; }
+
 body {
     margin: 0;
     font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif;
@@ -51,7 +54,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     text-decoration: underline;
 }
 
-/* ---- 地図の画面 ---- */
+/* ---- 地図の画面 ----
+   決まり: 下の欄（.panel）はいつも 1 つ。凡例（.legend）はいつも出す。位置を選ぶ間は上に .pick-bar を出す。 */
 
 .canvass-map {
     height: 100vh;
@@ -66,39 +70,56 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     right: 0;
     z-index: 1100;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 6px 8px;
     padding-top: max(6px, env(safe-area-inset-top));
-    background: rgba(255, 255, 255, 0.96);
+    background: rgba(255, 255, 255, 0.97);
     border-bottom: 1px solid var(--line);
 }
 
 .bar h1 {
+    flex: 1 1 auto;
+    min-width: 0;
     margin: 0 4px 0 0;
+    overflow: hidden;
     font-size: 1rem;
     white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
-.bar input[type="search"] {
-    flex: 1 1 12rem;
-    min-width: 0;
-    min-height: 40px;
+.bar button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 42px;
     padding: 6px 10px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
 }
 
-.bar a {
-    color: var(--accent);
-    padding: 8px 4px;
+.bar button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
 }
 
-#gps.active {
+.bar button[aria-expanded="true"], #gps.active {
     background: #1a73e8;
     border-color: #1a73e8;
     color: #fff;
+}
+
+/* 狭い画面では「家を追加」以外は絵文字だけにして、上の帯を 1 段に収める。 */
+@media (max-width: 599px) {
+    .bar .lbl {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+    .bar button { padding: 6px 9px; }
 }
 
 /* 地図の操作ボタンを上の帯の下へ下げる（帯の高さは JS が --bar-h に入れる）。 */
@@ -112,30 +133,46 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     right: 0;
 }
 
-.filters, .results {
+.menu {
     position: fixed;
-    z-index: 1050;
+    z-index: 1250;
     top: calc(var(--bar-h, 56px) + 4px);
-    left: 8px;
     right: 8px;
-    max-width: 30rem;
-    max-height: 60vh;
+    width: min(20rem, calc(100% - 16px));
+    max-height: calc(100% - var(--bar-h, 56px) - 16px);
     overflow: auto;
-    padding: 10px 12px;
+    padding: 6px;
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 10px;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.15);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
 }
 
-.filters fieldset {
-    margin: 0 0 8px;
-    padding: 0;
+.menu > a, .menu > button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
     border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    text-decoration: none;
 }
 
-.filters legend {
-    margin-bottom: 4px;
+.menu > a:hover, .menu > button:hover { background: var(--ground); }
+
+.menu fieldset {
+    margin: 6px 0 0;
+    padding: 8px 10px 2px;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+.menu legend {
+    padding: 0;
     font-weight: 700;
     font-size: 0.9375rem;
 }
@@ -144,50 +181,182 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin: 0 6px 6px 0;
+    margin: 6px 6px 0 0;
     padding: 5px 9px;
     border: 1px solid var(--line);
     border-radius: 999px;
     font-size: 0.9375rem;
 }
 
-.chip small { color: var(--muted); }
-
-.summary {
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
+/* 訪問結果の印（色の丸に絵文字）。凡例・ボタン・検索の結果・使い方で同じもの。 */
+.sw {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    line-height: 1;
 }
 
-.results-head {
+/* 凡例（左下。押すと、その訪問結果の家を出す・隠す）。 */
+.legend {
+    position: fixed;
+    z-index: 1000;
+    left: 8px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    width: min(19rem, calc(100% - 16px));
+    padding: 4px;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+    font-size: 0.9375rem;
+}
+
+.legend-head {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
-}
-
-.results ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.results li button {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 8px;
+    gap: 8px;
     width: 100%;
-    margin-bottom: 4px;
+    min-height: 38px;
+    border: 0;
+    background: none;
+    font-weight: 700;
     text-align: left;
+}
+
+.legend-head small { color: var(--muted); font-weight: 400; }
+.legend-head .caret { margin-left: auto; color: var(--muted); }
+
+.legend-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 0 4px;
+}
+
+.legend-item {
+    display: flex;
     align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 4px 6px;
+    border-color: transparent;
+    background: var(--ground);
+    text-align: left;
 }
 
-.results .r-addr {
-    grid-column: 2;
+.legend-item .lg-label { flex: 1; min-width: 0; font-size: 0.875rem; }
+.legend-item .lg-count { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.legend-item.off { background: #fff; border-color: var(--line); color: var(--muted); }
+.legend-item.off .lg-label { text-decoration: line-through; }
+.legend-item.off .sw { opacity: 0.35; }
+
+.legend-keys {
+    margin: 6px 6px 2px;
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
+.legend .linklike { margin: 2px 6px 4px; font-size: 0.875rem; }
+
+/* スマホで下の欄を開いている間は、凡例を隠す（欄の下に隠れて押せないため）。 */
+@media (max-width: 759px) {
+    .panel-open .legend { display: none; }
+}
+
+/* 地図の家の印（寄ったとき。離れているときは色の点）。 */
+.hm-icon {
+    background: none;
+    border: 0;
+}
+
+.hm {
+    position: relative;
+    width: 30px;
+    height: 30px;
+}
+
+.hm-dot {
+    position: absolute;
+    inset: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #1f2933;
+    border-radius: 50%;
+    font-size: 14px;
+    line-height: 1;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.hm.approx .hm-dot { border: 2px dashed #ffffff; }
+
+.hm-badge {
+    position: absolute;
+    top: -8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border: 1px solid #1f2933;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.hm-me { right: -8px; }
+.hm-memo { left: -8px; }
+
+.hm-icon.selected { z-index: 900 !important; }
+.hm-icon.selected .hm-dot {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #111827;
+}
+
+/* 位置を選んでいる間（canvass.js の startPicking）は、家の印を押せなくし、薄くする。
+   近くの家の印に当たると、選ぶのをやめてその家が開いていた。地図のどこをタップしてもピンが動く。 */
+.picking .hm-icon,
+.picking .leaflet-overlay-pane path.leaflet-interactive {
+    pointer-events: none;
+    opacity: 0.45;
+}
+
+.pick-bar {
+    position: fixed;
+    z-index: 1300;
+    top: calc(var(--bar-h, 56px) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(36rem, calc(100% - 16px));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 12px;
+    background: #fff;
+    border: 2px solid #1a73e8;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
+}
+
+.pick-bar .pick-msg { flex: 1 1 14rem; font-weight: 700; }
+
+.pick-bar button.primary {
+    background: #1a73e8;
+    border-color: #1a73e8;
+    color: #fff;
+    font-weight: 700;
+}
+
+/* 下の欄（スマホは下から、広い画面は右に出す）。 */
 .panel {
     position: fixed;
     z-index: 1200;
@@ -197,7 +366,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     max-height: 70vh;
     overflow: auto;
     padding: 12px 14px;
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
     background: #fff;
     border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0;
@@ -217,29 +386,108 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     }
 }
 
+/* スマホでは、位置を選んでいる間は欄を低くして、地図をタップできる所を広げる。 */
+@media (max-width: 759px) {
+    .picking .panel { max-height: 40vh; }
+}
+
 .panel-head {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px 8px;
 }
 
-.panel .addr {
-    margin: 0;
-    font-weight: 700;
+.panel-head .back {
+    flex-basis: 100%;
+    min-height: 32px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: #1d5fbf;
+    text-align: left;
 }
 
-.panel .geo-note {
-    margin: 4px 0 0;
-    color: #8a5a00;
-    font-size: 0.875rem;
+.panel-title {
+    flex: 1;
+    min-width: 0;
+    margin: 6px 0 0;
+    font-size: 1.0625rem;
 }
 
 .panel .close {
     flex: none;
-    width: 40px;
+    width: 42px;
     font-size: 1.25rem;
     line-height: 1;
 }
+
+.panel .geo-note {
+    margin: 6px 0 0;
+    color: #8a5a00;
+    font-size: 0.875rem;
+}
+
+.panel .muted, .panel .hint {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.panel .count { margin: 10px 0 4px; color: var(--muted); font-size: 0.875rem; }
+
+.panel button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+.panel button.wide { width: 100%; min-height: 48px; }
+
+/* 「📍 地図をタップして位置を選ぶ」を押して、選んでいる間。 */
+.panel button.primary.active {
+    background: #e8f0fe;
+    border: 2px solid #1a73e8;
+    color: #174ea6;
+}
+
+.panel button.danger { border-color: #b42318; color: #b42318; }
+.panel button.danger-solid { background: #b42318; border-color: #b42318; color: #fff; font-weight: 700; }
+.panel button:disabled { opacity: 0.6; cursor: default; }
+
+.field {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+}
+
+textarea.field { min-height: 0; }
+
+.result-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.result-list button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 4px;
+    text-align: left;
+}
+
+.result-list .sw { grid-row: span 2; }
+.result-list .r-name { font-weight: 700; }
+.result-list .r-addr { color: var(--muted); font-size: 0.875rem; }
 
 .people-list {
     list-style: none;
@@ -269,28 +517,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     font-size: 0.8125rem;
 }
 
-.block { margin: 12px 0; }
+.block { margin: 16px 0; }
 
-.block .label {
+.block h3 {
     margin: 0 0 6px;
-    font-weight: 700;
     font-size: 0.9375rem;
+}
+
+.block label.sub {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 0.8125rem;
 }
 
 .status-buttons {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     gap: 6px;
 }
 
-@media (max-width: 380px) {
-    .status-buttons { grid-template-columns: repeat(2, 1fr); }
-}
-
 .status {
-    min-height: 44px;
-    padding: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 46px;
+    padding: 4px 8px;
     border-left: 6px solid var(--c);
+    text-align: left;
     font-size: 0.9375rem;
 }
 
@@ -301,66 +555,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     font-weight: 700;
 }
 
-.note, .memo {
-    width: 100%;
-    margin-top: 6px;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-}
+.status.current .sw { border-color: #fff; }
 
-.memo + button { margin-top: 6px; }
-
-/* 地図から家を足す（app/canvass/assets/canvass.js の openAddForm）。 */
-.panel .added-note {
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
-}
+.block .save { margin-top: 6px; }
 
 .add-form label {
     display: block;
-    margin-top: 12px;
-    font-weight: 600;
+    margin-top: 14px;
+    font-weight: 700;
 }
 
-.add-form .note { font-weight: 400; }
-
-.add-form .hint {
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
-}
+.add-form .field { font-weight: 400; }
 
 .add-form .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 14px;
+    margin-top: 16px;
 }
-
-.panel button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-}
-
-.panel button.danger {
-    border-color: #b42318;
-    color: #b42318;
-}
-
-.panel button:disabled { opacity: 0.6; cursor: default; }
 
 .tools {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-    margin: 8px 0;
+    margin: 12px 0;
 }
 
-.tools a {
+.tools .button {
     display: inline-flex;
     align-items: center;
     min-height: 40px;
@@ -370,6 +592,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     color: #fff;
     text-decoration: none;
 }
+
+.tools.confirm {
+    padding: 10px 12px;
+    border: 2px solid #b42318;
+    border-radius: 10px;
+    background: #fdecec;
+}
+
+.tools.confirm p { flex-basis: 100%; margin: 0; font-weight: 700; }
+
+.history-box summary { cursor: pointer; font-weight: 700; }
 
 .history {
     list-style: none;
@@ -389,46 +622,48 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .h-when, .h-who { color: var(--muted); }
 .h-note { flex-basis: 100%; }
 
-.move-bar {
-    position: fixed;
-    z-index: 1300;
-    left: 8px;
-    right: 8px;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+.help-statuses, .help-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-statuses li {
+    display: grid;
+    grid-template-columns: auto 7rem 1fr;
     align-items: center;
-    padding: 10px 12px;
-    background: #fff;
-    border: 2px solid var(--accent);
-    border-radius: 10px;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 0.9375rem;
 }
 
-.move-bar span { flex: 1 1 12rem; }
-
-/* ピンを置いている間（canvass.js の startPlacing）は、家の印をタップできなくし、薄くする。
-   地図のどこをタップしてもピンが動く。 */
-.placing .leaflet-overlay-pane path.leaflet-interactive {
-    pointer-events: none;
-    opacity: 0.5;
+.help-list li {
+    position: relative;
+    padding: 3px 0 3px 1em;
+    font-size: 0.9375rem;
+    line-height: 1.6;
 }
 
+.help-list li::before { content: "・"; position: absolute; left: 0; }
+
+/* 知らせ（上の帯の下に出す。スマホで下の欄に隠れないように）。 */
 .toast {
     position: fixed;
     z-index: 1400;
+    top: calc(var(--bar-h, 56px) + 8px);
     left: 50%;
-    bottom: 24px;
     transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 24px);
     margin: 0;
-    padding: 8px 14px;
+    padding: 10px 14px;
     border-radius: 8px;
-    background: rgba(31, 41, 51, 0.92);
+    background: rgba(31, 41, 51, 0.94);
     color: #fff;
     font-size: 0.9375rem;
 }
 
-/* ---- 世話役の画面 ---- */
+/* ---- 管理者の画面 ---- */
 
 .canvass-admin main {
     max-width: 46rem;

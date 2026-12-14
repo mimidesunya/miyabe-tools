@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // ログインの入口と、ログインしたあとのポータル。ログインは掲示場の LINE ログインを使い、
-// 管理者の判定は ADMIN_LINE_IDS（doc/domain-boundaries.md の「共有してよいもの」）。
+// サイト管理者の判定は ADMIN_LINE_IDS（doc/domain-boundaries.md の「共有してよいもの」）。
 // 掲示場のユーザー DB には触らない。
 
 require_once dirname(__DIR__, 2) . '/domains/election_poster_boards/php/runtime.php';
@@ -59,7 +59,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
             <p>LINE のアカウントでログインします。検索や閲覧には、ログインは要りません。</p>
         </header>
         <section class="docs-section">
-            <p>ログインすると、選挙ポスター掲示場の作業を記録できます。管理者は、管理用の画面も開けます。</p>
+            <p>ログインすると、選挙ポスター掲示場の作業を記録できます。サイト管理者は、管理用の画面も開けます。</p>
             <p><a class="button login-line" href="/login/?start=1">LINE でログイン</a></p>
             <p class="note">LINE から受け取るのは、表示名とプロフィール画像と、LINE の利用者を見分ける番号だけです。くわしくは<a href="/privacy/#line-login">プライバシーポリシー</a>をご覧ください。</p>
         </section>
@@ -70,7 +70,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
             <?php endif; ?>
             <div>
                 <h1><?php echo $h($name !== '' ? $name : '名前未設定'); ?></h1>
-                <p class="login-state">LINE でログイン中<?php if ($isAdmin): ?><span class="kicker">管理者</span><?php endif; ?></p>
+                <p class="login-state">LINE でログイン中<?php if ($isAdmin): ?><span class="kicker">サイト管理者</span><?php endif; ?></p>
             </div>
         </header>
 
@@ -83,7 +83,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 </li>
                 <li>
                     <a href="/groups/">グループ</a>
-                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。仲間の一覧と、招待リンク（世話役）。' : 'グループを作ると、署名マップや掲示場の記録を、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。メンバーの一覧と、招待リンク（管理者）。' : 'グループを作ると、署名マップや掲示場の記録を、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
                 </li>
 <?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
@@ -92,7 +92,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 </li>
                 <li>
                     <a href="/boards/records.php">選挙ポスター掲示場の記録（グループ）</a>
-                    <span class="note">掲示場の地図に、どこまで貼ったかをグループの仲間だけで記録します。</span>
+                    <span class="note">掲示場の地図に、どこまで貼ったかをグループのメンバーだけで記録します。</span>
                 </li>
 <?php endif; ?>
             </ul>
@@ -100,15 +100,15 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
 
 <?php if ($isAdmin): ?>
         <section class="docs-section">
-            <h2>管理者の画面</h2>
+            <h2>サイト管理者の画面</h2>
             <ul class="login-links">
                 <li>
                     <a href="/gikai-live/recordings/">議会中継の録音</a>
-                    <span class="note">議会の生中継の録音と、その書き起こし・要約。録音は管理者だけが聞けます。</span>
+                    <span class="note">議会の生中継の録音と、その書き起こし・要約。録音はサイト管理者だけが聞けます。</span>
                 </li>
                 <li>
                     <a href="/notes/">調査メモ</a>
-                    <span class="note">下書きの記事も、管理者には一覧と記事の頁に出ます（ほかの人には出ません）。</span>
+                    <span class="note">下書きの記事も、サイト管理者には一覧と記事の頁に出ます（ほかの人には出ません）。</span>
 <?php if ($drafts !== []): ?>
                     <ul>
 <?php foreach ($drafts as $draft): ?>

@@ -471,7 +471,7 @@ function loadAll(skipFitBounds = false) {
 	updateCounts();
 }
 
-// グループの記録が開けなくなった（ログインが切れた・仲間でなくなった・記録が消えた）ときは、一度だけ知らせる。
+// グループの記録が開けなくなった（ログインが切れた・メンバーでなくなった・記録が消えた）ときは、一度だけ知らせる。
 let recordErrorShown = false;
 function showRecordError(err) {
 	if (recordErrorShown) return;

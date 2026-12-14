@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 署名マップの地図の画面。名簿のグループの仲間だけが開ける。?p= が無ければ名簿の一覧（list.php）。
+// 署名マップの地図の画面。名簿のグループのメンバーだけが開ける。?p= が無ければ名簿の一覧（list.php）。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 require_once dirname(__DIR__, 3) . '/lib/site_assets.php';
@@ -42,26 +42,23 @@ $query = '?p=' . rawurlencode($project);
 <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
 <header class="bar">
     <h1><?php echo $h($title); ?></h1>
-    <input type="search" id="search" placeholder="名前・ふりがな・住所で探す" aria-label="名前・ふりがな・住所で探す" autocomplete="off">
-    <button type="button" id="filter-toggle" aria-expanded="false" aria-controls="filters">絞り込み</button>
-    <button type="button" id="gps">現在地</button>
-    <button type="button" id="add-house">家を足す</button>
-    <a href="/canvass/">一覧</a>
-    <?php if ($config['canManage']): ?><a href="/canvass/admin.php<?php echo $h($query); ?>">世話役</a><?php endif; ?>
+    <button type="button" id="search-open" aria-label="検索"><span aria-hidden="true">🔍</span><span class="lbl">検索</span></button>
+    <button type="button" id="gps" aria-label="現在地" aria-pressed="false"><span aria-hidden="true">📍</span><span class="lbl">現在地</span></button>
+    <button type="button" id="add-house" class="primary"><span aria-hidden="true">＋</span>家を追加</button>
+    <button type="button" id="menu-toggle" aria-label="メニュー" aria-expanded="false" aria-controls="menu"><span aria-hidden="true">☰</span><span class="lbl">メニュー</span></button>
 </header>
-<div id="filters" class="filters" hidden>
-    <fieldset>
-        <legend>状態</legend>
-        <div id="status-filters"></div>
-    </fieldset>
-    <fieldset>
-        <legend>どの署名の人か</legend>
+<nav id="menu" class="menu" hidden>
+    <a href="/canvass/">名簿を選ぶ</a>
+    <?php if ($config['canManage']): ?><a href="/canvass/admin.php<?php echo $h($query); ?>">名簿の管理</a><?php endif; ?>
+    <button type="button" id="help-open">使い方</button>
+    <fieldset id="source-box" hidden>
+        <legend>署名の種類で絞り込む</legend>
         <div id="source-filters"></div>
     </fieldset>
-    <p id="summary" class="summary"></p>
-</div>
-<div id="results" class="results" hidden></div>
+</nav>
 <div id="map" aria-label="地図"></div>
+<section id="legend" class="legend" aria-label="凡例"></section>
+<div id="pick-bar" class="pick-bar" role="status" hidden></div>
 <section id="panel" class="panel" hidden aria-live="polite"></section>
 <p id="toast" class="toast" role="status" hidden></p>
 <script id="canvass-config" type="application/json"><?php echo json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?></script>

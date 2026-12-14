@@ -6,7 +6,7 @@
 //   GET /boards/api/query.php?slug=...&min_lat=...&max_lat=...&min_lon=...&max_lon=...&limit=1000
 //   - bbox パラメータが指定された場合、R-Tree を使用してバウンディングボックス内のポイントを返す。
 //   - bbox パラメータがない場合、すべての行を返す（limit まで）。
-//   - r=<記録> があればグループの記録の状態を重ねる（doc/groups.md 2.8。グループの仲間だけ）。
+//   - r=<記録> があればグループの記録の状態を重ねる（doc/groups.md 2.8。グループのメンバーだけ）。
 //   - ku=<区> があればその区の掲示場だけ（川崎市など。poster_boards_wards）。
 //   - 書いた人は「自分か」（mine）だけ返す。LINE の ID は返さない。
 

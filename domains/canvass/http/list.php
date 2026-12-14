@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 署名マップの名簿の一覧（/canvass/）。自分のグループの名簿を出し、世話役には「名簿を作る」欄を出す。
+// 署名マップの名簿の一覧（/canvass/）。自分のグループの名簿を出し、管理者には「名簿を作る」欄を出す。
 // index.php から ?p= が無いときに読む。
 
 require_once dirname(__DIR__) . '/php/canvass.php';
@@ -42,7 +42,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $rosters = canvass_rosters_for_user($groupsPdo, $user);
 $myGroups = groups_for_user($groupsPdo, $user);
 $isAdmin = poster_boards_is_admin($user);
-// 名簿を作れるグループ（運用中で、自分が世話役。管理者は全部の運用中のグループ）と、いまの名簿の数。
+// 名簿を作れるグループ（運用中で、自分が管理者。サイト管理者は全部の運用中のグループ）と、いまの名簿の数。
 $manageable = [];
 foreach ($myGroups as $g) {
     if ($g['status'] === 'active' && groups_can_manage($g, (string)$g['role'])) {
@@ -67,17 +67,17 @@ $csrf = canvass_csrf_token();
     <h1>署名マップ</h1>
     <?php if ($error !== ''): ?><p class="error"><?php echo $h($error); ?></p><?php endif; ?>
     <section>
-        <h2>名簿</h2>
+        <h2>名簿を選ぶ</h2>
         <?php if ($rosters === []): ?>
-            <p>開ける名簿はまだありません。<?php echo $manageable !== [] ? '下で名簿を作ってください。' : ($myGroups === []
-                ? '名簿を使うには、名簿のグループの世話役から招待リンクをもらって開くか、自分で<a href="/groups/">グループを作って</a>ください（作った人が世話役になり、名簿を作れます）。'
-                : '名簿はグループの世話役が作ります。'); ?></p>
+            <p>使える名簿はまだありません。<?php echo $manageable !== [] ? '下で名簿を作ってください。' : ($myGroups === []
+                ? '名簿を使うには、名簿のグループの管理者から招待リンクをもらって開くか、自分で<a href="/groups/">グループを作って</a>ください（作った人が管理者になり、名簿を作れます）。'
+                : '名簿はグループの管理者が作ります。'); ?></p>
         <?php else: ?>
             <ul class="people">
                 <?php foreach ($rosters as $r): ?>
                     <li><a href="/canvass/?p=<?php echo $h($r['slug']); ?>"><?php echo $h($r['title']); ?></a>
                         <small><?php echo $h($r['group_name']); ?><?php echo $r['group_status'] === 'closed' ? '（閉じています）' : ''; ?></small>
-                        <?php if ($r['can_manage']): ?><a href="/canvass/admin.php?p=<?php echo $h($r['slug']); ?>">世話役の画面</a><?php endif; ?></li>
+                        <?php if ($r['can_manage']): ?><a href="/canvass/admin.php?p=<?php echo $h($r['slug']); ?>">名簿の管理</a><?php endif; ?></li>
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
@@ -85,8 +85,8 @@ $csrf = canvass_csrf_token();
     <?php if ($manageable !== []): ?>
         <section>
             <h2>名簿を作る</h2>
-            <p>作ったら、世話役の画面で Excel を取り込みます。名簿はグループの仲間全員が使えます。
-                名簿は 1 グループ <?php echo CANVASS_ROSTER_LIMIT; ?> つまで<?php echo $isAdmin ? '（管理者は上限なし）' : ''; ?>、1 つの名簿に <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです。</p>
+            <p>作ったら、「名簿の管理」で Excel を取り込みます。名簿はグループのメンバー全員が使えます。
+                名簿は 1 グループ <?php echo CANVASS_ROSTER_LIMIT; ?> つまで<?php echo $isAdmin ? '（サイト管理者は上限なし）' : ''; ?>、1 つの名簿に <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです。</p>
             <form method="post" class="settings">
                 <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
                 <?php if (count($manageable) === 1): ?>
@@ -98,14 +98,14 @@ $csrf = canvass_csrf_token();
                     </select></label>
                 <?php endif; ?>
                 <label>名簿の名前（例: 富田林 直接請求の署名の訪問） <input name="title" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
-                <label>住所の頭（名簿の住所に市町村が無いときに付ける。例: 大阪府富田林市） <input name="prefix" maxlength="30"></label>
+                <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 大阪府富田林市） <input name="prefix" maxlength="30"></label>
                 <p class="note">名簿に載せてよいのは、手に入れることと、訪問などの目的で使うことが法令で許されている名簿だけです。名簿はグループの目的のためだけに使い、ほかへ渡さないでください。</p>
                 <label class="check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo $h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>を読んで、同意します</span></label>
-                <button type="submit">作る</button>
+                <button type="submit">名簿を作る</button>
             </form>
         </section>
     <?php endif; ?>
-    <p><a href="/groups/">グループ</a>　<a href="/login/">ログインの画面</a></p>
+    <p><a href="/groups/">グループ</a>　<a href="/login/">ログイン</a></p>
 </main>
 </body>
 </html>

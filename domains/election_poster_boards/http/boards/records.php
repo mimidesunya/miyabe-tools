@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 選挙ポスター掲示場の記録の画面（/boards/records.php）。自分のグループの記録の一覧と、世話役が記録を作る・消す。
+// 選挙ポスター掲示場の記録の画面（/boards/records.php）。自分のグループの記録の一覧と、管理者が記録を作る・消す。
 // 仕様と状態遷移は doc/groups.md 2.8・3.5〜3.7。画面の枠はグループの画面と同じ。
 
 require_once dirname(__DIR__, 2) . '/php/records.php';
@@ -74,7 +74,7 @@ ob_start();
 ?>
 <header class="docs-hero">
     <h1>選挙ポスター掲示場の記録</h1>
-    <p>掲示場の地図に、どこまで貼ったかをグループの仲間だけで記録します。グループの記録は、ほかのグループや<a href="/boards/">共有の記録</a>（誰でも見られる記録）とは別に残ります。</p>
+    <p>掲示場の地図に、どこまで貼ったかをグループのメンバーだけで記録します。グループの記録は、ほかのグループや<a href="/boards/">共有の記録</a>（誰でも見られる記録）とは別に残ります。</p>
 </header>
 <?php if ($notice !== ''): ?><p class="groups-notice" role="status"><?php echo groups_h($notice); ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p class="groups-error" role="alert"><?php echo groups_h($error); ?></p><?php endif; ?>
@@ -82,7 +82,7 @@ ob_start();
 <section class="docs-section">
     <h2>使える記録</h2>
     <?php if ($records === []): ?>
-        <p>まだありません。<?php echo $manageable === [] ? 'グループの世話役が記録を作ると、仲間はここから開けます。' : '下で作ってください。'; ?></p>
+        <p>まだありません。<?php echo $manageable === [] ? 'グループの管理者が記録を作ると、メンバーはここから開けます。' : '下で作ってください。'; ?></p>
     <?php else: ?>
         <ul class="groups-list">
             <?php foreach ($records as $r): ?>
@@ -106,10 +106,10 @@ ob_start();
 <section class="docs-section">
     <h2>記録を作る</h2>
     <?php if ($manageable === []): ?>
-        <p>記録を作れるのは、グループの世話役です。<a href="/groups/">グループ</a>を作ると、作った人が世話役になります。仲間に入るには、世話役から招待リンクをもらってください。</p>
+        <p>記録を作れるのは、グループの管理者です。<a href="/groups/">グループ</a>を作ると、作った人が管理者になります。メンバーになるには、管理者から招待リンクをもらってください。</p>
     <?php else: ?>
-        <p>自治体を選んで作ります。作った記録は、そのグループの仲間だけが見て、書けます。
-            1 つのグループで <?php echo BOARDS_RECORD_LIMIT; ?> 件まで作れます<?php echo $isAdmin ? '（管理者は上限なし）' : ''; ?>。選べるのは、掲示場の一覧がある自治体だけです。</p>
+        <p>自治体を選んで作ります。作った記録は、そのグループのメンバーだけが見て、書けます。
+            1 つのグループで <?php echo BOARDS_RECORD_LIMIT; ?> 件まで作れます<?php echo $isAdmin ? '（サイト管理者は上限なし）' : ''; ?>。選べるのは、掲示場の一覧がある自治体だけです。</p>
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('create'); ?>
             <label class="field"><span>グループ</span><select name="group" required>
@@ -125,7 +125,7 @@ ob_start();
             <label class="field"><span>添え書き（なくてもよい。例: 2027年4月 市議選）</span><input type="text" name="note" maxlength="<?php echo BOARDS_RECORD_NOTE_MAX; ?>"></label>
             <button class="button" type="submit">記録を作る</button>
         </form>
-        <p class="note">仲間を呼ぶには、<a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか QR コードを見せてください。</p>
+        <p class="note">メンバーを呼ぶには、<a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか QR コードを見せてください。</p>
     <?php endif; ?>
 </section>
 <script>

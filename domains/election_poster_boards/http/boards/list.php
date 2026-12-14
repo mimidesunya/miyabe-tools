@@ -15,7 +15,7 @@ $slug = get_slug();
 $requestSlug = municipality_public_slug($slug);
 $municipality = poster_boards_municipality_entry($slug);
 $municipalityName = (string)($municipality['name'] ?? $slug);
-// &r=<記録> があればグループの記録の一覧（doc/groups.md 2.8）。仲間でなければここで断る。
+// &r=<記録> があればグループの記録の一覧（doc/groups.md 2.8）。メンバーでなければここで断る。
 $record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/records.php');
 $recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
 $switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
@@ -242,7 +242,7 @@ $statusLabels = [
     <div class="header">
         <div>
             <h1>掲示場の一覧</h1>
-            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。仲間だけが見られます）<?php endif; ?></div>
+            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。メンバーだけが見られます）<?php endif; ?></div>
         </div>
         <div class="header-links">
             <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?> 件</span>

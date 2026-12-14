@@ -29,7 +29,7 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 
 ## 3. グループと署名マップ
 
-団体ごとの仲間（グループ）と、その仲間だけで使う署名マップ。私人の個人情報を扱うので、
+団体ごとのメンバー（グループ）と、そのメンバーだけで使う署名マップ。私人の個人情報を扱うので、
 公開の画面・API・MCP・検索・GA には出さない。仕様は `doc/groups.md` と `doc/canvass.md`。
 
 主な配置:
@@ -38,7 +38,7 @@ Miyabe Tools は、同じ自治体識別子を使う二つの独立領域を同�
 - 署名マップ: `domains/canvass/`（グループを使う）、公開URLアダプター `app/canvass/`、実行時データ `data/canvass/`
 - 選挙ポスター掲示場のグループの記録: `domains/election_poster_boards/php/records.php`（グループを使う）、画面 `/boards/records.php`、
   実行時データ `data/boards/records/<記録>/tasks.sqlite`（配備で同期しない・2770）。地図と一覧は `?r=` のときだけ記録を使う
-- 招待の QR: `lib/qr.php`（外の QR サービスは使わない）。招待の欄は `domains/groups/php/invite_share.php` で、グループの画面と名簿の世話役の画面が使う
+- 招待の QR: `lib/qr.php`（外の QR サービスは使わない）。招待の欄は `domains/groups/php/invite_share.php` で、グループの画面と名簿の管理者の画面が使う
 - 案内の頁: `app/team/`（ログインなし・検索に載せる。道具のコードは読み込まない）
 
 選挙ポスター掲示場はグループを使う（`doc/groups.md` の 2.8）。グループから掲示場・署名マップへの依存は持たない

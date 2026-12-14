@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 
-// 署名マップの API。名簿の仲間（承認された人）だけが使える。
+// 署名マップの API。名簿のメンバー（承認された人）だけが使える。
 //   GET  ?p=名簿&action=list            地図に出す全部の家と人、状態ごとの軒数
 //   GET  ?p=名簿&action=detail&id=家    1 軒の詳しいことと履歴
 //   GET  ?p=名簿&action=reverse&lat=&lon=  地図で置いた位置の住所（町名まで。「家を足す」の欄に入れる）
 //   POST JSON {action: status|memo|move, id, ...}  ヘッダー X-CSRF-Token が要る
-//   POST JSON {action: add, address, name, kana, lat?, lon?}  地図から家を足す（仲間なら誰でも）
-//   POST JSON {action: delete, id}  地図から足した家を消す（足した人と世話役）
+//   POST JSON {action: add, address, name, kana, lat?, lon?}  地図から家を足す（メンバーなら誰でも）
+//   POST JSON {action: delete, id}  地図から足した家を消す（足した人と管理者）
 
 require_once dirname(__DIR__) . '/php/canvass.php';
 
@@ -19,7 +19,7 @@ if ($method === 'GET') {
     $action = (string)($_GET['action'] ?? 'list');
     if ($action === 'list') {
         canvass_json([
-            'households' => canvass_list($pdo),
+            'households' => canvass_list($pdo, (string)($gate['user']['id'] ?? '')),
             'summary' => canvass_summary($pdo),
         ]);
     }

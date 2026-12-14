@@ -48,13 +48,13 @@ function refused(callable $fn, int $status, string $needle = ''): bool
 }
 
 $adminIds = load_config()['ADMIN_LINE_IDS'] ?? [];
-$admin = ['id' => (string)($adminIds[0] ?? ''), 'name' => '管理者'];
+$admin = ['id' => (string)($adminIds[0] ?? ''), 'name' => 'サイト管理者'];
 if ($admin['id'] === '') {
     fwrite(STDERR, "FAIL: 試験には data/config.json か data/config.example.json の ADMIN_LINE_IDS が要ります\n");
     exit(1);
 }
-$leader = ['id' => 'U-leader', 'name' => '世話役'];
-$member = ['id' => 'U-member', 'name' => '仲間'];
+$leader = ['id' => 'U-leader', 'name' => '管理者'];
+$member = ['id' => 'U-member', 'name' => 'メンバー'];
 $outsider = ['id' => 'U-outsider', 'name' => '関係ない人'];
 $kawasaki = '14130-kawasaki-shi';
 $choices = [$kawasaki => '川崎市', '13212-hino-shi' => '日野市'];
@@ -66,13 +66,13 @@ groups_accept_invite($pdo, $inv['token'], $member);
 $g = groups_find_by_id($pdo, (int)$g['id']);
 
 // ---- 3.6 記録を作る ----
-check('仲間は記録を作れない', denied(fn() => boards_record_create($pdo, $g, $member, $kawasaki, '', $choices), '世話役'));
+check('メンバーは記録を作れない', denied(fn() => boards_record_create($pdo, $g, $member, $kawasaki, '', $choices), '管理者'));
 check('グループの外の人は作れない', denied(fn() => boards_record_create($pdo, $g, $outsider, $kawasaki, '', $choices)));
 check('掲示場の一覧が無い自治体は選べない', denied(fn() => boards_record_create($pdo, $g, $leader, '27214-tondabayashi-shi', '', $choices), '自治体'));
 check('添え書きは 40 字まで', denied(fn() => boards_record_create($pdo, $g, $leader, $kawasaki, str_repeat('あ', 41), $choices), '40'));
 $r1 = boards_record_create($pdo, $g, $leader, $kawasaki, ' 2027年4月　市議選 ', $choices);
 $item = groups_item_find($pdo, 'boards', $r1);
-check('世話役が作れる（規約の同意はあらためて求めない）', $item !== null && preg_match(GROUPS_SLUG_PATTERN, $r1) === 1);
+check('管理者が作れる（規約の同意はあらためて求めない）', $item !== null && preg_match(GROUPS_SLUG_PATTERN, $r1) === 1);
 check('題名は自治体の名前と添え書き（空白はまとめる）', $item['title'] === '川崎市 2027年4月 市議選');
 check('開く URL は自治体の地図に ?r=', $item['url'] === '/boards/' . $kawasaki . '/?r=' . $r1 && $item['noun'] === '掲示場の記録');
 check('記録の DB を MIYABE_BOARDS_RECORDS_DIR の下に作る', is_file($tmp . DIRECTORY_SEPARATOR . 'records' . DIRECTORY_SEPARATOR . $r1 . DIRECTORY_SEPARATOR . 'tasks.sqlite'));
@@ -95,26 +95,26 @@ check('作ったことをグループの記録に残す', ($events[0]['kind'] ??
 $r2 = boards_record_create($pdo, $g, $leader, '13212-hino-shi', '', $choices);
 check('添え書きが無ければ自治体の名前だけ', groups_item_find($pdo, 'boards', $r2)['title'] === '日野市');
 
-// 上限（1 グループ 20 件。管理者は上限なし）
+// 上限（1 グループ 20 件。サイト管理者は上限なし）
 for ($i = 3; $i <= BOARDS_RECORD_LIMIT; $i++) {
     boards_record_create($pdo, $g, $leader, $kawasaki, '予備 ' . $i, $choices);
 }
-check('世話役は 20 件まで作れる', count(groups_items($pdo, (int)$g['id'], 'boards')) === BOARDS_RECORD_LIMIT);
+check('管理者は 20 件まで作れる', count(groups_items($pdo, (int)$g['id'], 'boards')) === BOARDS_RECORD_LIMIT);
 check('21 件目は作れない（言葉は「件」）', denied(fn() => boards_record_create($pdo, $g, $leader, $kawasaki, '', $choices), '20 件まで'));
-$rAdmin = boards_record_create($pdo, $g, $admin, $kawasaki, '管理者の分', $choices);
-check('管理者は上限を超えて作れる', count(groups_items($pdo, (int)$g['id'], 'boards')) === BOARDS_RECORD_LIMIT + 1);
+$rAdmin = boards_record_create($pdo, $g, $admin, $kawasaki, 'サイト管理者の分', $choices);
+check('サイト管理者は上限を超えて作れる', count(groups_items($pdo, (int)$g['id'], 'boards')) === BOARDS_RECORD_LIMIT + 1);
 check('名簿の上限と記録の上限は別に数える', canvass_roster_create($pdo, $g, $leader, '名簿', '', true) !== '');
-check('一覧: 仲間にも見える', count(boards_records_for_user($pdo, $member)) === BOARDS_RECORD_LIMIT + 1);
+check('一覧: メンバーにも見える', count(boards_records_for_user($pdo, $member)) === BOARDS_RECORD_LIMIT + 1);
 check('一覧: 外の人には見えない', boards_records_for_user($pdo, $outsider) === []);
-check('一覧: 世話役は消せる・仲間は消せない', boards_records_for_user($pdo, $leader)[0]['can_manage'] === true && boards_records_for_user($pdo, $member)[0]['can_manage'] === false);
+check('一覧: 管理者は消せる・メンバーは消せない', boards_records_for_user($pdo, $leader)[0]['can_manage'] === true && boards_records_for_user($pdo, $member)[0]['can_manage'] === false);
 
 // ---- 3.5 記録を開けるか ----
-check('世話役は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $leader)['role'] === 'leader');
+check('管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $leader)['role'] === 'leader');
 $ctx = boards_record_resolve($pdo, $r1, $kawasaki, $member);
-check('仲間は開ける（書く DB は記録の DB）', $ctx['role'] === 'member' && $ctx['tasks_path'] === boards_record_db_path($r1) && $ctx['can_manage'] === false);
-check('管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['can_manage'] === true);
+check('メンバーは開ける（書く DB は記録の DB）', $ctx['role'] === 'member' && $ctx['tasks_path'] === boards_record_db_path($r1) && $ctx['can_manage'] === false);
+check('サイト管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['can_manage'] === true);
 check('ログインしていなければ 401', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, null), 401));
-check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, '仲間だけ'));
+check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, 'メンバーだけ'));
 check('形の違う ID は 404', refused(fn() => boards_record_resolve($pdo, '../etc', $kawasaki, $leader), 404));
 check('無い記録は 404', refused(fn() => boards_record_resolve($pdo, 'zzzzzzzzzz', $kawasaki, $leader), 404, '見つかりません'));
 check('URL の自治体を書き換えても開けない（3.7）', refused(fn() => boards_record_resolve($pdo, $r1, '13212-hino-shi', $leader), 404, '自治体が違います'));
@@ -124,11 +124,11 @@ check('r の読み取り: 無ければ共有の記録（null）・形が違え�
 // 閉じたグループ
 groups_close($pdo, $g, $admin);
 $g = groups_find_by_id($pdo, (int)$g['id']);
-check('閉じたグループ: 仲間は開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $member), 403, '閉じています'));
-check('閉じたグループ: 世話役も開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $leader), 403));
-check('閉じたグループ: 管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['role'] === 'admin');
-check('閉じたグループ: 世話役は記録を作れない', denied(fn() => boards_record_create($pdo, $g, $leader, $kawasaki, '', $choices)));
-check('閉じたグループ: 世話役は記録を消せない', denied(fn() => boards_record_delete($pdo, $g, $leader, $r2, true)));
+check('閉じたグループ: メンバーは開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $member), 403, '閉じています'));
+check('閉じたグループ: 管理者も開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $leader), 403));
+check('閉じたグループ: サイト管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['role'] === 'admin');
+check('閉じたグループ: 管理者は記録を作れない', denied(fn() => boards_record_create($pdo, $g, $leader, $kawasaki, '', $choices)));
+check('閉じたグループ: 管理者は記録を消せない', denied(fn() => boards_record_delete($pdo, $g, $leader, $r2, true)));
 groups_reopen($pdo, $g, $admin);
 $g = groups_find_by_id($pdo, (int)$g['id']);
 

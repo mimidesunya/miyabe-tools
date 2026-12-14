@@ -118,7 +118,7 @@ $_SESSION['user'] = [
     'avatar' => $picture,
 ];
 
-// ログインのポータル（/login/）や管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
+// ログインのポータル（/login/）やサイト管理者だけの画面（議会中継の録音）から来たときは、そこへ戻す。戻り先は決まった道だけにする。
 $returnPath = (string)($_SESSION['login_return_path'] ?? '');
 unset($_SESSION['login_return_path']);
 // 署名マップ（/canvass/）は名簿（?p=）付きでも戻す（形は domains/canvass の canvass_is_return_path と同じ）。

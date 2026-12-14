@@ -112,6 +112,13 @@ check('日本の外の位置は受け付けない', $threw);
 $list = canvass_list($pdo);
 check('地図の一覧に人と出どころが付く', count($list) === 3 && count($list[0]['p']) === 3 && $list[0]['p'][0]['src'] === ['政活費', '政活費冨病退職金']);
 check('生年月日が読めない人は元の文字を一覧に出す', in_array('', array_column(array_merge(...array_column($list, 'p')), 'b'), true));
+// 👤（最後に訪問結果を付けたのが自分）。メモや位置の修正では変わらず、ほかの人が結果を付けたら外れる。
+$mineOf = static fn(string $me): array => array_column(array_filter(canvass_list($pdo, $me), static fn(array $h): bool => $h['w']), 'id');
+$other = ['id' => 'U-test-2', 'name' => '別の人'];
+canvass_set_memo($pdo, $hid, '別の人のメモ', $other);
+check('最後に訪問結果を付けた人の家に 👤 の印', $mineOf('U-test-1') === [$hid] && $mineOf('U-test-2') === [] && $mineOf('') === []);
+canvass_set_status($pdo, $hid, 'revisit', '', $other);
+check('ほかの人が訪問結果を付けたら、その人の家になる', $mineOf('U-test-1') === [] && $mineOf('U-test-2') === [$hid]);
 
 // ---- 位置 ----
 $calls = [];
@@ -203,9 +210,9 @@ check('位置から住所: 政令市の区は市の名前まで', canvass_revers
 check('位置から住所: 町名が無ければ市区町村だけ', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{"muniCd":"27214","lv01Nm":"－"}}')) === '大阪府富田林市');
 check('位置から住所: 分からなければ空', canvass_reverse_geocode(34.48, 135.6, $reverse('{"results":{}}')) === '' && canvass_reverse_geocode(34.48, 135.6, static fn(string $u): ?string => null) === '');
 
-check('消せるのは足した人と世話役', canvass_can_delete($pdo, $placed['id'], $walker, false) && !canvass_can_delete($pdo, $placed['id'], $other, false)
+check('消せるのは足した人と管理者', canvass_can_delete($pdo, $placed['id'], $walker, false) && !canvass_can_delete($pdo, $placed['id'], $other, false)
     && canvass_can_delete($pdo, $placed['id'], $other, true));
-check('名簿から取り込んだ家は世話役でも消せない', !canvass_can_delete($pdo, $same['id'], $walker, true));
+check('名簿から取り込んだ家は管理者でも消せない', !canvass_can_delete($pdo, $same['id'], $walker, true));
 $threw = false;
 try {
     canvass_delete_household($pdo, $same['id'], $walker, true);
@@ -241,21 +248,48 @@ check('API で家を足し、消せる', str_contains($api, "\$action === 'add'"
 // 直した JavaScript や CSS がブラウザに届かない（2026-12-14、「家を足す」が動かなかった）。
 $assetPages = ['domains/canvass/http/index.php', 'domains/canvass/http/admin.php', 'domains/canvass/http/list.php', 'domains/groups/http/layout.php'];
 // ピンを置いている間に近くの家の印をタップすると、置くのをやめてその家が開いていた（2026-12-14）。
-check('ピンを置いている間は家の印をタップできない', str_contains($js, "document.body.classList.add('placing')") && str_contains($js, "document.body.classList.remove('placing')")
-    && str_contains($js, 'if (!state.moving) openPanel(h.id)')
-    && str_contains((string)file_get_contents($root . '/app/canvass/assets/canvass.css'), ".placing .leaflet-overlay-pane path.leaflet-interactive {\n    pointer-events: none;"));
+check('位置を選んでいる間は家の印を押せない', str_contains($js, "document.body.classList.add('picking')") && str_contains($js, "document.body.classList.remove('picking')")
+    && str_contains($js, "marker.on('click', function () { if (!state.pick) openHouse(h.id); })")
+    && str_contains((string)file_get_contents($root . '/app/canvass/assets/canvass.css'), ".picking .hm-icon,\n.picking .leaflet-overlay-pane path.leaflet-interactive {\n    pointer-events: none;"));
 check('署名マップとグループの画面は、版の番号を site_asset_url で付ける', array_filter($assetPages, static fn(string $f): bool =>
     str_contains((string)file_get_contents($root . '/' . $f), "/app/") || !str_contains((string)file_get_contents($root . '/' . $f), 'site_asset_url(')) === []
     && str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), "site_asset_url('canvass/assets/canvass.js')"));
-// 「家を足す」はまず地図にピンを置くモードにし、住所は置いた位置から入れる（2026-12-14、住所を先に求めて置くモードに入れなかった）。
-check('「家を足す」は先にピンを置き、住所は位置から入れる', str_contains($js, "addEventListener('click', startAdding)") && str_contains($js, "startPlacing(null, placeMessage, '次へ'")
-    && str_contains($js, "'action=reverse&lat='") && str_contains($api, "\$action === 'reverse'"));
-check('地図に「家を足す」ボタン', str_contains((string)file_get_contents($root . '/domains/canvass/http/index.php'), 'id="add-house">家を足す</button>')
-    && str_contains($js, "action: 'add'") && str_contains($js, "action: 'delete'") && str_contains($js, 'detail.can_delete'));
+// 「家を足す」は欄を開き、「地図で位置を選んで足す」で地図をタップすると、ピンが立って住所が入る（2026-12-14、ユーザーの求めた流れ）。
+// 地図の画面の決まり（2026-12-14 に作り直した）。下の欄はいつも 1 つ、凡例はいつも出す、位置を選ぶ仕組みは 1 つ。
+$indexPhp = (string)file_get_contents($root . '/domains/canvass/http/index.php');
+check('地図の画面に、検索・現在地・家を追加・メニュー・凡例・位置を選ぶ帯がある', str_contains($indexPhp, 'id="add-house" class="primary"><span aria-hidden="true">＋</span>家を追加</button>')
+    && str_contains($indexPhp, 'id="search-open"') && str_contains($indexPhp, 'id="menu-toggle"') && str_contains($indexPhp, 'id="legend"')
+    && str_contains($indexPhp, 'id="pick-bar"') && str_contains($indexPhp, '>名簿の管理</a>') && !str_contains($indexPhp, 'id="results"'));
+check('下の欄はいつも 1 つ（開くときに、位置を選ぶのとメニューを片付ける）', preg_match("/function showPanel\(view, build\) \{\n\s+stopPicking\(\);\n\s+closeMenu\(\);/", $js) === 1
+    && substr_count($js, 'showPanel({ mode: ') === 5);
+check('「家を追加」は欄から地図をタップして選び、住所は位置から入れる', str_contains($js, "$('add-house').addEventListener('click', openAdd)")
+    && str_contains($js, "text: '📍 地図をタップして位置を選ぶ'") && str_contains($js, 'onTap: lookUp')
+    && str_contains($js, 'if (state.pick) placePin(e.latlng);') && str_contains($js, "'action=reverse&lat='") && str_contains($api, "\$action === 'reverse'"));
+check('位置の修正も同じ仕組み（欄は出したまま）', str_contains($js, "function startMove(h) {\n        startPicking({") && !str_contains($js, 'move-bar'));
+check('家の追加・削除（削除の確認は欄の中）', str_contains($js, "action: 'add'") && str_contains($js, "action: 'delete'") && str_contains($js, 'detail.can_delete')
+    && !str_contains($js, 'window.confirm'));
+check('訪問結果は全部、名前・絵文字・色・説明を持つ', array_filter(CANVASS_STATUSES, static fn(array $s): bool =>
+    !isset($s['label'], $s['emoji'], $s['color'], $s['hint']) || $s['hint'] === '') === []
+    && array_column(CANVASS_STATUSES, 'label') === ['未訪問', '不在', '署名済み', 'お断り', '再訪問', '転居・空き家', '入院・施設', '死去']);
+// 画面の言葉は今のアプリで普通に使う日本語にする（2026-12-14、ユーザーの求め）。古い言い回しを戻さない。
+$canvassScreens = ['app/canvass/assets/canvass.js', 'domains/canvass/http/index.php', 'domains/canvass/http/admin.php', 'domains/canvass/http/list.php'];
+$oldWords = ['家を足', '人を足', 'として足', '覚え', '割り出', '住所の頭', '回った', 'ひとこと', '世話役', '仲間', 'を消す', 'を消し', '断られた', 'また行く'];
+$stale = [];
+foreach ($canvassScreens as $f) {
+    foreach ($oldWords as $w) {
+        if (str_contains((string)file_get_contents($root . '/' . $f), $w)) {
+            $stale[] = $f . ': ' . $w;
+        }
+    }
+}
+check('署名マップの画面に古い言い回しが無い', $stale === []);
+if ($stale !== []) {
+    echo implode("\n", $stale), "\n";
+}
 
 // ---- 名簿とグループ（doc/groups.md 3.5・3.6） ----
 $groupsPdo = groups_open();
-$admin = ['id' => (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? ''), 'name' => '管理者'];
+$admin = ['id' => (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? ''), 'name' => 'サイト管理者'];
 $leader = ['id' => 'U-leader', 'name' => '中山'];
 $member = ['id' => 'U-member', 'name' => '田中'];
 $outsider = ['id' => 'U-outsider', 'name' => '関係ない人'];
@@ -269,47 +303,47 @@ $deniedWith = static function (callable $fn, string $needle): bool {
     }
     return false;
 };
-check('名簿を作れるのはグループの世話役と管理者（仲間・ほかの人は ×）',
-    $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $member, '名簿', '', true), '世話役')
-    && $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $outsider, '名簿', '', true), '世話役'));
+check('名簿を作れるのはグループの管理者とサイト管理者（メンバー・ほかの人は ×）',
+    $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $member, '名簿', '', true), '管理者')
+    && $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $outsider, '名簿', '', true), '管理者'));
 check('名簿の名前は空にできない', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '  ', '', true), '名簿の名前'));
 check('利用規約に同意しなければ名簿を作れない', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '名簿', '', false), '利用規約'));
 $slug = canvass_roster_create($groupsPdo, $group, $leader, '富田林　直接請求の訪問', '大阪府富田林市', true);
-check('世話役が名簿を作る（ID は 10 字、グループのデータとして登録される）', preg_match('/^[a-z0-9]{10}$/', $slug) === 1
+check('管理者が名簿を作る（ID は 10 字、グループのデータとして登録される）', preg_match('/^[a-z0-9]{10}$/', $slug) === 1
     && (int)canvass_roster_find($groupsPdo, $slug)['group_id'] === (int)$group['id'] && canvass_roster_find($groupsPdo, $slug)['title'] === '富田林 直接請求の訪問'
     && canvass_roster_find($groupsPdo, $slug)['url'] === '/canvass/?p=' . $slug);
 check('住所の頭は名簿の設定に入る', canvass_meta(canvass_open($slug), 'prefix') === '大阪府富田林市');
 $list = canvass_rosters_for_user($groupsPdo, $member);
-check('仲間には名簿が見え、設定はできない', count($list) === 1 && $list[0]['slug'] === $slug && $list[0]['group_name'] === '南河内オンブズマン' && $list[0]['can_manage'] === false);
-check('世話役は設定できる', canvass_rosters_for_user($groupsPdo, $leader)[0]['can_manage'] === true);
+check('メンバーには名簿が見え、設定はできない', count($list) === 1 && $list[0]['slug'] === $slug && $list[0]['group_name'] === '南河内オンブズマン' && $list[0]['can_manage'] === false);
+check('管理者は設定できる', canvass_rosters_for_user($groupsPdo, $leader)[0]['can_manage'] === true);
 check('ほかの人には見えない', canvass_rosters_for_user($groupsPdo, $outsider) === [] && canvass_rosters_for_user($groupsPdo, null) === []);
 canvass_roster_set_title($groupsPdo, $group, $leader, $slug, '富田林の訪問');
 check('名簿の名前を変える', canvass_roster_find($groupsPdo, $slug)['title'] === '富田林の訪問');
-check('仲間は名簿の名前を変えられない', $deniedWith(fn() => canvass_roster_set_title($groupsPdo, $group, $member, $slug, 'x'), '世話役'));
+check('メンバーは名簿の名前を変えられない', $deniedWith(fn() => canvass_roster_set_title($groupsPdo, $group, $member, $slug, 'x'), '管理者'));
 groups_close($groupsPdo, $group, $admin);
-check('グループを閉じると、仲間からは名簿が消え、管理者には見える', canvass_rosters_for_user($groupsPdo, $member) === []
+check('グループを閉じると、メンバーからは名簿が消え、サイト管理者には見える', canvass_rosters_for_user($groupsPdo, $member) === []
     && canvass_rosters_for_user($groupsPdo, $admin)[0]['group_status'] === 'closed');
 groups_reopen($groupsPdo, $group, $admin);
 $group = groups_find_by_id($groupsPdo, (int)$group['id']);
 check('名簿の ID は決まった形だけ（無ければ null）', canvass_project('tondabayashi') === 'tondabayashi' && canvass_project($slug) === $slug
     && canvass_project('../x') === null && canvass_project('') === null);
 check('登録の無い名簿は見つからない', canvass_roster_find($groupsPdo, 'test') === null);
-check('新しい名簿の DB に古い仲間の表は作らない', canvass_open($slug)->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('members', 'requests')")->fetchColumn() == 0);
+check('新しい名簿の DB に古いメンバーの表は作らない', canvass_open($slug)->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('members', 'requests')")->fetchColumn() == 0);
 
-// 上限（R11）: 名簿は 1 グループ 5 つまで（管理者は上限なし）
+// 上限（R11）: 名簿は 1 グループ 5 つまで（サイト管理者は上限なし）
 $more = [];
 for ($i = 2; $i <= CANVASS_ROSTER_LIMIT; $i++) {
     $more[] = canvass_roster_create($groupsPdo, $group, $leader, '名簿' . $i, '', true);
 }
 check('名簿は 1 グループ 5 つまで', $deniedWith(fn() => canvass_roster_create($groupsPdo, $group, $leader, '6 つ目', '', true), '5 つまで'));
-$more[] = canvass_roster_create($groupsPdo, $group, $admin, '管理者の 6 つ目', '', true);
-check('管理者は上限なし', count(canvass_rosters_for_user($groupsPdo, $leader)) === CANVASS_ROSTER_LIMIT + 1);
+$more[] = canvass_roster_create($groupsPdo, $group, $admin, 'サイト管理者の 6 つ目', '', true);
+check('サイト管理者は上限なし', count(canvass_rosters_for_user($groupsPdo, $leader)) === CANVASS_ROSTER_LIMIT + 1);
 check('名簿が残っているとグループは消せない', $deniedWith(fn() => groups_delete($groupsPdo, $group, $leader, true), '残っています'));
 
 // 名簿を消す（3.6）
 $dir = dirname(canvass_db_path($slug));
 check('名簿の置き場所がある', is_file($dir . DIRECTORY_SEPARATOR . 'canvass.sqlite'));
-check('仲間は名簿を消せない', $deniedWith(fn() => canvass_roster_delete($groupsPdo, $group, $member, $slug, true), '世話役'));
+check('メンバーは名簿を消せない', $deniedWith(fn() => canvass_roster_delete($groupsPdo, $group, $member, $slug, true), '管理者'));
 check('名簿を消すには確かめのチェックが要る', $deniedWith(fn() => canvass_roster_delete($groupsPdo, $group, $leader, $slug, false), '元に戻せない'));
 gc_collect_cycles();
 canvass_roster_delete($groupsPdo, $group, $leader, $slug, true);

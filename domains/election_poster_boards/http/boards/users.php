@@ -1,6 +1,6 @@
 <?php
 // 選挙ポスター掲示場ツールのユーザーダッシュボードとタスクの一括割り振り
-// ログインと管理者権限（特定のLINEユーザーID）が必要です
+// ログインとサイト管理者権限（特定のLINEユーザーID）が必要です
 
 declare(strict_types=1);
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'runtime.php';
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     if (!poster_boards_is_admin($me)) {
         http_response_code(403);
-        echo json_encode(['error' => 'この頁は管理者だけが開けます']);
+        echo json_encode(['error' => 'この頁はサイト管理者だけが開けます']);
         exit;
     }
 
@@ -206,7 +206,7 @@ if ($pdo) {
     });
 }
 
-// アクセス制御: ログイン必須 & 管理者のみ
+// アクセス制御: ログイン必須 & サイト管理者のみ
 if (!$me) {
     poster_boards_require_login();
     exit;
@@ -214,7 +214,7 @@ if (!$me) {
 if (!poster_boards_is_admin($me)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=UTF-8');
-    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>開けません</title><body><h1>開けません</h1><p>この頁は管理者だけが開けます。</p></body></html>';
+    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>開けません</title><body><h1>開けません</h1><p>この頁はサイト管理者だけが開けます。</p></body></html>';
     exit;
 }
 

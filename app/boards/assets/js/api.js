@@ -5,7 +5,7 @@ export const KU = new URLSearchParams(window.location.search).get('ku') || '';
 const recordQuery = RECORD ? `&r=${encodeURIComponent(RECORD)}` : '';
 const wardQuery = KU ? `&ku=${encodeURIComponent(KU)}` : '';
 
-// 断られたとき（ログインが切れた・仲間でなくなった・記録が消えた）はサーバーの文を出す。err.status に HTTP の番号。
+// 断られたとき（ログインが切れた・メンバーでなくなった・記録が消えた）はサーバーの文を出す。err.status に HTTP の番号。
 async function failure(res, fallback) {
 	let err = null;
 	try {
@@ -17,7 +17,7 @@ async function failure(res, fallback) {
 	return err;
 }
 
-// 記録を開けなくなった（ログインが切れた・仲間でなくなった・記録が消えた）か。サーバーの一時の失敗は含めない。
+// 記録を開けなくなった（ログインが切れた・メンバーでなくなった・記録が消えた）か。サーバーの一時の失敗は含めない。
 export function isRecordDenied(err) {
 	return Boolean(RECORD && err && [401, 403, 404].includes(err.status));
 }

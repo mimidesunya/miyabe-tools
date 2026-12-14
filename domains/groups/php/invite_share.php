@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // 作った招待リンクを渡すための欄（リンク・写す・LINE で送る・QR・印刷）。doc/groups.md 2.3・R15。
-// グループの画面と、署名マップの名簿の世話役の画面が使う。見た目は groups.css と canvass.css の .invite-share。
+// グループの画面と、署名マップの名簿の管理者の画面が使う。見た目は groups.css と canvass.css の .invite-share。
 
 require_once __DIR__ . '/groups.php';
 require_once dirname(__DIR__, 3) . '/lib/qr.php';
@@ -22,7 +22,7 @@ function groups_invite_share_html(array $group, array $invite): string
 {
     $h = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $url = groups_invite_url($invite['token']);
-    $roleLabel = GROUPS_ROLE_LABELS[$invite['role']] ?? '仲間';
+    $roleLabel = GROUPS_ROLE_LABELS[$invite['role']] ?? 'メンバー';
     $expires = groups_jst($invite['expires_at']);
     $uses = (int)$invite['max_uses'];
     $line = 'https://line.me/R/share?text=' . rawurlencode('「' . $group['name'] . '」への招待です。開いて LINE でログインすると、' . $roleLabel . 'として入れます。' . "\n" . $url);
