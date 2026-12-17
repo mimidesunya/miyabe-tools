@@ -207,6 +207,12 @@ $homeExamples = [
                 <a class="button-quiet" href="/team/">使い方を見る</a>
             </div>
         </div>
+        <?php // 一覧が無い自治体の人があきらめないよう、トップでも追加を頼めると出す（2026-12-17、ユーザー）。doc/groups.md R17。 ?>
+        <p class="site-callout home-tools-request">
+            <strong>自分の自治体の掲示場が無いときは、追加を依頼してください。</strong>
+            掲示場の記録は、掲示場の一覧を取り込んだ自治体で使えます。一覧にない自治体は、グループの管理者がサイト管理者に依頼すれば、選挙管理委員会が公表している一覧から取り込みます。
+            <a href="/support/#boards-list">一覧の追加の頼み方</a>
+        </p>
     </section>
 
     <?php if ($homeNews !== null): ?>

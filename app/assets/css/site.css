@@ -698,6 +698,23 @@ mark {
     border-bottom: 0;
 }
 
+/* 見落とすと困る案内（例: 掲示場の一覧が無い自治体は追加を頼めること）。資料の色は使わない。 */
+.site-callout {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-left: 6px solid var(--wait);
+    border-radius: var(--radius-small);
+    background: var(--wait-tint);
+    color: var(--ink);
+    line-height: 1.7;
+}
+
+.site-callout strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
 .docs-page ul,
 .docs-page ol {
     padding-left: 1.4em;

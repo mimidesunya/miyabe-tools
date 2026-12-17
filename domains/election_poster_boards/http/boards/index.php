@@ -160,6 +160,8 @@ if ($ward !== null) {
             <?php echo h($item['name']); ?>
           </option>
         <?php endforeach; ?>
+        <?php // 一覧の無い自治体の人があきらめないよう、選ぶ欄の最後に追加の頼み方を出す（doc/groups.md R17）。 ?>
+        <option value="/support/#boards-list">一覧にない自治体は、追加を依頼する</option>
       </select>
       <?php endif; ?>
     </div>
@@ -220,6 +222,7 @@ if ($ward !== null) {
         <?php else: ?>
         <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体のメンバーだけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
         <?php endif; ?>
+        <p style="margin-bottom: 1em;"><b>自分の自治体が選べないときは:</b> 掲示場の一覧を取り込んだ自治体だけを選べます。ほかの自治体は、サイト管理者に一覧の追加を依頼してください（<a href="/support/#boards-list">一覧の追加の頼み方</a>）。</p>
         <?php if ($wards !== []): ?>
         <p style="margin-bottom: 1em;">市長の選挙は市全体が、市議会の選挙は区ごとが選挙区です。上の「市全体」を区に切り替えると、その区の掲示場だけを地図・一覧・数に出します。記録は市全体と区で共通です。</p>
         <?php endif; ?>
