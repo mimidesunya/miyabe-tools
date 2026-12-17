@@ -19,11 +19,23 @@ const GROUPS_INVITE_TTLS = [24 => '24 時間', 168 => '7 日', 720 => '30 日'];
 const GROUPS_INVITE_DEFAULT_TTL = 168;
 const GROUPS_INVITE_USES = [1, 5, 20];
 const GROUPS_INVITE_DEFAULT_USES = 5;
-const GROUPS_ROLE_LABELS = ['leader' => '管理者', 'member' => 'メンバー'];
+const GROUPS_ROLE_LABELS = ['leader' => '管理者', 'member' => 'ボランティア'];
 // 1 人が作れる運用中のグループの数（サイト管理者は上限なし）。
 const GROUPS_CREATE_LIMIT = 3;
 // 利用規約の「グループと名簿」の版。規約のその節を変えたら上げる。
 const GROUPS_TERMS_VERSION = '2026-12-13';
+
+/**
+ * 画面に出すデータの呼び名（道具ごと）。items.noun は作ったときの呼び名なので、呼び名を改めた道具は
+ * groups_item_noun() で今の呼び名に置き換えて出す（2026-12-17「掲示場の記録」→「ポスター貼りの記録」）。
+ */
+const GROUPS_ITEM_NOUNS = ['boards' => 'ポスター貼りの記録', 'canvass' => '名簿'];
+
+/** グループのデータ（items の行）の、今の呼び名。 */
+function groups_item_noun(array $item): string
+{
+    return GROUPS_ITEM_NOUNS[(string)($item['tool'] ?? '')] ?? (string)($item['noun'] ?? '');
+}
 const GROUPS_TERMS_URL = '/terms/#groups';
 
 /** 決まりに当たって断るとき（画面にそのまま出す言葉）。 */
@@ -318,7 +330,7 @@ function groups_delete(PDO $pdo, array $group, array $actor, bool $confirmed, ?i
         groups_require_manage($pdo, $current, $actor);
         $items = groups_items($pdo, (int)$current['id']);
         if ($items !== []) {
-            $names = array_map(static fn(array $i): string => $i['noun'] . '「' . $i['title'] . '」', $items);
+            $names = array_map(static fn(array $i): string => groups_item_noun($i) . '「' . $i['title'] . '」', $items);
             throw new GroupsDenied('このグループには ' . implode('、', $names) . ' が残っています。先に消してください。');
         }
         $id = (int)$current['id'];
@@ -472,13 +484,13 @@ function groups_set_role(PDO $pdo, array $group, array $actor, string $targetId,
     return groups_transaction($pdo, static function () use ($pdo, $group, $actor, $targetId, $role, $now): bool {
         $row = groups_member_row($pdo, (int)$group['id'], $targetId);
         if ($row === null || !in_array($row['state'], ['member', 'leader'], true)) {
-            throw new GroupsDenied('その人はこのグループのメンバーではありません。');
+            throw new GroupsDenied('その人はこのグループに入っていません。');
         }
         if ($row['state'] === $role) {
             return false;
         }
         if ($row['state'] === 'leader' && groups_leader_count($pdo, (int)$group['id']) <= 1) {
-            throw new GroupsDenied('最後の管理者はメンバーに下げられません。先にほかの人を管理者にしてください。');
+            throw new GroupsDenied('最後の管理者はボランティアに下げられません。先にほかの人を管理者にしてください。');
         }
         $pdo->prepare('UPDATE members SET state = ?, updated_at = ? WHERE group_id = ? AND line_user_id = ?')
             ->execute([$role, groups_time($now), (int)$group['id'], $targetId]);
@@ -498,7 +510,7 @@ function groups_remove_member(PDO $pdo, array $group, array $actor, string $targ
     groups_transaction($pdo, static function () use ($pdo, $group, $actor, $targetId, $now): void {
         $row = groups_member_row($pdo, (int)$group['id'], $targetId);
         if ($row === null || !in_array($row['state'], ['member', 'leader'], true)) {
-            throw new GroupsDenied('その人はこのグループのメンバーではありません。');
+            throw new GroupsDenied('その人はこのグループに入っていません。');
         }
         if ($row['state'] === 'leader' && groups_leader_count($pdo, (int)$group['id']) <= 1) {
             throw new GroupsDenied('最後の管理者は外せません。先にほかの人を管理者にしてください。');
@@ -519,7 +531,7 @@ function groups_leave(PDO $pdo, array $group, array $user, ?int $now = null): vo
     groups_transaction($pdo, static function () use ($pdo, $group, $user, $now): void {
         $row = groups_member_row($pdo, (int)$group['id'], groups_user_id($user));
         if ($row === null || !in_array($row['state'], ['member', 'leader'], true)) {
-            throw new GroupsDenied('このグループのメンバーではありません。');
+            throw new GroupsDenied('このグループに入っていません。');
         }
         if ($row['state'] === 'leader' && groups_leader_count($pdo, (int)$group['id']) <= 1) {
             throw new GroupsDenied('最後の管理者は抜けられません。先にほかの人を管理者にしてください。');

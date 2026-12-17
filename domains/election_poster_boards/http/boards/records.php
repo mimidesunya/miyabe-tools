@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 選挙ポスター掲示場の記録の画面（/boards/records.php）。自分のグループの記録の一覧と、管理者が記録を作る・消す。
+// ポスター貼りツールの画面（/boards/records.php）。自分のグループの記録の一覧と、管理者が記録を作る・消す。
 // 仕様と状態遷移は doc/groups.md 2.8・3.5〜3.7。画面の枠はグループの画面と同じ。
 
 require_once dirname(__DIR__, 2) . '/php/records.php';
@@ -20,7 +20,7 @@ try {
     $pdo = groups_open();
 } catch (Throwable $e) {
     error_log('boards records open failed: ' . $e->getMessage());
-    groups_render_message('掲示場の記録', '記録を開けませんでした。', 500);
+    groups_render_message('ポスター貼りツール', '記録を開けませんでした。', 500);
 }
 
 $notice = '';
@@ -73,8 +73,8 @@ $municipalities = $manageable !== [] ? boards_record_municipalities() : [];
 ob_start();
 ?>
 <header class="docs-hero">
-    <h1>選挙ポスター掲示場の記録</h1>
-    <p>掲示場の地図に、どこまで貼ったかをグループのメンバーだけで記録します。グループの記録は、ほかのグループや<a href="/boards/">共有の記録</a>（誰でも見られる記録）とは別に残ります。</p>
+    <h1>ポスター貼りツール</h1>
+    <p>選挙ポスターを、グループのボランティアで手分けして貼るための地図です。貼った掲示場に印を付けると、ほかの人の地図にもすぐ出て、どこが残っているかが分かります。印はグループに入っている人だけが見られ、ほかのグループや<a href="/boards/">共有の記録</a>（誰でも見られる記録）とは別に残ります。</p>
 </header>
 <?php if ($notice !== ''): ?><p class="groups-notice" role="status"><?php echo groups_h($notice); ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p class="groups-error" role="alert"><?php echo groups_h($error); ?></p><?php endif; ?>
@@ -82,7 +82,7 @@ ob_start();
 <section class="docs-section">
     <h2>使える記録</h2>
     <?php if ($records === []): ?>
-        <p>まだありません。<?php echo $manageable === [] ? 'グループの管理者が記録を作ると、メンバーはここから開けます。' : '下で作ってください。'; ?></p>
+        <p>まだありません。<?php echo $manageable === [] ? 'グループの管理者が記録を作ると、ボランティアはここから開けます。' : '下で作ってください。'; ?></p>
     <?php else: ?>
         <ul class="groups-list">
             <?php foreach ($records as $r): ?>
@@ -103,15 +103,33 @@ ob_start();
     <?php endif; ?>
 </section>
 
+<section class="docs-section" id="howto">
+    <h2>使い方</h2>
+    <h3>準備（グループの管理者）</h3>
+    <ol>
+        <li><a href="/groups/">グループ</a>を作ります。作った人が管理者になります。</li>
+        <li>このページの下の「記録を作る」で、自治体を選んで記録を作ります。添え書きに選挙の名前（例: 2027年4月 市議選）を入れておくと、あとで見分けられます。</li>
+        <li><a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか、集まりで QR コードを見せます。受け取った人は、LINE でログインすると入れます。</li>
+    </ol>
+    <h3>貼る（ボランティア）</h3>
+    <ol>
+        <li><b>地図を開く</b>: <a href="/boards/records.php">ポスター貼りツール</a>の「使える記録」から、記録の地図を開きます。区のある市では、地図の上の「市全体」を区に切り替えると、その区の掲示場だけが出ます。</li>
+        <li><b>近くの掲示場へ行く</b>: 「現在地を追う」を押すと、歩くのに合わせて地図が動きます。掲示場の番号を押すと、設置場所の説明と Google マップで開くリンクが出ます。</li>
+        <li><b>貼ったら印を付ける</b>: 掲示場の番号を押して、貼り始めたら「着手」、貼り終えたら「掲示」を選びます。壊れている・ほかのポスターでふさがっているなどで貼れないときは「異常」にして、コメントに様子を書きます。</li>
+        <li><b>残りを確かめる</b>: 印はほかの人の地図にもすぐ出ます。地図の右下に状態ごとの数が出るので、あと何か所残っているかが分かります。「一覧」では掲示場を表で見られます。</li>
+    </ol>
+    <p>ポスターをはがすときは、新しく記録を作ると、同じ手順で使えます（はがし終えたら「掲示」にします）。地図の「使い方」のボタンからも、くわしい説明を見られます。</p>
+</section>
+
 <section class="docs-section">
     <h2>記録を作る</h2>
     <p class="site-callout"><strong>使いたい自治体が選べないときは、サイト管理者に追加を依頼してください。</strong>
         記録を作れるのは、掲示場の一覧を取り込んだ自治体だけです。グループの管理者が依頼すれば、選挙管理委員会が公表している一覧から取り込みます。追加した自治体は、ほかのグループや共有の記録でも使えるようになります。
         <a href="/support/#boards-list">一覧の追加の頼み方</a></p>
     <?php if ($manageable === []): ?>
-        <p>記録を作れるのは、グループの管理者です。<a href="/groups/">グループ</a>を作ると、作った人が管理者になります。メンバーになるには、管理者から招待リンクをもらってください。</p>
+        <p>記録を作れるのは、グループの管理者です。<a href="/groups/">グループ</a>を作ると、作った人が管理者になります。グループに入るには、管理者から招待リンクをもらってください。</p>
     <?php else: ?>
-        <p>自治体を選んで作ります。作った記録は、そのグループのメンバーだけが見て、書けます。
+        <p>自治体を選んで作ります。作った記録は、そのグループに入っている人だけが見て、書けます。
             1 つのグループで <?php echo BOARDS_RECORD_LIMIT; ?> 件まで作れます<?php echo $isAdmin ? '（サイト管理者は上限なし）' : ''; ?>。選べるのは、掲示場の一覧がある自治体だけです。</p>
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('create'); ?>
@@ -128,7 +146,7 @@ ob_start();
             <label class="field"><span>添え書き（なくてもよい。例: 2027年4月 市議選）</span><input type="text" name="note" maxlength="<?php echo BOARDS_RECORD_NOTE_MAX; ?>"></label>
             <button class="button" type="submit">記録を作る</button>
         </form>
-        <p class="note">メンバーを呼ぶには、<a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか QR コードを見せてください。</p>
+        <p class="note">ボランティアを招くには、<a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか QR コードを見せてください。</p>
     <?php endif; ?>
 </section>
 <script>
@@ -137,4 +155,4 @@ document.querySelectorAll('form[data-confirm]').forEach(function (f) {
 });
 </script>
 <?php
-groups_render('掲示場の記録', (string)ob_get_clean());
+groups_render('ポスター貼りツール', (string)ob_get_clean());

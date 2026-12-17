@@ -85,7 +85,7 @@ $csrf = canvass_csrf_token();
     <?php if ($manageable !== []): ?>
         <section>
             <h2>名簿を作る</h2>
-            <p>作ったら、「名簿の管理」で Excel を取り込みます。名簿はグループのメンバー全員が使えます。
+            <p>作ったら、「名簿の管理」で Excel を取り込みます。名簿はグループに入っている人全員が使えます。
                 名簿は 1 グループ <?php echo CANVASS_ROSTER_LIMIT; ?> つまで<?php echo $isAdmin ? '（サイト管理者は上限なし）' : ''; ?>、1 つの名簿に <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです。</p>
             <form method="post" class="settings">
                 <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">

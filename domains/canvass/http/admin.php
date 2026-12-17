@@ -142,10 +142,10 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
     </section>
 
     <section id="invite">
-        <h2>メンバーを招く</h2>
-        <p>この名簿は「<?php echo $h($group['name']); ?>」の名簿です。グループのメンバーなら誰でも地図を使えます。
-            ここでメンバーの招待リンクを作ると、リンクと QR コードが出ます。LINE で送るか、集まりで QR コードを見せてください（印刷もできます）。
-            管理者の招待、メンバーの一覧・削除・管理者への変更は、<a href="/groups/?g=<?php echo $h($group['slug']); ?>">グループの画面</a>でしてください。</p>
+        <h2>ボランティアを招く</h2>
+        <p>この名簿は「<?php echo $h($group['name']); ?>」の名簿です。グループに入っている人なら誰でも地図を使えます。
+            ここでボランティアの招待リンクを作ると、リンクと QR コードが出ます。LINE で送るか、集まりで QR コードを見せてください（印刷もできます）。
+            管理者の招待、入っている人の一覧・削除・管理者への変更は、<a href="/groups/?g=<?php echo $h($group['slug']); ?>">グループの画面</a>でしてください。</p>
         <?php if ($createdInvite !== null): ?>
             <?php echo groups_invite_share_html($group, $createdInvite); ?>
         <?php endif; ?>
@@ -162,7 +162,7 @@ $pending = (int)($summary['geo']['pending'] ?? 0);
                     <option value="<?php echo $n; ?>"<?php echo $n === GROUPS_INVITE_DEFAULT_USES ? ' selected' : ''; ?>><?php echo $n; ?> 人</option>
                 <?php endforeach; ?>
             </select></label>
-            <button type="submit"<?php echo $group['status'] !== 'active' ? ' disabled' : ''; ?>>メンバーの招待リンクを作る</button>
+            <button type="submit"<?php echo $group['status'] !== 'active' ? ' disabled' : ''; ?>>ボランティアの招待リンクを作る</button>
         </form>
     </section>
 

@@ -242,7 +242,7 @@ $statusLabels = [
     <div class="header">
         <div>
             <h1>掲示場の一覧</h1>
-            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。メンバーだけが見られます）<?php endif; ?></div>
+            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。グループに入っている人だけが見られます）<?php endif; ?></div>
         </div>
         <div class="header-links">
             <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?> 件</span>

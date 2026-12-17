@@ -476,7 +476,7 @@ let recordErrorShown = false;
 function showRecordError(err) {
 	if (recordErrorShown) return;
 	recordErrorShown = true;
-	alert((err && err.message ? err.message : 'この記録を開けません。') + '\n掲示場の記録の一覧に戻ります。');
+	alert((err && err.message ? err.message : 'この記録を開けません。') + '\nポスター貼りツールの記録の一覧に戻ります。');
 	window.location.href = '/boards/records.php';
 }
 

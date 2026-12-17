@@ -277,7 +277,7 @@ function canvass_gate(bool $page, string $returnPath): array
     }
     $role = groups_role($groupsPdo, $group, $user);
     if (!groups_can_use($group, $role)) {
-        $fail('この名簿は、名簿のグループのメンバーだけが使えます。メンバーになるには、管理者に招待リンクをもらってください。', 403);
+        $fail('この名簿は、名簿のグループに入っている人だけが使えます。グループに入るには、管理者に招待リンクをもらってください。', 403);
     }
     try {
         $pdo = canvass_open($project);

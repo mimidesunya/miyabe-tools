@@ -73,7 +73,7 @@ if ($check['outcome'] === 'already') {
 }
 $role = GROUPS_ROLE_LABELS[$check['invite']['role']];
 $question = $check['outcome'] === 'promote'
-    ? '「' . $group['name'] . '」の管理者になりますか（いまはメンバーです）。'
+    ? '「' . $group['name'] . '」の管理者になりますか（いまはボランティアです）。'
     : '「' . $group['name'] . '」に' . $role . 'として入りますか。';
 $name = groups_user_name($user);
 ob_start();
@@ -84,10 +84,10 @@ ob_start();
 <section class="docs-section">
     <p class="groups-question"><?php echo groups_h($question); ?></p>
     <ul>
-        <li>入ると、このグループのメンバーの名前と、署名マップの名簿や掲示場の記録が見られるようになります。</li>
-        <li>あなたの LINE の表示名（<?php echo groups_h($name !== '' ? $name : '名前なし'); ?>）が、グループのメンバーに見えます。</li>
+        <li>入ると、このグループに入っている人の名前と、署名マップの名簿やポスター貼りツールの記録が見られるようになります。</li>
+        <li>あなたの LINE の表示名（<?php echo groups_h($name !== '' ? $name : '名前なし'); ?>）が、グループに入っている人に見えます。</li>
         <?php if ($check['invite']['role'] === 'leader'): ?>
-            <li>管理者は、メンバーを招いたり外したりでき、名簿の取り込みと設定もします。</li>
+            <li>管理者は、ボランティアを招いたり外したりでき、名簿の取り込みと設定もします。</li>
         <?php endif; ?>
         <li>名簿は、グループの目的（訪問など）のためだけに使い、グループの外の人に渡さないでください。</li>
         <li>あとから自分で抜けられます。</li>

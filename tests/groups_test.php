@@ -148,8 +148,8 @@ check('メンバーはリンクを作れない', denied(fn() => groups_create_in
 check('※1 最後の管理者はメンバーに下げられない（サイト管理者でも）', denied(fn() => groups_set_role($pdo, $g, $admin, $l1['id'], 'member', $t + 403), '最後の管理者'));
 check('※1 最後の管理者は外せない（サイト管理者でも）', denied(fn() => groups_remove_member($pdo, $g, $admin, $l1['id'], $t + 403), '最後の管理者'));
 check('※1 最後の管理者は抜けられない', denied(fn() => groups_leave($pdo, $g, $l1, $t + 403), '最後の管理者'));
-check('なしの人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $x['id'], 'leader', $t + 404), 'メンバーではありません'));
-check('なしの人は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $x['id'], $t + 404), 'メンバーではありません'));
+check('なしの人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $x['id'], 'leader', $t + 404), 'に入っていません'));
+check('なしの人は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $x['id'], $t + 404), 'に入っていません'));
 check('メンバー → 管理者（上げる）', groups_set_role($pdo, $g, $admin, $m1['id'], 'leader', $t + 405) === true && state($pdo, $g, $m1) === 'leader');
 
 // ---- 2.3 の 5: 作った人が管理者でなくなったリンク ----
@@ -176,7 +176,7 @@ check('外された × 外す前のリンク（同じ秒に作ったもの）も
     $same = groups_create_invite($pdo, $g, $l1, 'member', 168, 5, $t + 700);
     groups_accept_invite($pdo, $same['token'], $m2, $t + 720);
 }, 'このリンクでは入れません'));
-check('外された人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $m2['id'], 'leader', $t + 720), 'メンバーではありません'));
+check('外された人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $m2['id'], 'leader', $t + 720), 'に入っていません'));
 $newInvite = groups_create_invite($pdo, $g, $l1, 'member', 168, 5, $t + 800);
 $r = groups_accept_invite($pdo, $newInvite['token'], $m2, $t + 810);
 check('外された × 外したあとのリンク → メンバー（時刻は消える）', $r['outcome'] === 'join' && $r['current'] === 'removed' && state($pdo, $g, $m2) === 'member'
@@ -189,7 +189,7 @@ groups_set_role($pdo, $g, $l1, $m2['id'], 'member', $t + 970);
 // ---- 3.1 自分で抜ける ----
 groups_leave($pdo, $g, $m2, $t + 1000);
 check('メンバー → なし（行を消す）', state($pdo, $g, $m2) === 'none' && groups_member_row($pdo, (int)$g['id'], $m2['id']) === null && events_of($pdo, $g, 'left') === 2);
-check('なしの人は抜けられない', denied(fn() => groups_leave($pdo, $g, $m2, $t + 1001), 'メンバーではありません'));
+check('なしの人は抜けられない', denied(fn() => groups_leave($pdo, $g, $m2, $t + 1001), 'に入っていません'));
 check('抜けた人は、使えるリンクならまた入れる（外されたのとは違う）', groups_accept_invite($pdo, $oldInvite['token'], $m2, $t + 1010)['outcome'] === 'join');
 groups_leave($pdo, $g, $m1, $t + 1020);
 check('管理者 → なし（管理者がほかにいる）', state($pdo, $g, $m1) === 'none' && groups_leader_count($pdo, (int)$g['id']) === 1);

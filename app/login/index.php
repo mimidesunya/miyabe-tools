@@ -108,7 +108,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 </li>
                 <li>
                     <a href="/groups/">グループ</a>
-                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。メンバーの一覧と、招待リンク（管理者）。' : 'グループを作ると、署名マップや掲示場の記録を、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。入っている人の一覧と、招待リンク（管理者）。' : 'グループを作ると、署名マップやポスター貼りツールを、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
                 </li>
 <?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
@@ -116,8 +116,8 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                     <span class="note">グループの名簿の家を地図に出し、回った結果をグループの人と共有します。</span>
                 </li>
                 <li>
-                    <a href="/boards/records.php">選挙ポスター掲示場の記録（グループ）</a>
-                    <span class="note">掲示場の地図に、どこまで貼ったかをグループのメンバーだけで記録します。</span>
+                    <a href="/boards/records.php">ポスター貼りツール（グループ）</a>
+                    <span class="note">選挙ポスターをグループのボランティアで手分けして貼るための地図です。</span>
                 </li>
 <?php endif; ?>
             </ul>

@@ -74,7 +74,7 @@ $r1 = boards_record_create($pdo, $g, $leader, $kawasaki, ' 2027年4月　市議�
 $item = groups_item_find($pdo, 'boards', $r1);
 check('管理者が作れる（規約の同意はあらためて求めない）', $item !== null && preg_match(GROUPS_SLUG_PATTERN, $r1) === 1);
 check('題名は自治体の名前と添え書き（空白はまとめる）', $item['title'] === '川崎市 2027年4月 市議選');
-check('開く URL は自治体の地図に ?r=', $item['url'] === '/boards/' . $kawasaki . '/?r=' . $r1 && $item['noun'] === '掲示場の記録');
+check('開く URL は自治体の地図に ?r=', $item['url'] === '/boards/' . $kawasaki . '/?r=' . $r1 && $item['noun'] === 'ポスター貼りの記録' && groups_item_noun(['tool' => 'boards', 'noun' => '掲示場の記録']) === 'ポスター貼りの記録');
 check('記録の DB を MIYABE_BOARDS_RECORDS_DIR の下に作る', is_file($tmp . DIRECTORY_SEPARATOR . 'records' . DIRECTORY_SEPARATOR . $r1 . DIRECTORY_SEPARATOR . 'tasks.sqlite'));
 check('記録の DB に自治体を置く', boards_record_municipality($r1) === $kawasaki);
 $db = new PDO('sqlite:' . boards_record_db_path($r1), null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -91,7 +91,7 @@ check('状態を変えると履歴が残る（トリガー）', $hist === [['A-1
 $db = null;
 $shared = null;
 $events = groups_events($pdo, (int)$g['id']);
-check('作ったことをグループの記録に残す', ($events[0]['kind'] ?? '') === 'item_created' && str_contains((string)$events[0]['detail'], '掲示場の記録「川崎市 2027年4月 市議選」'));
+check('作ったことをグループの記録に残す', ($events[0]['kind'] ?? '') === 'item_created' && str_contains((string)$events[0]['detail'], 'ポスター貼りの記録「川崎市 2027年4月 市議選」'));
 $r2 = boards_record_create($pdo, $g, $leader, '13212-hino-shi', '', $choices);
 check('添え書きが無ければ自治体の名前だけ', groups_item_find($pdo, 'boards', $r2)['title'] === '日野市');
 
@@ -114,7 +114,7 @@ $ctx = boards_record_resolve($pdo, $r1, $kawasaki, $member);
 check('メンバーは開ける（書く DB は記録の DB）', $ctx['role'] === 'member' && $ctx['tasks_path'] === boards_record_db_path($r1) && $ctx['can_manage'] === false);
 check('サイト管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['can_manage'] === true);
 check('ログインしていなければ 401', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, null), 401));
-check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, 'メンバーだけ'));
+check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, 'グループに入っている人だけ'));
 check('形の違う ID は 404', refused(fn() => boards_record_resolve($pdo, '../etc', $kawasaki, $leader), 404));
 check('無い記録は 404', refused(fn() => boards_record_resolve($pdo, 'zzzzzzzzzz', $kawasaki, $leader), 404, '見つかりません'));
 check('URL の自治体を書き換えても開けない（3.7）', refused(fn() => boards_record_resolve($pdo, $r1, '13212-hino-shi', $leader), 404, '自治体が違います'));
@@ -137,7 +137,7 @@ groups_remove_member($pdo, $g, $leader, $member['id']);
 check('外された人は開けない（3.7）', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $member), 403));
 
 // ---- 3.6 記録を消す ----
-check('グループを消すのは記録が残っていると断る', denied(fn() => groups_delete($pdo, $g, $leader, true), '掲示場の記録'));
+check('グループを消すのは記録が残っていると断る', denied(fn() => groups_delete($pdo, $g, $leader, true), 'ポスター貼りの記録'));
 check('消すには確かめが要る', denied(fn() => boards_record_delete($pdo, $g, $leader, $r1, false), '元に戻せない'));
 check('外された人は消せない', denied(fn() => boards_record_delete($pdo, $g, $member, $r1, true)));
 boards_record_delete($pdo, $g, $leader, $r1, true);
@@ -197,12 +197,12 @@ $team = (string)file_get_contents($root . '/app/team/index.php');
 check('案内の頁の上限の数が道具と同じ', str_contains($team, 'グループは ' . GROUPS_CREATE_LIMIT . ' つまで')
     && str_contains($team, '名簿は 1 グループ ' . CANVASS_ROSTER_LIMIT . ' つまで')
     && str_contains($team, number_format(CANVASS_PEOPLE_MAX) . ' 人まで')
-    && str_contains($team, '掲示場の記録は 1 グループ ' . BOARDS_RECORD_LIMIT . ' 件まで'));
+    && str_contains($team, 'ポスター貼りツールの記録は 1 グループ ' . BOARDS_RECORD_LIMIT . ' 件まで'));
 check('案内の頁は道具のコードを読み込まない（セッションを始めない）', !str_contains($team, 'records.php\'') && !str_contains($team, 'canvass.php\''));
 $terms = (string)file_get_contents($root . '/app/terms/index.php');
 check('規約: 公職選挙法などで禁じられた使い方をしない', str_contains($terms, '選挙運動のための戸別訪問など、公職選挙法その他の法令で禁じられた使い方はしないでください。'));
 check('規約: 党派や立場で使える人を分けない', str_contains($terms, '運営者は、党派や立場によって、グループを作れる人や使える人を分けません。'));
-check('規約: 記録の上限', str_contains($terms, '掲示場の記録は1グループ' . BOARDS_RECORD_LIMIT . '件まで'));
+check('規約: 記録の上限', str_contains($terms, 'ポスター貼りツールの記録は1グループ' . BOARDS_RECORD_LIMIT . '件まで'));
 
 // 片付け
 $pdo = null;

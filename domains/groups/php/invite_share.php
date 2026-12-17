@@ -22,7 +22,7 @@ function groups_invite_share_html(array $group, array $invite): string
 {
     $h = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $url = groups_invite_url($invite['token']);
-    $roleLabel = GROUPS_ROLE_LABELS[$invite['role']] ?? 'メンバー';
+    $roleLabel = GROUPS_ROLE_LABELS[$invite['role']] ?? 'ボランティア';
     $expires = groups_jst($invite['expires_at']);
     $uses = (int)$invite['max_uses'];
     $line = 'https://line.me/R/share?text=' . rawurlencode('「' . $group['name'] . '」への招待です。開いて LINE でログインすると、' . $roleLabel . 'として入れます。' . "\n" . $url);

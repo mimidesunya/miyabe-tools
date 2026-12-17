@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 選挙ポスター掲示場の記録（グループごとの状態と履歴）。仕様と状態遷移は doc/groups.md 2.8・3.5〜3.7。
+// ポスター貼りツールの記録（グループごとの状態と履歴。2026-12-17 に「掲示場の記録」から名前を改めた）。仕様と状態遷移は doc/groups.md 2.8・3.5〜3.7。
 //
 // - 記録はグループのデータ（items、tool = boards）として登録する。中身は data/boards/records/<記録>/tasks.sqlite で、
 //   表は共有の記録の tasks.sqlite と同じ（task_status・status_history）。meta に自治体を置く。
@@ -29,7 +29,7 @@ function boards_record_db_path(string $record): string
 function boards_record_tool(string $municipalitySlug = ''): array
 {
     $public = $municipalitySlug !== '' ? municipality_public_slug($municipalitySlug) : '';
-    return ['key' => 'boards', 'noun' => '掲示場の記録', 'url' => '/boards/' . $public . '/?r=', 'limit' => BOARDS_RECORD_LIMIT, 'counter' => '件'];
+    return ['key' => 'boards', 'noun' => GROUPS_ITEM_NOUNS['boards'], 'url' => '/boards/' . $public . '/?r=', 'limit' => BOARDS_RECORD_LIMIT, 'counter' => '件'];
 }
 
 /** URL の ?r=（POST の JSON では record）。形が違えば ''（共有の記録として扱わず、gate が断る）。 */
@@ -59,7 +59,7 @@ function boards_record_init_db(string $path, string $municipalitySlug): void
     // 表・索引・履歴のトリガーは共有の記録と同じ定義（tools/schema/tasks.sql）から作る。ずれると履歴が残らない。
     $schema = file_get_contents(dirname(__DIR__) . '/tools/schema/tasks.sql');
     if ($schema === false) {
-        throw new RuntimeException('掲示場の記録の定義を読めませんでした。');
+        throw new RuntimeException('ポスター貼りツールの記録の定義を読めませんでした。');
     }
     $pdo = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdo->exec($schema);
@@ -164,7 +164,7 @@ function boards_record_resolve(PDO $groupsPdo, string $record, string $municipal
     if (!groups_can_use($group, $role)) {
         throw new BoardsRecordDenied($group['status'] === 'closed' && in_array($role, ['leader', 'member'], true)
             ? 'この記録のグループはいま閉じています。'
-            : 'この記録は、記録のグループのメンバーだけが使えます。メンバーになるには、管理者に招待リンクをもらってください。', 403);
+            : 'この記録は、記録のグループに入っている人だけが使えます。グループに入るには、管理者に招待リンクをもらってください。', 403);
     }
     $municipality = boards_record_municipality($record);
     if ($municipality === '' || $municipality !== resolve_municipality_slug($municipalitySlug)) {
@@ -207,10 +207,10 @@ function boards_record_gate(mixed $recordParam, string $municipalitySlug, bool $
     http_response_code($status);
     if ($page) {
         header('Content-Type: text/html; charset=UTF-8');
-        echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>掲示場の記録</title></head>'
+        echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>ポスター貼りツール</title></head>'
             . '<body style="font-family:sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.7"><p>'
             . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-            . '</p><p><a href="/boards/records.php">掲示場の記録の一覧</a>　<a href="/groups/">グループ</a></p></body></html>';
+            . '</p><p><a href="/boards/records.php">ポスター貼りツールの記録の一覧</a>　<a href="/groups/">グループ</a></p></body></html>';
     } else {
         header('Content-Type: application/json; charset=UTF-8');
         echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE);

@@ -137,7 +137,7 @@ if ($ward !== null) {
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <div id="page-header">
     <?php if ($record !== null): ?>
-      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（メンバーだけが見られます）</div>
+      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（グループに入っている人だけが見られます）</div>
     <?php endif; ?>
     <div class="page-links">
       <?php if ($wards !== []): ?>
@@ -216,11 +216,11 @@ if ($ward !== null) {
           style="border:none; background:#f3f4f6; border-radius:6px; padding:6px 10px; cursor:pointer;">閉じる</button>
       </div>
       <div style="padding:14px 16px; font-size:14px; color:#333; line-height:1.7;">
-        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかをメンバーと共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
+        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかをボランティアと共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
         <?php if ($record !== null): ?>
-        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループのメンバーだけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
+        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループに入っている人だけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
         <?php else: ?>
-        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体のメンバーだけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体の中だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
         <?php endif; ?>
         <p style="margin-bottom: 1em;"><b>自分の自治体が選べないときは:</b> 掲示場の一覧を取り込んだ自治体だけを選べます。ほかの自治体は、サイト管理者に一覧の追加を依頼してください（<a href="/support/#boards-list">一覧の追加の頼み方</a>）。</p>
         <?php if ($wards !== []): ?>
