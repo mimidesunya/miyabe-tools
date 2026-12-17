@@ -125,6 +125,7 @@ ob_start();
             <label class="field"><span>添え書き（なくてもよい。例: 2027年4月 市議選）</span><input type="text" name="note" maxlength="<?php echo BOARDS_RECORD_NOTE_MAX; ?>"></label>
             <button class="button" type="submit">記録を作る</button>
         </form>
+        <p class="note">一覧にない自治体で使いたいときは、サイト管理者に掲示場の一覧の追加を依頼してください（<a href="/support/#boards-list">一覧の追加の頼み方</a>）。追加した自治体は、ほかのグループや共有の記録でも使えるようになります。</p>
         <p class="note">メンバーを呼ぶには、<a href="/groups/">グループの画面</a>で招待リンクを作り、LINE で送るか QR コードを見せてください。</p>
     <?php endif; ?>
 </section>
