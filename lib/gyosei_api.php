@@ -311,6 +311,14 @@ function gyosei_document_api(array $query): array
             'request_kind' => (string)($case['request_kind'] ?? '') !== '' ? (string)$case['request_kind'] : null,
             'legal_basis' => (string)($case['legal_basis'] ?? '') !== '' ? (string)$case['legal_basis'] : null,
             'request_text' => (string)($case['request_text'] ?? '') !== '' ? (string)$case['request_text'] : null,
+            'source' => is_array($case['source'] ?? null) && (string)($case['source']['label'] ?? '') !== '' ? [
+                'label' => (string)$case['source']['label'],
+                'url' => (string)($case['source']['url'] ?? '') !== '' ? (string)$case['source']['url'] : null,
+                'posts' => array_values(array_map(static fn($post): array => [
+                    'url' => (string)($post['url'] ?? ''),
+                    'date' => (string)($post['date'] ?? ''),
+                ], array_filter((array)($case['source']['posts'] ?? []), 'is_array'))),
+            ] : null,
             'decisions' => array_values(array_map(static fn($decision): array => [
                 'date' => (string)($decision['date'] ?? ''),
                 'number' => (string)($decision['number'] ?? ''),

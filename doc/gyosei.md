@@ -18,6 +18,10 @@
   `app/sitemap.xml` に `/gyosei/` を足した。案件と文書の頁は一覧からたどらせる（sitemap には並べない）。トップにはまだ出していない。
 - 全文検索（索引・API・MCP）は 11-30、受け付ける仕組みは 11-30（ポストは 12-03）、サイトの検索の画面（`/search/` の
   「行政文書」のタブ）と、Word・Excel・zip の文書は 12-03 に足した（下の「全文検索・API・MCP」「出す物・出さない物」）。
+- 2026-12-17: X で情報公開請求の結果を公開しているアカウント（@K_JINKEN のリスト「行政文書公開」）の Google ドライブから、
+  約 300 案件を取り込んだ（route は情報提供）。ユーザー「請求者自身の書面…決定通知・裁決書…これはむしろ入れるべきでは
+  本人が公開しているものだし　それを省くとむしろ本人の意思に反して出どころを示さずに成果だけ私がかすめ取るようなことに
+  なってしまいます」: 請求者が自分で公開した請求は、手続きの書面も出し、案件の頁に「出どころ」を出す（下の「出す物・出さない物」）。
 
 ## 流れ
 
@@ -62,8 +66,12 @@ PDF は重く、元は手元の I: にしか無いので、リポジトリにも
 - 横浜市の DVD の貸出実績（`14100-2024-10-17-2a7998`）の Excel は、1 枚に 100 列を超える表で PDF にすると 368 頁に割れて
   読めないので `omit` にした（案件の頁に「載せていません」と出る）。
 - **他人名義の請求**: 手続きの書面を出さないので、請求者の名前は出ない。中身の文書に請求者の名前があれば取り分ける（下）。
+- **請求者が自分で公開した請求**（X などで公開された物を取った案件）: case.json に `"publish_procedural": true` があれば、
+  手続きの書面（請求書・決定通知・審査請求書・裁決・監査請求書など KIND_ORDER の種類全部）も出す。`source`
+  （`label`・`url`・`posts`（`url`・`date`））は案件の頁の「出どころ」と API の `source` に出る。請求者の名前は、本人が
+  公開したとおりに出す（requester は空にして取り分けにかけない）。
 - `case.json` から出す項目は `agency`・`agency_code`・`body`・`route`・`request_kind`・`legal_basis`・`requested_on`・
-  `title`・`request_text`・`decisions`・`status` だけ。`notes`・`requester`・`source_dirs`・`appeals`・`public` は出さない。
+  `title`・`request_text`・`decisions`・`status`・`source`・`publish_procedural` だけ。`notes`・`requester`・`source_dirs`・`appeals`・`public` は出さない。
 
 ## 頁を抜く（封筒・送付状・納付書）
 

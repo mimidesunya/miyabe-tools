@@ -364,6 +364,10 @@ if ($notFound) {
         <div><dt>手に入れた経路</dt><dd><?php echo gyosei_h((string)($case['route'] ?? '')); ?></dd></div>
         <div><dt>機関</dt><dd><?php echo gyosei_h((string)(($case['body'] ?? '') !== '' ? $case['body'] : $case['agency'])); ?></dd></div>
 <?php endif; ?>
+<?php $source = is_array($case['source'] ?? null) ? $case['source'] : []; ?>
+<?php if ((string)($source['label'] ?? '') !== ''): ?>
+        <div class="gyosei-facts-wide"><dt>出どころ</dt><dd><?php if (preg_match('#^https://#', (string)($source['url'] ?? ''))): ?><a href="<?php echo gyosei_h((string)$source['url']); ?>" rel="nofollow noopener"><?php echo gyosei_h((string)$source['label']); ?></a><?php else: ?><?php echo gyosei_h((string)$source['label']); ?><?php endif; ?>が公開したもの<?php $posts = array_values(array_filter((array)($source['posts'] ?? []), static fn($post): bool => is_array($post) && preg_match('#^https://#', (string)($post['url'] ?? '')) === 1)); ?><?php if ($posts !== []): ?>（元の投稿: <?php foreach ($posts as $i => $post): ?><?php echo $i > 0 ? '、' : ''; ?><a href="<?php echo gyosei_h((string)$post['url']); ?>" rel="nofollow noopener"><?php echo gyosei_h((string)($post['date'] ?? '') !== '' ? gyosei_date_label((string)$post['date']) : '投稿'); ?></a><?php endforeach; ?>）<?php endif; ?>。</dd></div>
+<?php endif; ?>
 <?php if ((string)($case['legal_basis'] ?? '') !== ''): ?>
         <div><dt>根拠</dt><dd><?php echo gyosei_h((string)$case['legal_basis']); ?></dd></div>
 <?php endif; ?>
@@ -423,6 +427,9 @@ if ($notFound) {
             <li>ウェブで公開されていた文書を保存し、各頁を画像にして作り直したものです。元の場所は文書の頁にあります。</li>
 <?php else: ?>
             <li>PDF は、手に入れた文書の各頁を画像にして作り直したものです。</li>
+<?php endif; ?>
+<?php if (!empty($case['publish_procedural'])): ?>
+            <li>請求書・決定通知など手続きの書面も、請求者が公開したとおりに載せています。</li>
 <?php endif; ?>
 <?php if ($droppedPages > 0): ?>
             <li>文書と一緒に綴じられていた封筒・送付状・納付書など、請求者あての頁（<?php echo $droppedPages; ?>頁）は抜いています。</li>

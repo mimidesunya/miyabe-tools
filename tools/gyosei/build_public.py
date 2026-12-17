@@ -16,6 +16,7 @@
   `work/gyosei/review.json` に書く。見て出してよければ publish.json の `allow` に足す。地区の一覧らしい頁と携帯の番号は控えるだけ。
 - 文書の番号（`<nn>.pdf`）は一度振ったら変えない。文書が足されたら後ろの番号を振る。
 - 案件の情報は `case.json` のうち公開してよい項目だけを写す（notes・requester・source_dirs・appeals は出さない）。
+- case.json に publish_procedural があれば（請求者が自分で公開した請求を取った案件）、手続きの書面も出す。
 - 分野のタグは publish.json の `tags`（決まり）と案件の `tags`（鍵の並び）から、case.json と index.json に写す。
   index.json のタグは毎回台帳に合わせるので、タグだけ直したときも `--only` に一つ案件を渡せば一覧には効く。
 
@@ -96,7 +97,7 @@ AUX_SUFFIXES = ("_paged.md", "_ocr.txt")
 # case.json から公開する項目。
 PUBLIC_CASE_FIELDS = (
     "agency", "agency_code", "body", "route", "request_kind", "legal_basis",
-    "requested_on", "title", "request_text", "decisions", "status",
+    "requested_on", "title", "request_text", "decisions", "status", "source", "publish_procedural",
 )
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_([^_]+)(?:_(.*))?$")
 PAGE_RE = re.compile(r"^### -- Begin Page (\d+) --\s*$", re.M)
@@ -246,7 +247,7 @@ def zip_items(archive: Path, rel: Path, parsed: dict, expand_root: Path) -> tupl
     return found, unsupported
 
 
-def collect_items(case_dir: Path, expand_root: Path | None = None) -> tuple[list[dict], list[str]]:
+def collect_items(case_dir: Path, expand_root: Path | None = None, kinds: tuple[str, ...] = PUBLISH_KINDS) -> tuple[list[dict], list[str]]:
     """出す種類の文書を集める。返すのは (文書, 扱えない形のファイル)。"""
     found: list[dict] = []
     unsupported: list[str] = []
@@ -264,7 +265,7 @@ def collect_items(case_dir: Path, expand_root: Path | None = None) -> tuple[list
             if parent is None:
                 continue
             parsed = {"date": parent["date"], "kind": re.sub(r"（.*$", "", parent["kind"]), "detail": path.stem}
-        if parsed["kind"] not in PUBLISH_KINDS:
+        if parsed["kind"] not in kinds:
             continue
         suffix = path.suffix.lower()
         if suffix == ".zip":
@@ -720,7 +721,9 @@ class Builder:
             self.review[case_id] = {"case_dir": entry["case_dir"], "errors": ["case.json がない"]}
             return None
         meta = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
-        items, unsupported = collect_items(case_dir)
+        # 請求者が自分で公開した請求の書面（第三者の請求を取った物）は、手続きの書面も出す（case.json の publish_procedural）。
+        kinds = tuple(KIND_ORDER) if meta.get("publish_procedural") else PUBLISH_KINDS
+        items, unsupported = collect_items(case_dir, kinds=kinds)
         omit = entry.get("omit", {})
         items = [item for item in items if item["rel"].as_posix() not in omit and item["name"] not in omit]
         with self.lock:
