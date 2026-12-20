@@ -191,7 +191,34 @@ def same_organization(host: str, other: str) -> bool:
     right = other.lower().removeprefix("www.")
     if left == right:
         return True
-    return left.endswith("." + right) or right.endswith("." + left)
+    if left.endswith("." + right) or right.endswith("." + left):
+        return True
+    # 東京都は財務局の頁 `www.zaimu.metro.tokyo.lg.jp` から予算書を
+    # `www.zaimu1.metro.tokyo.lg.jp` に置く。局ごとのホストは兄弟なので、
+    # 自治体のドメイン（`metro.tokyo.lg.jp`）が同じなら同じ組織と見なす。
+    domain = organization_domain(left)
+    return bool(domain) and domain == organization_domain(right)
+
+
+# 自治体のドメインの頭に付く言葉。`city.kawasaki.jp`・`pref.okayama.lg.jp`・
+# `town.shiraoi.hokkaido.jp` など。
+ORGANIZATION_LABELS = ("metro", "pref", "city", "town", "vill")
+
+
+def organization_domain(host: str) -> str:
+    """自治体のドメイン。`kansa.city.osaka.lg.jp` なら `city.osaka.lg.jp`。
+
+    `.jp` で、頭に市・町・村・県・都の言葉が付くものだけ。見分けられなければ空。
+    `pref.okayama.lg.jp` と `city.okayama.lg.jp` は別の自治体なので、
+    言葉から右を丸ごと比べる。
+    """
+    labels = host.lower().removeprefix("www.").split(".")
+    if len(labels) < 3 or labels[-1] != "jp":
+        return ""
+    for index, label in enumerate(labels[:-2]):
+        if label in ORGANIZATION_LABELS:
+            return ".".join(labels[index:])
+    return ""
 
 
 # ─────────────────────────────────────
