@@ -36,6 +36,25 @@ class EraYearLabelTest(unittest.TestCase):
         self.assertEqual(dbsr.era_year_label(None), "不明")
 
 
+class JapaneseDateLabelTest(unittest.TestCase):
+    def test_era_year_comes_from_the_date_not_the_fiscal_year(self) -> None:
+        # 「令和7年度」の 3 月議会は 2026 年 3 月＝令和8年。年度の年を使うと 1 年早くなる。
+        self.assertEqual(dbsr.japanese_date_label("2026-03-13"), "令和8年3月13日")
+        self.assertEqual(dbsr.japanese_date_label("2025-06-10"), "令和7年6月10日")
+
+    def test_era_boundary(self) -> None:
+        self.assertEqual(dbsr.japanese_date_label("2019-04-30"), "平成31年4月30日")
+        self.assertEqual(dbsr.japanese_date_label("2019-05-01"), "令和1年5月1日")
+
+    def test_missing_or_malformed_date(self) -> None:
+        self.assertIsNone(dbsr.japanese_date_label(None))
+        self.assertIsNone(dbsr.japanese_date_label("2026-03"))
+
+    def test_document_date_label_ignores_fiscal_year_label(self) -> None:
+        item = mock.Mock(year_label="令和7年度", held_on="2026-03-13")
+        self.assertEqual(dbsr.document_date_label("<html></html>", item), "令和8年3月13日")
+
+
 class MeetingNameFromDocumentTitleTest(unittest.TestCase):
     def test_name_before_parenthesis(self) -> None:
         self.assertEqual(

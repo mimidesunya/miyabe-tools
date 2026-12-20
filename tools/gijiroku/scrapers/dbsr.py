@@ -428,14 +428,21 @@ def held_on_from_text(value: str) -> str | None:
     return None
 
 
-def japanese_date_label(year_label: str, held_on: str | None) -> str | None:
-    if not held_on:
+def japanese_date_label(held_on: str | None) -> str | None:
+    """開催日（YYYY-MM-DD）を「令和8年3月13日」にする。
+
+    元号の年は開催日の西暦から出す。以前は年ラベルから取っていたので、
+    「令和7年度」の 3 月議会（2026 年 3 月）が「令和7年3月13日」（2025 年）に
+    なり、索引がこの行を開催日として読んで 1 年早く並べていた（福井県 445 件・
+    福岡県川崎町 85 件）。
+    """
+    date_match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", str(held_on or ""))
+    if not date_match:
         return None
-    year_match = re.search(r"(昭和|平成|令和)\s*([元\d０-９]+)年", year_label)
-    date_match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", held_on)
-    if not year_match or not date_match:
+    era_year = era_year_label(held_on)
+    if not re.match(r"(昭和|平成|令和)", era_year):
         return None
-    return f"{year_match.group(1)}{year_match.group(2)}年{int(date_match.group(2))}月{int(date_match.group(3))}日"
+    return f"{era_year}{int(date_match.group(2))}月{int(date_match.group(3))}日"
 
 
 def detect_meeting_group(text: str, title_text: str) -> str:
@@ -2508,7 +2515,7 @@ def extract_document_heading(page_html: str) -> str:
 
 
 def document_date_label(page_html: str, meeting_item: MeetingItem) -> str | None:
-    explicit = japanese_date_label(meeting_item.year_label, meeting_item.held_on)
+    explicit = japanese_date_label(meeting_item.held_on)
     if explicit:
         return explicit
 
@@ -2608,7 +2615,7 @@ def fetch_meeting_text(request_context, item: MeetingItem, timeout_ms: int) -> t
     sample_url = item.doc_urls[0]
     if full_text_download_url(sample_url):
         # download はテキストなので、日付は一覧から拾った開催日を使う。
-        held_on_label = japanese_date_label(item.year_label, item.held_on) or item.held_on
+        held_on_label = japanese_date_label(item.held_on) or item.held_on
     else:
         sample_html = request_text(request_context, sample_url, timeout_ms, referer=item.list_url or item.url)
         held_on_label = document_date_label(sample_html, item)
