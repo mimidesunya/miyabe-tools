@@ -10,8 +10,11 @@
 束の中身:
 
     index.json            文書の一覧（記号・委員会・種類・日本語の見出し・日付・頁数・主題ごとの言及の数・元の URL）、主題の決まり
-    docs/<id>.json        文書 1 つの頁ごとの文字（英語の原文。改頁で分けたもの）
+    docs/<id>.json        文書 1 つの頁ごとの文字（英語の原文。改頁で分けたもの）。政府の仮訳があれば ja_pages に
     recommendations.json  UHRI（国連の勧告の索引）の日本の段落。主題・対象の人々・UPR の勧告国と日本の回答つき
+
+政府の仮訳（`collect_ja_translations.py` が内閣府・こども家庭庁のサイトから集めて文書に結び付けたもの）は、
+文書の `ja`（出どころ・元の URL・頁数）と `docs/<id>.json` の `ja_pages` に入れる。
 
 PDF は置かない（元は国連のサイトにある）。画面と API は元の頁と元のファイルの URL を出す。
 """
@@ -316,6 +319,54 @@ def read_pages(folder: Path, entry: dict) -> tuple[list[str], bool, list[int]]:
     return (chunk_text(text) if text.strip() else []), False, []
 
 
+# 仮訳の行の文字の「英語 [PDF…] ／ 仮訳 [PDF…]」から後ろ（見出しには要らない）。
+TRANSLATION_TITLE_CUT = re.compile(r"\s*(?:英語|仮訳)\s*[\[［(（]")
+TRANSLATION_KIND_TITLES = {"report": "政府報告", "replies": "質問への回答", "co": "最終見解", "followup": "政府のコメント",
+                           "letter": "委員会の書簡", "statement": "政府代表の発言", "annex": "政府報告の別添",
+                           "general": "一般勧告"}
+
+
+def translation_title(entry: dict) -> str:
+    """仮訳の見出し（載っていた頁の行の文字）。長すぎるもの（説明の段落の中のリンク）は種類の名前にする。"""
+    if entry.get("kind") == "general":
+        title = re.sub(r"\s*[\[［]\s*PDF[^\]］]*[\]］]\s*$", "", str(entry.get("link_text") or "")).strip()
+    else:
+        title = TRANSLATION_TITLE_CUT.split(str(entry.get("label") or ""))[0].strip(" ／/")
+    return title if 0 < len(title) <= 80 else TRANSLATION_KIND_TITLES.get(str(entry.get("kind") or ""), "政府の仮訳")
+
+
+def load_translations(root: Path) -> dict[str, tuple[dict, list[str]]]:
+    """政府の仮訳（`collect_ja_translations.py`）。文書の鍵 → (見出し・出どころ, 頁ごとの文字)。1 つの文書に 1 つ。"""
+    found: dict[str, tuple[dict, list[str]]] = {}
+    for manifest in sorted((root / "ja").glob("*/manifest.json")):
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        for entry in data.get("entries", []):
+            key = str(entry.get("matched_key") or "")
+            path = manifest.parent / str(entry.get("text") or "")
+            if not key or key in found or entry.get("error") or not entry.get("chars") or not path.is_file():
+                continue
+            with gzip.open(path, "rt", encoding="utf-8") as handle:
+                raw = handle.read().split("\f")
+            paged = entry.get("file_type") == "pdf"
+            pages = [clean_page(page) for page in raw] if paged else chunk_text("\n\n".join(raw))
+            while paged and pages and pages[-1] == "":
+                pages.pop()
+            found[key] = ({
+                "source": str(data.get("source") or ""),
+                "source_name": str(entry.get("source_name") or ""),
+                "site": str(entry.get("site") or ""),
+                "terms": str(entry.get("terms") or ""),
+                "title": translation_title(entry),
+                "url": str(entry.get("url") or ""),
+                "page_url": str(entry.get("page_url") or ""),
+                "pages": len(pages),
+                "paged": paged,
+                "ocr_pages": [int(n) for n in entry.get("ocr_pages") or [] if int(n) <= len(pages)] if paged else [],
+                "chars": sum(len(page) for page in pages),
+            }, pages)
+    return found
+
+
 def topic_counts(pages: list[str]) -> dict[str, int]:
     text = "\n".join(pages)
     counts = {key: len(regex.findall(text)) for key, regex in TOPIC_RES.items()}
@@ -346,10 +397,11 @@ def source_urls(source: str, entry: dict) -> tuple[str, str]:
     return page, file_url
 
 
-def load_documents(root: Path) -> list[tuple[dict, list[str]]]:
+def load_documents(root: Path) -> list[tuple[dict, list[str], list[str]]]:
+    translations = load_translations(root)
     folders = [("tb", root / "tb" / COUNTRY), ("upr", root / "upr" / COUNTRY), ("sp", root / "sp" / COUNTRY)]
     folders += [("general", folder) for folder in sorted((root / "tb").glob("GENERAL-*"))]
-    found: list[tuple[dict, list[str]]] = []
+    found: list[tuple[dict, list[str], list[str]]] = []
     used: set[str] = set()
     for source, folder in folders:
         path = folder / "manifest.json"
@@ -376,6 +428,7 @@ def load_documents(root: Path) -> list[tuple[dict, list[str]]]:
                 title = unquote(str(entry.get("title") or ""))
             elif source == "sp":
                 title = ""  # 日本語の題名は japanese_title に入る。英語の題名は無い
+            ja, ja_pages = translations.get(key, (None, []))
             found.append(({
                 "id": doc_id,
                 "key": key,
@@ -401,7 +454,9 @@ def load_documents(root: Path) -> list[tuple[dict, list[str]]]:
                 "file_type": str(entry.get("file_type") or ""),
                 "page_url": page_url,
                 "file_url": file_url,
-            }, pages))
+                # 政府の仮訳（役所のサイトにあるもの）。無ければ null。
+                "ja": ja,
+            }, pages, ja_pages))
     return found
 
 
@@ -487,9 +542,12 @@ def build(root: Path, out: Path) -> dict:
     staging = out.with_name(out.name + ".new")
     if staging.exists():
         shutil.rmtree(staging)
-    for meta, pages in documents:
-        write_json(staging / "docs" / f"{meta['id']}.json", {"id": meta["id"], "pages": pages})
-    items = [meta for meta, _ in documents]
+    for meta, pages, ja_pages in documents:
+        doc = {"id": meta["id"], "pages": pages}
+        if ja_pages:
+            doc["ja_pages"] = ja_pages
+        write_json(staging / "docs" / f"{meta['id']}.json", doc)
+    items = [meta for meta, _, _ in documents]
     items.sort(key=lambda item: (BODY_ORDER.index(item["body"]) if item["body"] in BODY_ORDER else 99,
                                  -(item["year"] or 0), item["date"], item["symbol"] or item["key"]))
     write_json(staging / "index.json", {
@@ -510,6 +568,8 @@ def build(root: Path, out: Path) -> dict:
         "with_text": sum(1 for item in items if item["chars"]),
         "paged": sum(1 for item in items if item["paged"]),
         "pages": sum(item["pages"] for item in items),
+        "translations": sum(1 for item in items if item["ja"]),
+        "translation_pages": sum(item["ja"]["pages"] for item in items if item["ja"]),
         "recommendations": len(recommendations),
         "out": str(out),
     }

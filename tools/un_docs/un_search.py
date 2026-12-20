@@ -11,6 +11,8 @@
 
 - 本文は英語の原文なので、本文は OpenSearch の `english` 分析器（語幹をそろえる）で引く。日本語の NGO の
   文書もあるので、同じ本文を `ja_cjk` でも入れる（`text.cjk`）。日本語の見出し（委員会・種類）は `ja_cjk`。
+- 政府の仮訳（束の `ja_pages`）も、頁 1 つを 1 文書にして同じ文書の鍵（`doc_key`）で入れる（`lang` が `ja`）。
+  検索では原文の頁と同じ 1 件にまとまり、当たった頁が仮訳の頁かどうかを `lang` で見分ける。
 - 束は手で作り直して送るので、索引も送ったあとに一から作り直すだけ。別の世代を作り終えてから別名を切り替え、
   件数が前の半分に満たなければ切り替えない。古い世代は消さない。作りかけで失敗した世代は片付ける。
 """
@@ -69,6 +71,7 @@ MAPPING: dict[str, Any] = {
         "date": {"type": "date", "format": "yyyy-MM-dd", "ignore_malformed": True},
         "year": {"type": "integer"},
         "page": {"type": "integer"},
+        "lang": KEYWORD,  # en（原文の頁）か ja（政府の仮訳の頁）
         "pages": {"type": "integer"},
         "paged": {"type": "boolean"},
         "text": {**EN, "fields": {"cjk": {"type": "text", "analyzer": "ja_cjk"}}},
@@ -96,6 +99,7 @@ def document_entries(data_root: Path) -> Iterator[tuple[str, dict]]:
             continue
         data = read_json(data_root / "docs" / f"{doc_id}.json")
         pages = [str(page or "") for page in (data or {}).get("pages", [])]
+        ja_pages = [str(page or "") for page in (data or {}).get("ja_pages", [])]
         base = {
             "doc_key": f"un:{doc_id}",
             "doc_id": doc_id,
@@ -121,7 +125,12 @@ def document_entries(data_root: Path) -> Iterator[tuple[str, dict]]:
             text = text.strip()
             if not text:
                 continue
-            yield f"un:{doc_id}:{number}", {**base, "page": number, "text": text, "text_length": len(text)}
+            yield f"un:{doc_id}:{number}", {**base, "page": number, "lang": "en", "text": text, "text_length": len(text)}
+        for number, text in enumerate(ja_pages, start=1):
+            text = text.strip()
+            if not text:
+                continue
+            yield f"un:{doc_id}:ja:{number}", {**base, "page": number, "lang": "ja", "text": text, "text_length": len(text)}
 
 
 def recommendation_entries(data_root: Path) -> Iterator[tuple[str, dict]]:

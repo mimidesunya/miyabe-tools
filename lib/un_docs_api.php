@@ -126,10 +126,32 @@ function un_api_document_item(array $document): array
         // 画像だけの頁を OCR で読んだ文字にした頁（誤りを含む）。
         'ocr_pages' => un_ocr_pages($document),
         'topics' => un_document_topics($document),
+        // 政府の仮訳（役所のサイトにあるもの）。無ければ null。lang=ja で頁の文字を取れる。
+        'translation_ja' => un_api_translation_item($id, un_translation($document)),
         'url' => un_doc_url($id),
         'original_page_url' => (string)($document['page_url'] ?? ''),
         'original_file_url' => (string)($document['file_url'] ?? ''),
         'api_document_url' => '/api/un-document.php?id=' . rawurlencode('un:' . $id),
+    ];
+}
+
+function un_api_translation_item(string $id, ?array $ja): ?array
+{
+    if ($ja === null) {
+        return null;
+    }
+    return [
+        'title' => (string)($ja['title'] ?? ''),
+        'publisher' => (string)($ja['source_name'] ?? ''),
+        'pages' => (int)($ja['pages'] ?? 0),
+        'page_unit' => un_page_word($ja),
+        'ocr_pages' => un_ocr_pages($ja),
+        'credit' => un_translation_credit($ja),
+        'terms' => (string)($ja['terms'] ?? ''),
+        'note' => '政府の仮訳です。正文は英語の原文です。',
+        'url' => un_translation_url($id),
+        'original_url' => (string)($ja['url'] ?? ''),
+        'original_page_url' => (string)($ja['page_url'] ?? ''),
     ];
 }
 
@@ -268,6 +290,7 @@ function un_api_parse_id(string $id): array
 /**
  * 文書 1 つ（/api/un-document.php・MCP の get_un_document）。頁の文字を〔N頁〕の印つきで返す
  * （page_from・page_to・max_chars。切ったら next_page）。勧告の id なら段落 1 つを返す。
+ * lang=ja なら政府の仮訳の頁（〔N頁・仮訳〕）。仮訳の無い文書は 404。
  */
 function un_api_document(array $query): array
 {
@@ -287,19 +310,25 @@ function un_api_document(array $query): array
     if ($document === null) {
         throw new UnApiError(404, 'not_found', 'その文書はありません。');
     }
-    $pages = un_document_pages($plain);
+    $lang = un_api_choice($query, 'lang', ['en', 'ja'], '言語') ?? 'en';
+    $translation = un_translation($document);
+    if ($lang === 'ja' && $translation === null) {
+        throw new UnApiError(404, 'not_found', 'その文書には政府の仮訳がありません（英語の原文だけです）。');
+    }
+    $pages = un_document_pages($plain, $lang);
     $count = count($pages);
     $from = un_api_int($query, 'page_from', 1, 1, max(1, $count));
     $to = un_api_int($query, 'page_to', $count, $from, max($from, $count));
     $maxChars = un_api_int($query, 'max_chars', UN_API_DEFAULT_CHARS, 0, UN_API_MAX_CHARS);
-    $word = un_page_word($document);
-    $ocrPages = un_ocr_pages($document);
+    $word = un_page_word($lang === 'ja' ? $translation : $document);
+    $ocrPages = un_ocr_pages($lang === 'ja' ? $translation : $document);
+    $langMark = $lang === 'ja' ? '・仮訳' : '';
     $parts = [];
     $used = 0;
     $last = $from - 1;
     $truncated = false;
     for ($number = $from; $number <= $to && $number <= $count; $number++) {
-        $mark = in_array($number, $ocrPages, true) ? '・OCR' : '';
+        $mark = $langMark . (in_array($number, $ocrPages, true) ? '・OCR' : '');
         $piece = "〔{$number}{$word}{$mark}〕\n" . trim($pages[$number - 1]);
         if ($parts !== [] && $used + mb_strlen($piece) > $maxChars) {
             $truncated = true;
@@ -311,6 +340,7 @@ function un_api_document(array $query): array
     }
     $item = un_api_document_item($document);
     $item['text'] = [
+        'lang' => $lang,
         'page_from' => $from,
         'page_to' => $last,
         'next_page' => $last < min($to, $count) ? $last + 1 : null,

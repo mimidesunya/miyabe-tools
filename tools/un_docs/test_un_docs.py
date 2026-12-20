@@ -137,14 +137,16 @@ def test_index_entries_from_a_small_bundle(tmp_path):
          "topics": {"buraku": 3}, "date": "2018-07-25", "year": 2018, "paged": True},
     ]}
     (tmp_path / "index.json").write_text(json.dumps(index), encoding="utf-8")
-    (tmp_path / "docs" / "int-cerd-ngo-jpn-1.json").write_text(json.dumps({"pages": ["Buraku people", "  ", "Ainu"]}), encoding="utf-8")
+    (tmp_path / "docs" / "int-cerd-ngo-jpn-1.json").write_text(json.dumps({"pages": ["Buraku people", "  ", "Ainu"],
+                                                                         "ja_pages": ["部落の人々"]}), encoding="utf-8")
     (tmp_path / "recommendations.json").write_text(json.dumps({"items": [
         {"id": "rec-0123456789ab", "symbol": "A/HRC/53/15", "body": "UPR", "text": "Adopt a law", "recommending": ["Sierra Leone"],
          "positions": ["Noted"], "topics": ["anti_discrimination_law"], "upr_cycle": "Cycle 4", "year": 2023},
         {"id": "bad id", "text": "x"},
     ]}), encoding="utf-8")
     pages = list(un_search.document_entries(tmp_path))
-    assert [doc_id for doc_id, _ in pages] == ["un:int-cerd-ngo-jpn-1:1", "un:int-cerd-ngo-jpn-1:3"]
+    assert [doc_id for doc_id, _ in pages] == ["un:int-cerd-ngo-jpn-1:1", "un:int-cerd-ngo-jpn-1:3", "un:int-cerd-ngo-jpn-1:ja:1"]
+    assert [doc["lang"] for _, doc in pages] == ["en", "en", "ja"] and pages[2][1]["doc_key"] == "un:int-cerd-ngo-jpn-1"
     assert pages[0][1]["title"] == "IMADR report" and pages[0][1]["topics"] == ["buraku"] and pages[0][1]["year"] == 2018
     recs = list(un_search.recommendation_entries(tmp_path))
     assert [doc_id for doc_id, _ in recs] == ["un:rec-0123456789ab"]
@@ -213,3 +215,69 @@ def test_bundle_uses_ocr_text_for_image_pages(tmp_path):
     assert build_public.read_pages(folder, {"file": "source/x.pdf", "file_type": "pdf"})[2] == []  # 図などの読み違いは入れない
     (folder / "ocr" / "x.pdf.json").write_text(json.dumps({"sha256": "other", "pages": {"2": {"text": "stale"}}}), encoding="utf-8")
     assert build_public.read_pages(folder, {"file": "source/x.pdf", "file_type": "pdf"})[2] == []
+
+
+import collect_ja_translations as ja  # noqa: E402
+
+
+def test_translation_rows_are_classified_by_their_title():
+    assert ja.row_title("第4回・第5回政府報告（2017年6月） 英語（PDF／849KB） 仮訳（PDF／389KB） 別添1：関係法令の概要") == "第4回・第5回政府報告（2017年6月）"
+    assert ja.classify("第4回・第5回政府報告（2017年6月） 英語（PDF） 仮訳（PDF） 別添資料") == "report"  # 後ろの別添に引きずられない
+    assert ja.classify("第９回報告書別添資料 英語 [PDF] ／ 仮訳 [PDF]") == "annex"
+    assert ja.classify("女子差別撤廃委員会最終見解に対する日本政府コメント（平成30年3月） 英語 [PDF]") == "followup"
+    assert ja.classify("女子差別撤廃委員会最終見解に対する日本政府コメントについての同委員会見解（平成30年12月） 英語") == "letter"
+    assert ja.classify("第９回報告に対する女子差別撤廃委員会最終見解（令和６年10月） 英語") == "co"
+    assert ja.classify("第６回報告審査に関する女子差別撤廃委員会からの質問事項に対する回答 英語") == "replies"
+    assert ja.round_of("第７回及び第８回報告書") == "7-8" and ja.round_of("第4回・第5回政府報告") == "4-5" and ja.round_of("第９回") == "9"
+
+
+def _doc(key, type_, body="CEDAW", folder="JPN", year=0, words=()):
+    return {"key": key, "symbol": ja.normalize_symbol(key), "type": type_, "body": body, "folder": folder, "year": year,
+            "title": "", "words": set(words)}
+
+
+def test_translations_match_only_documents_of_the_same_kind():
+    docs = [_doc("CEDAW/C/JPN/7-8", "State party's report", year=2014), _doc("CEDAW/C/JPN/CO/7-8", "Concluding observations"),
+            _doc("CEDAW/C/5/Add.48", "State party's report", year=1987), _doc("CEDAW/C/JPN/2", "State party's report", year=1992),
+            _doc("CEDAW/C/JPN/Q/6/Add.1", "Reply to List of Issues", words="replies question article women".split())]
+    co = ja.candidates(docs, "CEDAW", "co")
+    # 最終見解の訳の頭に報告の記号しか無くても、報告ではなくその最終見解に付ける
+    assert ja.match_translation("日本の第7回及び第8回合同定期報告（CEDAW/C/JPN/7-8）を審議した", co, "co")[0] == "CEDAW/C/JPN/CO/7-8"
+    reports = ja.candidates(docs, "CEDAW", "report")
+    assert ja.match_round("第2回報告", reports, "CEDAW", "report")[0] == "CEDAW/C/JPN/2"
+    assert ja.match_round("第1回報告", reports, "CEDAW", "report")[0] == "CEDAW/C/5/Add.48"  # 第 1 回は記号の形が違う
+    assert ja.match_english("CEDAW/C/JPN/CO/7-8 something", reports)[0] == ""  # 種類の違う文書には付けない
+    replies = ja.candidates(docs, "CEDAW", "replies")
+    assert ja.match_english("The replies to the question on article 2 for women", replies)[0] == "CEDAW/C/JPN/Q/6/Add.1"
+
+
+def test_general_recommendations_match_by_number():
+    docs = [_doc("CEDAW/C/GC/31/CRC/C/GC/18", "", folder="GENERAL-CEDAW"), _doc("CEDAW/C/GC/33", "", folder="GENERAL-CEDAW")]
+    docs[0]["title"] = "Joint general recommendation/general comment No. 31 of the Committee"
+    docs[1]["title"] = "General recommendation on women's access to justice"
+    assert ja.match_general(31, "CEDAW", docs) == "CEDAW/C/GC/31/CRC/C/GC/18"
+    assert ja.match_general(33, "CEDAW", docs) == "CEDAW/C/GC/33"  # 題名に番号が無ければ記号で
+
+
+def test_bundle_attaches_translations(tmp_path):
+    import gzip
+
+    folder = tmp_path / "ja" / "gender"
+    (folder / "text").mkdir(parents=True)
+    with gzip.open(folder / "text" / "a.txt.gz", "wt", encoding="utf-8") as handle:
+        handle.write("最終見解（仮訳）\n\n\n\n委員会は\f2 頁目\f")
+    (folder / "manifest.json").write_text(json.dumps({"source": "gender", "entries": [
+        {"matched_key": "CEDAW/C/JPN/CO/9", "text": "text/a.txt.gz", "chars": 20, "file_type": "pdf", "kind": "co",
+         "label": "第９回報告に対する女子差別撤廃委員会最終見解（令和６年10月） 英語 [PDF形式:317KB] ／ 仮訳 [PDF形式:502KB]",
+         "source_name": "内閣府男女共同参画局", "site": "内閣府男女共同参画局ホームページ", "url": "https://example.go.jp/a_j.pdf",
+         "page_url": "https://example.go.jp/", "ocr_pages": [2]},
+        {"matched_key": "CEDAW/C/JPN/CO/9", "text": "text/a.txt.gz", "chars": 20, "file_type": "pdf"},  # 同じ文書の 2 つ目は入れない
+        {"matched_key": "", "text": "text/a.txt.gz", "chars": 20},
+    ]}), encoding="utf-8")
+    found = build_public.load_translations(tmp_path)
+    assert list(found) == ["CEDAW/C/JPN/CO/9"]
+    meta, pages = found["CEDAW/C/JPN/CO/9"]
+    assert pages == ["最終見解（仮訳）\n\n委員会は", "2 頁目"] and meta["pages"] == 2 and meta["ocr_pages"] == [2]
+    assert meta["title"] == "第９回報告に対する女子差別撤廃委員会最終見解（令和６年10月）"
+    assert build_public.translation_title({"kind": "general", "link_text": "一般勧告第26号 女性移住労働者（2008年）[PDF:230KB]"}) == "一般勧告第26号 女性移住労働者（2008年）"
+    assert build_public.translation_title({"kind": "statement", "label": "4. 審査は、" + "あ" * 100}) == "政府代表の発言"

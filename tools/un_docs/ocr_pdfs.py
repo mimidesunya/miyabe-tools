@@ -88,8 +88,12 @@ def make_runner(command: str) -> Runner:
     return run
 
 
-def read_image(image: Path, run: Runner) -> dict:
-    """頁の画像 1 枚を読む。英語の確からしさが低ければ日本語でも読み、確からしい方を返す。"""
+def read_image(image: Path, run: Runner, first: str = "eng") -> dict:
+    """頁の画像 1 枚を読む。英語の確からしさが低ければ日本語でも読み、確からしい方を返す。
+    日本語だと分かっている文書（政府の仮訳など）は first="jpn" で日本語だけで読む。"""
+    if first == "jpn":
+        text, score = run(image, "jpn")
+        return {"text": tidy(text, "jpn"), "lang": "jpn", "confidence": round(score, 1)}
     text, score = run(image, "eng")
     best = {"text": tidy(text, "eng"), "lang": "eng", "confidence": round(score, 1)}
     if score < JAPANESE_RETRY_BELOW:
@@ -137,7 +141,7 @@ def pdf_sources(root: Path, only: str = "") -> list[Path]:
     return found
 
 
-def ocr_document(source: Path, run: Runner, workers: int, version: str) -> tuple[int, int]:
+def ocr_document(source: Path, run: Runner, workers: int, version: str, first: str = "eng") -> tuple[int, int]:
     """PDF 1 つの読み取る頁を読み、控えに書く。（読んだ頁, 読む頁）を返す。"""
     import fitz  # PyMuPDF
 
@@ -159,13 +163,13 @@ def ocr_document(source: Path, run: Runner, workers: int, version: str) -> tuple
             return 0, len(wanted)
         with tempfile.TemporaryDirectory(prefix="un-ocr-") as temp, ThreadPoolExecutor(max_workers=workers) as pool:
             images = [(number, render(pdf[number - 1], number, 0, temp)) for number in missing]
-            for number, result in pool.map(lambda item: (item[0], read_image(item[1], run)), images):
+            for number, result in pool.map(lambda item: (item[0], read_image(item[1], run, first)), images):
                 done[str(number)] = result
                 if needs_rotation(result):
                     rotate.append(number)
             turned = [(number, rotation, render(pdf[number - 1], number, rotation, temp))
                       for number in rotate for rotation in (90, 180, 270)]
-            for number, rotation, result in pool.map(lambda item: (item[0], item[1], read_image(item[2], run)), turned):
+            for number, rotation, result in pool.map(lambda item: (item[0], item[1], read_image(item[2], run, first)), turned):
                 if result["confidence"] > done[str(number)]["confidence"]:
                     done[str(number)] = {**result, "rotation": rotation}
             for number in rotate:

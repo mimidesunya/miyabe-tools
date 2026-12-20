@@ -5,7 +5,7 @@ declare(strict_types=1);
 // deploy/sync_un_docs.py が本番の data/un_docs/ へ送る（nginx は出さない。PHP だけが読む）。
 //
 //     data/un_docs/index.json            文書の一覧・主題・委員会の決まり
-//     data/un_docs/docs/<id>.json        文書 1 つの頁ごとの文字（英語の原文）
+//     data/un_docs/docs/<id>.json        文書 1 つの頁ごとの文字（英語の原文）。政府の仮訳があれば ja_pages
 //     data/un_docs/recommendations.json  UHRI（国連の勧告の索引）の日本の段落
 //
 // 決まりは doc/un-docs.md。
@@ -62,14 +62,35 @@ function un_document(string $id): ?array
     return preg_match(UN_ID_PATTERN, $id) === 1 ? (un_documents()[$id] ?? null) : null;
 }
 
-/** 文書の頁ごとの文字。 @return list<string> */
-function un_document_pages(string $id): array
+/** 文書の頁ごとの文字。$lang が ja なら政府の仮訳の頁。 @return list<string> */
+function un_document_pages(string $id, string $lang = 'en'): array
 {
     if (un_document($id) === null) {
         return [];
     }
     $data = un_read_json(un_data_dir() . DIRECTORY_SEPARATOR . 'docs' . DIRECTORY_SEPARATOR . $id . '.json');
-    return array_values(array_map('strval', (array)($data['pages'] ?? [])));
+    return array_values(array_map('strval', (array)($data[$lang === 'ja' ? 'ja_pages' : 'pages'] ?? [])));
+}
+
+/**
+ * 政府の仮訳（内閣府・こども家庭庁などのサイトにあるもの。tools/un_docs/collect_ja_translations.py）の見出しと出どころ。
+ * 無ければ null。title・source_name・site・terms・url（元の PDF か頁）・page_url（載っていた頁）・pages・paged・ocr_pages。
+ */
+function un_translation(array $document): ?array
+{
+    $ja = $document['ja'] ?? null;
+    return is_array($ja) && (int)($ja['pages'] ?? 0) > 0 ? $ja : null;
+}
+
+function un_translation_url(string $id): string
+{
+    return un_doc_url($id) . '&lang=ja';
+}
+
+/** 仮訳の出典の文（公共データ利用規約の出典の書き方）。 */
+function un_translation_credit(array $ja): string
+{
+    return '出典：' . (string)($ja['site'] ?? $ja['source_name'] ?? '') . '「' . (string)($ja['title'] ?? '') . '」';
 }
 
 /** 主題の鍵 → 名前（index.json の順）。 @return array<string,string> */
@@ -174,7 +195,7 @@ function un_date_label(array $item): string
     return $year > 0 ? $year . '年' : '';
 }
 
-/** 頁の呼び名。PDF は「頁」、頁の無い形（Word など）は段落で区切った「区切り」。 */
+/** 頁の呼び名。PDF は「頁」、頁の無い形（Word・章ごとの HTML など）は段落で区切った「区切り」。仮訳にも使う。 */
 function un_page_word(array $document): string
 {
     return !empty($document['paged']) ? '頁' : '区切り';
@@ -186,9 +207,9 @@ function un_ocr_pages(array $document): array
     return array_values(array_map('intval', (array)($document['ocr_pages'] ?? [])));
 }
 
-/** 元のファイルのその頁（PDF だけ。ブラウザの PDF の表示で #page が効く）。 */
+/** 元のファイルのその頁（PDF だけ。ブラウザの PDF の表示で #page が効く）。仮訳（un_translation の形）にも使う。 */
 function un_file_page_url(array $document, int $page): string
 {
-    $fileUrl = (string)($document['file_url'] ?? '');
+    $fileUrl = (string)($document['file_url'] ?? $document['url'] ?? '');
     return $fileUrl !== '' && !empty($document['paged']) ? $fileUrl . '#page=' . $page : '';
 }

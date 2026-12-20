@@ -7,8 +7,8 @@ declare(strict_types=1);
 // 段落 1 つがそれぞれ 1 文書。検索では同じ文書の頁を 1 件にまとめ（collapse）、当たった頁を 3 つまで返す。
 //
 // 本文は英語なので、本文は english 分析器（語幹をそろえる）で引く。日本語の検索語のうち、決まった言葉
-// （部落・ヘイトスピーチ・アイヌなど。UN_SEARCH_GLOSSARY）は英語の言い回しに広げる。ほかの日本語は、
-// 日本語の見出し（委員会・種類）と、日本語の NGO の文書の本文に当たる。
+// （部落・ヘイトスピーチ・アイヌなど。UN_SEARCH_GLOSSARY）は、その日本語か英語の言い回しのどれかに広げる。
+// 日本語は、日本語の見出し（委員会・種類）と、日本語の NGO の文書の本文と、政府の仮訳の頁（lang=ja）に当たる。
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'opensearch_search.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'un_docs_api.php';
@@ -95,7 +95,8 @@ function un_search_expand_query(string $q): string
                 $marks[$number] = UN_SEARCH_GLOSSARY[$term];
             }
         }
-        $parts[$index] = preg_replace_callback('/\x01(\d+)\x02/', static fn(array $m): string => $marks[(int)$m[1]], $part) ?? $part;
+        // 日本語の言葉そのもの（政府の仮訳・日本語の NGO の文書に当たる）と英語の言い回しの、どれかに当たればよい。
+        $parts[$index] = preg_replace_callback('/\x01(\d+)\x02/', static fn(array $m): string => '(' . $terms[(int)$m[1]] . ' | ' . $marks[(int)$m[1]] . ')', $part) ?? $part;
     }
     $joined = preg_replace('/\s+/u', ' ', implode('', $parts)) ?? '';
     // 置き換えで「-」と言葉の間に空白が入ると否定にならないので詰める。
@@ -179,7 +180,7 @@ function un_search_build_request(array $query): array
                 'name' => 'pages',
                 'size' => UN_SEARCH_MAX_PAGES,
                 'sort' => [['_score' => ['order' => 'desc']], ['page' => ['order' => 'asc']]],
-                '_source' => ['page'],
+                '_source' => ['page', 'lang'],
                 'highlight' => $highlight,
             ],
             'max_concurrent_group_searches' => 4,
@@ -231,7 +232,8 @@ function un_search_shape_hit(array $hit): ?array
         if (!is_array($inner)) {
             continue;
         }
-        $matches[] = ['page' => (int)($inner['_source']['page'] ?? 0), 'excerpt' => un_search_highlight($inner)];
+        $matches[] = ['page' => (int)($inner['_source']['page'] ?? 0), 'lang' => (string)($inner['_source']['lang'] ?? 'en') === 'ja' ? 'ja' : 'en',
+            'excerpt' => un_search_highlight($inner)];
     }
     if (($source['kind'] ?? '') === 'recommendation') {
         $item = un_recommendation($docId);
@@ -248,13 +250,15 @@ function un_search_shape_hit(array $hit): ?array
         return null;
     }
     $shaped = un_api_document_item($document);
-    $word = un_page_word($document);
+    $translation = un_translation($document);
     foreach ($matches as &$match) {
-        $match['page_unit'] = $word;
-        $match['ocr'] = in_array($match['page'], un_ocr_pages($document), true);
+        // 政府の仮訳の頁に当たったもの（lang=ja）は、仮訳の頁の呼び名・OCR・元の PDF の頁にする。
+        $pageSource = $match['lang'] === 'ja' && $translation !== null ? $translation : $document;
+        $match['page_unit'] = un_page_word($pageSource);
+        $match['ocr'] = in_array($match['page'], un_ocr_pages($pageSource), true);
         $match['excerpt_has_hit'] = str_contains($match['excerpt'], '[[[');
-        $match['url'] = un_doc_url($docId) . '&page=' . $match['page'] . '#p' . $match['page'];
-        $filePage = un_file_page_url($document, $match['page']);
+        $match['url'] = ($match['lang'] === 'ja' ? un_translation_url($docId) : un_doc_url($docId)) . '&page=' . $match['page'] . '#p' . $match['page'];
+        $filePage = un_file_page_url($pageSource, $match['page']);
         if ($filePage !== '') {
             $match['original_file_page_url'] = $filePage;
         }

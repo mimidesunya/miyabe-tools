@@ -173,6 +173,43 @@
     border-bottom: 1px solid var(--line);
 }
 
+/* 英語の原文と政府の仮訳の切り替え。2 つの区切りを 1 つの枠に並べ、いま読んでいる方に色を付ける。 */
+.un-lang {
+    display: inline-flex;
+    margin: 6px 0 2px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    overflow: hidden;
+}
+
+.un-lang a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 14px;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    text-decoration: none;
+}
+
+.un-lang a + a {
+    border-left: 1px solid var(--line-strong);
+}
+
+.un-lang a:hover {
+    background: var(--accent-tint);
+}
+
+.un-lang a[aria-current="page"] {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+.un-credit {
+    font-size: 0.875rem;
+}
+
 .un-jump a,
 .un-pager a {
     display: inline-flex;

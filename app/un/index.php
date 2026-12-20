@@ -8,6 +8,7 @@ declare(strict_types=1);
 //   /un/?recs=1[&topic=][&body=][&p=]  UHRI の勧告の段落
 //   /un/?rec=<rec-…>           勧告の段落 1 つ
 //   /un/?doc=<id>[&page=N]     文書の文字（頁ごと。長い文書は 40 頁ずつ）
+//   /un/?doc=<id>&lang=ja      政府の仮訳の文字（内閣府・こども家庭庁などのサイトにあるもの）
 //   /un/?q=<言葉>[&kind=][&body=][&topic=][&p=]  全文検索
 // 決まりは doc/un-docs.md。
 
@@ -45,7 +46,8 @@ function un_get(string $key): string
 function un_render_document_row(array $document, string $extra = ''): string
 {
     $meta = array_filter([(string)($document['symbol'] ?? ''), un_date_label($document),
-        (int)$document['pages'] > 0 ? (int)$document['pages'] . un_page_word($document) : '文字なし']);
+        (int)$document['pages'] > 0 ? (int)$document['pages'] . un_page_word($document) : '文字なし',
+        un_translation($document) !== null ? '政府の仮訳あり' : '']);
     $title = (string)($document['title'] ?? '') !== '' ? (string)$document['title'] : (string)($document['lead'] ?? '');
     return '<li><a href="' . un_h(un_doc_url((string)$document['id'])) . '">' . un_h((string)$document['title_ja']) . '</a>'
         . ($title !== '' ? '<span class="un-title-en">' . un_h($title) . '</span>' : '')
@@ -102,7 +104,7 @@ function un_render_search_form(string $q = '', string $kind = '', string $body =
                 <label><span class="visually-hidden">主題</span><select name="topic">{$topicOptions}</select></label>
             </div>
 HTML;
-    $placeholder = $doc !== '' ? 'この文書の中を探す（英語）' : '例: 部落、hate speech、Ainu';
+    $placeholder = $doc !== '' ? 'この文書の中を探す' : '例: 部落、hate speech、Ainu';
     $qValue = un_h($q);
     return <<<HTML
         <form class="un-search" action="/un/" method="get" role="search" aria-label="国連の人権文書を探す">
@@ -113,7 +115,7 @@ HTML;
                 <button class="button" type="submit">探す</button>
             </div>
 {$filters}
-            <p class="un-search-note">本文は英語です。部落・ヘイトスピーチ・アイヌ・在日コリアン・技能実習・慰安婦などの日本語は、英語の言い回しに置き換えて探します。</p>
+            <p class="un-search-note">本文は英語です（政府の仮訳がある文書は日本語訳も探します）。部落・ヘイトスピーチ・アイヌ・在日コリアン・技能実習・慰安婦などの日本語は、英語の言い回しにも広げて探します。</p>
         </form>
 HTML;
 }
@@ -133,9 +135,12 @@ $recommendation = null;
 $search = null;
 $searchError = '';
 
+$lang = 'en';
 if ($docId !== '') {
     $document = un_document($docId);
     $notFound = $document === null;
+    $translation = $document === null ? null : un_translation($document);
+    $lang = un_get('lang') === 'ja' && $translation !== null ? 'ja' : 'en';
 } elseif ($recId !== '') {
     $recommendation = un_recommendation($recId);
     $notFound = $recommendation === null;
@@ -170,10 +175,16 @@ if ($notFound) {
     $title = '見つかりません｜国連の人権文書｜自治体マップ';
     $description = 'この文書は置いていません。';
     $canonical = '/un/';
+} elseif ($document !== null && $lang === 'ja') {
+    $title = $document['title_ja'] . '（政府の仮訳）｜国連の人権文書｜自治体マップ';
+    $description = un_body_label((string)$document['body']) . 'の' . $document['type_ja']
+        . ($document['symbol'] !== '' ? '（' . $document['symbol'] . '）' : '') . 'の日本語訳（' . $translation['source_name'] . 'が公開している政府の仮訳）。'
+        . (un_date_label($document) !== '' ? un_date_label($document) . '。' : '');
+    $canonical = un_translation_url((string)$document['id']);
 } elseif ($document !== null) {
     $title = $document['title_ja'] . '｜国連の人権文書｜自治体マップ';
     $description = un_body_label((string)$document['body']) . 'の' . $document['type_ja']
-        . ($document['symbol'] !== '' ? '（' . $document['symbol'] . '）' : '') . 'の英語の原文。'
+        . ($document['symbol'] !== '' ? '（' . $document['symbol'] . '）' : '') . 'の英語の原文' . ($translation !== null ? '（政府の仮訳つき）' : '') . '。'
         . (un_date_label($document) !== '' ? un_date_label($document) . '。' : '');
     $canonical = un_doc_url((string)$document['id']);
 } elseif ($recommendation !== null) {
@@ -226,16 +237,20 @@ if ($notFound) {
 
 <?php elseif ($document !== null): ?>
 <?php
-    $pages = un_document_pages((string)$document['id']);
+    // lang=ja なら政府の仮訳の頁。頁の呼び名・OCR・元の PDF の頁も仮訳のもの。
+    $pageSource = $lang === 'ja' ? $translation : $document;
+    $docLink = $lang === 'ja' ? un_translation_url((string)$document['id']) : un_doc_url((string)$document['id']);
+    $pages = un_document_pages((string)$document['id'], $lang);
     $count = count($pages);
-    $word = un_page_word($document);
+    $word = un_page_word($pageSource);
     $target = max(1, (int)un_get('page'));
     $start = intdiv(min($target, max(1, $count)) - 1, UN_PAGES_PER_VIEW) * UN_PAGES_PER_VIEW + 1;
     $end = min($count, $start + UN_PAGES_PER_VIEW - 1);
     $docTopics = un_document_topics($document);
     $pageUrl = (string)($document['page_url'] ?? '');
     $fileUrl = (string)($document['file_url'] ?? '');
-    $ocrPages = un_ocr_pages($document);
+    $ocrPages = un_ocr_pages($pageSource);
+    $englishCount = $lang === 'ja' ? (int)($document['pages'] ?? 0) : $count;
 ?>
     <nav class="un-trail" aria-label="現在地">
         <a href="/un/">国連の人権文書</a>
@@ -251,7 +266,7 @@ if ($notFound) {
         <p class="un-title-en" lang="en">書き出し: <?php echo un_h((string)$document['lead']); ?></p>
 <?php endif; ?>
         <p class="un-meta"><?php echo un_h(implode(' ／ ', array_filter([(string)$document['symbol'], un_date_label($document),
-            $count > 0 ? $count . $word : '']))); ?></p>
+            $englishCount > 0 ? $englishCount . un_page_word($document) : '']))); ?></p>
         <p class="un-actions">
 <?php if ($pageUrl !== ''): ?>
             <a class="button" href="<?php echo un_h($pageUrl); ?>" rel="noopener nofollow">国連のサイトで見る</a>
@@ -260,10 +275,21 @@ if ($notFound) {
             <a class="button-quiet" href="<?php echo un_h($fileUrl); ?>" rel="noopener nofollow">元のファイル（<?php echo un_h(strtoupper((string)$document['file_type'])); ?>）</a>
 <?php endif; ?>
         </p>
+<?php if ($translation !== null): ?>
+        <nav class="un-lang" aria-label="原文と日本語訳">
+            <a href="<?php echo un_h(un_doc_url((string)$document['id'])); ?>"<?php echo $lang === 'en' ? ' aria-current="page"' : ''; ?>>英語の原文</a>
+            <a href="<?php echo un_h(un_translation_url((string)$document['id'])); ?>"<?php echo $lang === 'ja' ? ' aria-current="page"' : ''; ?>>日本語訳（政府の仮訳）</a>
+        </nav>
+<?php endif; ?>
 <?php if ($docTopics !== []): ?>
         <p class="un-chips"><?php foreach ($docTopics as $topic): ?><a href="<?php echo un_h(un_query_url(['topic' => $topic['key']])); ?>"><?php echo un_h($topic['label']); ?><span><?php echo $topic['mentions']; ?></span></a><?php endforeach; ?></p>
 <?php endif; ?>
+<?php if ($lang === 'ja'): ?>
+        <p class="note">この日本語訳は、<?php echo un_h((string)$translation['source_name']); ?>が公開している政府の仮訳です。正文は英語の原文で、訳には誤りや古い言い回しがあり得ます。<?php echo !empty($translation['paged']) ? 'PDF から文字を機械で取り出したもので、表や段組みが崩れていることがあります。' : '章ごとの頁を段落で区切って載せています。'; ?></p>
+        <p class="note un-credit"><?php echo un_h(un_translation_credit($translation)); ?>（<a href="<?php echo un_h((string)$translation['url']); ?>" rel="noopener nofollow">元の<?php echo !empty($translation['paged']) ? ' PDF' : '頁'; ?></a>・<a href="<?php echo un_h((string)$translation['page_url']); ?>" rel="noopener nofollow">載っている頁</a>）を加工して作成</p>
+<?php else: ?>
         <p class="note"><?php echo un_h(UN_LANGUAGE_NOTE); ?><?php echo !empty($document['paged']) ? '文字は PDF から機械で取り出したもので、表や段組みが崩れていることがあります。' : 'Word などの文書なので、頁の代わりに段落で区切っています。'; ?></p>
+<?php endif; ?>
 <?php if ($ocrPages !== []): ?>
         <p class="note"><?php echo count($ocrPages) === $count ? 'この文書は画像だけの PDF なので、' : count($ocrPages) . '頁は画像だけの頁なので、'; ?>文字は画像から機械で読み取ったもの（OCR）です。読み違いがあるので、名前や数字は元のファイルで確かめてください。</p>
 <?php endif; ?>
@@ -273,18 +299,18 @@ if ($notFound) {
     </header>
 
 <?php if ($count === 0): ?>
-    <p class="un-empty">この文書の文字はありません（画像だけの PDF など）。国連のサイトで読んでください。</p>
+    <p class="un-empty"><?php echo $translation !== null && $lang === 'en' ? 'この文書の英語の文字はありません（画像だけの PDF など）。国連のサイトで読むか、日本語訳を読んでください。' : 'この文書の文字はありません（画像だけの PDF など）。国連のサイトで読んでください。'; ?></p>
 <?php else: ?>
 <?php if ($count > UN_PAGES_PER_VIEW): ?>
     <nav class="un-pager" aria-label="頁の範囲">
         <p><?php echo $start; ?>〜<?php echo $end; ?><?php echo un_h($word); ?>（全<?php echo $count; ?><?php echo un_h($word); ?>）</p>
 <?php for ($from = 1; $from <= $count; $from += UN_PAGES_PER_VIEW): ?>
-        <a href="<?php echo un_h(un_doc_url((string)$document['id']) . '&page=' . $from); ?>"<?php echo $from === $start ? ' aria-current="page"' : ''; ?>><?php echo $from; ?>〜</a>
+        <a href="<?php echo un_h($docLink . '&page=' . $from); ?>"<?php echo $from === $start ? ' aria-current="page"' : ''; ?>><?php echo $from; ?>〜</a>
 <?php endfor; ?>
     </nav>
 <?php endif; ?>
     <ol class="un-pages">
-<?php for ($number = $start; $number <= $end; $number++): $filePage = un_file_page_url($document, $number); ?>
+<?php for ($number = $start; $number <= $end; $number++): $filePage = un_file_page_url($pageSource, $number); ?>
         <li id="p<?php echo $number; ?>">
             <div class="un-page-head">
                 <h2><?php echo $number; ?><?php echo un_h($word); ?><?php if (in_array($number, $ocrPages, true)): ?><span class="un-ocr-mark">OCR</span><?php endif; ?></h2>
@@ -295,13 +321,13 @@ if ($notFound) {
 <?php if (trim($pages[$number - 1]) === ''): ?>
             <p class="un-empty">文字がありません（図や画像だけの頁）。</p>
 <?php else: ?>
-            <div class="un-text" lang="en"><?php echo un_h($pages[$number - 1]); ?></div>
+            <div class="un-text" lang="<?php echo $lang; ?>"><?php echo un_h($pages[$number - 1]); ?></div>
 <?php endif; ?>
         </li>
 <?php endfor; ?>
     </ol>
 <?php if ($end < $count): ?>
-    <p class="un-more"><a class="button-quiet" href="<?php echo un_h(un_doc_url((string)$document['id']) . '&page=' . ($end + 1)); ?>">続き（<?php echo $end + 1; ?><?php echo un_h($word); ?>から）</a></p>
+    <p class="un-more"><a class="button-quiet" href="<?php echo un_h($docLink . '&page=' . ($end + 1)); ?>">続き（<?php echo $end + 1; ?><?php echo un_h($word); ?>から）</a></p>
 <?php endif; ?>
 <?php endif; ?>
 
@@ -365,7 +391,7 @@ if ($notFound) {
 <?php endif; ?>
             <span class="un-row-meta"><?php echo un_h(implode(' ／ ', array_filter([$item['symbol'], un_date_label($item)]))); ?></span>
 <?php foreach ($item['matches'] as $match): ?>
-            <p class="un-excerpt"><a href="<?php echo un_h($match['url']); ?>"><?php echo (int)$match['page']; ?><?php echo un_h($match['page_unit']); ?><?php echo !empty($match['ocr']) ? '（OCR）' : ''; ?></a> <span lang="en"><?php echo un_excerpt_html((string)$match['excerpt']); ?></span></p>
+            <p class="un-excerpt"><a href="<?php echo un_h($match['url']); ?>"><?php echo (int)$match['page']; ?><?php echo un_h($match['page_unit']); ?><?php echo ($match['lang'] ?? 'en') === 'ja' ? '（仮訳）' : ''; ?><?php echo !empty($match['ocr']) ? '（OCR）' : ''; ?></a> <span lang="<?php echo ($match['lang'] ?? 'en') === 'ja' ? 'ja' : 'en'; ?>"><?php echo un_excerpt_html((string)$match['excerpt']); ?></span></p>
 <?php endforeach; ?>
         </li>
 <?php endif; ?>

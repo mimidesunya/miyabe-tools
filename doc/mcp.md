@@ -69,7 +69,7 @@ curl -s -X POST http://localhost:8301/mcp -H 'Content-Type: application/json' -H
 
 - `list_un_documents`: 国連の条約機関・UPR・特別報告者が日本について出した文書と一般的意見・一般的勧告を、委員会・主題・出どころ・種類・年・記号や見出しの言葉で一覧にします（`/api/un-documents.php`）
 - `search_un_documents`: 国連の文書の頁と UHRI の勧告の段落を本文の言葉で探します。決まった日本語（部落・ヘイトスピーチなど）は英語に広げます（`/api/un-search.php`、索引は `miyabe-un-current`）
-- `get_un_document`: 国連の文書 1 つの頁の文字を〔N頁〕（Word などは〔N区切り〕）の印つきで、勧告の id なら段落の全文を返します（`/api/un-document.php`）
+- `get_un_document`: 国連の文書 1 つの頁の文字を〔N頁〕（Word などは〔N区切り〕）の印つきで、勧告の id なら段落の全文を返します（`/api/un-document.php`）。`lang: ja` で政府の仮訳（内閣府・こども家庭庁のサイトにある日本語訳。女子差別撤廃委員会と子どもの権利委員会の文書の一部）の頁を返します
 
 国連の文書の束・索引・API の作りは [国連の人権文書](un-docs.md)。
 

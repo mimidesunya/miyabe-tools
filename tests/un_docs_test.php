@@ -57,14 +57,18 @@ file_put_contents("{$root}/index.json", $json([
         ['id' => 'cerd-c-jpn-co-10-11', 'symbol' => 'CERD/C/JPN/CO/10-11', 'source' => 'tb', 'body' => 'CERD', 'type' => 'Concluding observations',
             'type_ja' => '総括所見', 'title' => '', 'title_ja' => '人種差別撤廃委員会の総括所見', 'date' => '2018-09-26', 'year' => 2018,
             'pages' => 3, 'paged' => true, 'chars' => 30, 'topics' => ['buraku' => 2, 'ainu' => 5], 'ocr_pages' => [3],
-            'page_url' => 'https://example.org/page', 'file_url' => 'https://example.org/file.pdf', 'file_type' => 'pdf'],
+            'page_url' => 'https://example.org/page', 'file_url' => 'https://example.org/file.pdf', 'file_type' => 'pdf',
+            'ja' => ['source' => 'gender', 'source_name' => '内閣府', 'site' => '内閣府ホームページ', 'terms' => '公共データ利用規約（第1.0版）',
+                'title' => '総括所見（仮訳）', 'url' => 'https://example.go.jp/co_j.pdf', 'page_url' => 'https://example.go.jp/',
+                'pages' => 2, 'paged' => true, 'ocr_pages' => [2], 'chars' => 20]],
         ['id' => 'int-cerd-ngo-jpn-1', 'symbol' => 'INT/CERD/NGO/JPN/1', 'source' => 'tb', 'body' => 'CERD', 'type' => 'NGO',
             'type_ja' => 'NGO などの情報', 'title' => '', 'lead' => 'IMADR Buraku Liberation League', 'title_ja' => '人種差別撤廃委員会のNGO などの情報',
             'date' => null, 'year' => null, 'pages' => 1, 'paged' => false, 'chars' => 10, 'topics' => ['buraku' => 9]],
         ['id' => 'bad id', 'symbol' => 'x'],
     ],
 ]));
-file_put_contents("{$root}/docs/cerd-c-jpn-co-10-11.json", $json(['id' => 'cerd-c-jpn-co-10-11', 'pages' => ['Page one text', 'Ainu people', 'Buraku']]));
+file_put_contents("{$root}/docs/cerd-c-jpn-co-10-11.json", $json(['id' => 'cerd-c-jpn-co-10-11', 'pages' => ['Page one text', 'Ainu people', 'Buraku'],
+    'ja_pages' => ['総括所見の訳', '部落の人々']]));
 file_put_contents("{$root}/docs/int-cerd-ngo-jpn-1.json", $json(['id' => 'int-cerd-ngo-jpn-1', 'pages' => ['Buraku report']]));
 file_put_contents("{$root}/recommendations.json", $json(['items' => [
     ['id' => 'rec-0123456789ab', 'symbol' => 'A/HRC/53/15', 'body' => 'UPR', 'type' => 'Recommendations', 'date' => '2023-02-22', 'year' => 2023,
@@ -78,6 +82,9 @@ check('主題は言及の多い順', array_column(un_document_topics(un_document
 check('頁ありの PDF は元の頁へのリンク', un_file_page_url(un_document('cerd-c-jpn-co-10-11'), 2) === 'https://example.org/file.pdf#page=2');
 check('Word などは区切り', un_page_word(un_document('int-cerd-ngo-jpn-1')) === '区切り');
 check('日付の見出し', un_date_label(un_document('cerd-c-jpn-co-10-11')) === '2018年9月26日');
+check('仮訳の頁', un_document_pages('cerd-c-jpn-co-10-11', 'ja') === ['総括所見の訳', '部落の人々']
+    && un_translation(un_document('int-cerd-ngo-jpn-1')) === null);
+check('仮訳の元の PDF の頁', un_file_page_url(un_translation(un_document('cerd-c-jpn-co-10-11')), 2) === 'https://example.go.jp/co_j.pdf#page=2');
 
 // 一覧
 $list = un_api_list(['topic' => 'buraku']);
@@ -93,6 +100,12 @@ check('topic の無い sort=topic は 400', fails(static fn() => un_api_list(['s
 $doc = un_api_document(['id' => 'un:cerd-c-jpn-co-10-11', 'page_from' => '2']);
 check('頁の印つきの文字（OCR の頁は印に OCR）', $doc['document']['text']['text'] === "〔2頁〕\nAinu people\n\n〔3頁・OCR〕\nBuraku"
     && $doc['document']['text']['next_page'] === null && $doc['document']['ocr_pages'] === [3]);
+$ja = un_api_document(['id' => 'un:cerd-c-jpn-co-10-11', 'lang' => 'ja']);
+check('lang=ja は仮訳の頁（印に仮訳）', $ja['document']['text']['text'] === "〔1頁・仮訳〕\n総括所見の訳\n\n〔2頁・仮訳・OCR〕\n部落の人々"
+    && $ja['document']['text']['lang'] === 'ja' && $ja['document']['translation_ja']['credit'] === '出典：内閣府ホームページ「総括所見（仮訳）」'
+    && $ja['document']['translation_ja']['url'] === '/un/?doc=cerd-c-jpn-co-10-11&lang=ja');
+check('仮訳の無い文書の lang=ja は 404', fails(static fn() => un_api_document(['id' => 'un:int-cerd-ngo-jpn-1', 'lang' => 'ja']), 404, 'not_found'));
+check('仮訳の無い文書は translation_ja が null', un_api_document(['id' => 'un:int-cerd-ngo-jpn-1'])['document']['translation_ja'] === null);
 $cut = un_api_document(['id' => 'cerd-c-jpn-co-10-11', 'max_chars' => '20']);
 check('max_chars で頁の切れ目で止める', $cut['document']['text']['page_to'] === 1 && $cut['document']['text']['next_page'] === 2
     && $cut['document']['text']['truncated'] === true);
@@ -102,9 +115,10 @@ check('無い文書は 404', fails(static fn() => un_api_document(['id' => 'un:n
 check('形の違う id は 400', fails(static fn() => un_api_document(['id' => '../etc']), 400, 'invalid_request'));
 
 // 検索語の日本語の置き換え
-check('部落は英語の言い回しに', un_search_expand_query('部落') === '(buraku | dowa | "descent-based")');
-check('OR・NOT', un_search_expand_query('アイヌ OR 琉球 NOT 沖縄') === 'ainu | (ryukyu | "lew chew") -okinawa');
-check('置き換えた言葉の否定', un_search_expand_query('差別 -部落') === 'discrimination -(buraku | dowa | "descent-based")');
+check('部落は日本語か英語の言い回しに', un_search_expand_query('部落') === '(部落 | (buraku | dowa | "descent-based"))');
+check('OR・NOT', un_search_expand_query('アイヌ OR 琉球 NOT 沖縄') === '(アイヌ | ainu) | (琉球 | (ryukyu | "lew chew")) -(沖縄 | okinawa)');
+check('置き換えた言葉の否定', un_search_expand_query('差別 -部落') === '(差別 | discrimination) -(部落 | (buraku | dowa | "descent-based"))');
+check('長い言葉を先に', un_search_expand_query('部落差別') === '(部落差別 | (buraku | dowa | "descent-based"))');
 check('引用符の中は置き換えない', un_search_expand_query('"部落"') === '"部落"');
 check('英語はそのまま', un_search_expand_query('hate speech') === 'hate speech');
 
@@ -128,6 +142,9 @@ $http = static function (string $method, string $path, array $body) use (&$sent)
             ['_source' => ['doc_id' => 'cerd-c-jpn-co-10-11', 'kind' => 'document'], 'inner_hits' => ['pages' => ['hits' => ['hits' => [
                 ['_source' => ['page' => 3], 'highlight' => ['text' => ['the [[[Buraku]]] people']]],
             ]]]]],
+            ['_source' => ['doc_id' => 'cerd-c-jpn-co-10-11', 'kind' => 'document'], 'inner_hits' => ['pages' => ['hits' => ['hits' => [
+                ['_source' => ['page' => 2, 'lang' => 'ja'], 'highlight' => ['text.cjk' => ['[[[部落]]]の人々']]],
+            ]]]]],
             ['_source' => ['doc_id' => 'rec-0123456789ab', 'kind' => 'recommendation'], 'inner_hits' => ['pages' => ['hits' => ['hits' => [
                 ['_source' => ['page' => 1], 'highlight' => ['text' => ['Adopt a [[[law]]]']]],
             ]]]]],
@@ -138,12 +155,16 @@ $http = static function (string $method, string $path, array $body) use (&$sent)
 };
 $found = un_search_execute(['q' => 'buraku'], $http);
 check('別名に送る', $sent === ['POST', '/miyabe-un-current/_search']);
-check('束に無い当たりは落とす', count($found['items']) === 2 && $found['total'] === 2);
+check('束に無い当たりは落とす', count($found['items']) === 3 && $found['total'] === 2);
 check('文書の当たりは頁と元の PDF の頁', $found['items'][0]['matches'][0]['url'] === '/un/?doc=cerd-c-jpn-co-10-11&page=3#p3'
     && $found['items'][0]['matches'][0]['original_file_page_url'] === 'https://example.org/file.pdf#page=3'
     && $found['items'][0]['matches'][0]['excerpt_has_hit'] === true && $found['items'][0]['matches'][0]['ocr'] === true);
-check('勧告の当たりは抜粋と勧告した国', $found['items'][1]['kind'] === 'recommendation' && $found['items'][1]['excerpt'] === 'Adopt a [[[law]]]'
-    && !isset($found['items'][1]['text']));
+check('仮訳の頁の当たりは仮訳の頁へ', $found['items'][1]['matches'][0]['lang'] === 'ja'
+    && $found['items'][1]['matches'][0]['url'] === '/un/?doc=cerd-c-jpn-co-10-11&lang=ja&page=2#p2'
+    && $found['items'][1]['matches'][0]['original_file_page_url'] === 'https://example.go.jp/co_j.pdf#page=2'
+    && $found['items'][1]['matches'][0]['ocr'] === true && $found['items'][0]['matches'][0]['lang'] === 'en');
+check('勧告の当たりは抜粋と勧告した国', $found['items'][2]['kind'] === 'recommendation' && $found['items'][2]['excerpt'] === 'Adopt a [[[law]]]'
+    && !isset($found['items'][2]['text']));
 
 if ($failures > 0) {
     fwrite(STDERR, "{$failures} failure(s)\n");
