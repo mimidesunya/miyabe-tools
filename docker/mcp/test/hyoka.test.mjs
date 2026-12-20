@@ -322,10 +322,11 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
     const result = await rpc(base, "tools/list");
     assert.deepEqual(result.tools.map(tool => tool.name).sort(),
       ["aggregate_hyoka_amounts", "get_council_live_session", "get_gyosei_document", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
-        "list_gyosei_cases", "list_municipal_news", "search_council_live", "search_gyosei_documents", "search_hyoka", "search_hyoka_projects",
-        "search_minutes", "search_municipal_news", "search_reiki"]);
+        "get_un_document", "list_gyosei_cases", "list_municipal_news", "list_un_documents", "search_council_live", "search_gyosei_documents",
+        "search_hyoka", "search_hyoka_projects", "search_minutes", "search_municipal_news", "search_reiki", "search_un_documents"]);
     for (const name of ["aggregate_hyoka_amounts", "get_hyoka_project", "search_hyoka_projects", "list_municipal_news",
-      "get_municipal_news_item", "search_municipal_news", "search_gyosei_documents", "list_gyosei_cases", "get_gyosei_document"]) {
+      "get_municipal_news_item", "search_municipal_news", "search_gyosei_documents", "list_gyosei_cases", "get_gyosei_document",
+      "search_un_documents", "list_un_documents", "get_un_document"]) {
       assert.equal(result.tools.find(tool => tool.name === name).annotations.readOnlyHint, true);
     }
     const hyoka = result.tools.find(tool => tool.name === "search_hyoka");

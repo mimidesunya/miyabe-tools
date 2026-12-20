@@ -6,7 +6,9 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+import pytest
+
+HERE =Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.append(str(HERE.parent))
 
@@ -193,7 +195,7 @@ def test_read_image_falls_back_to_japanese_only_when_better():
 
 
 def test_bundle_uses_ocr_text_for_image_pages(tmp_path):
-    import fitz
+    fitz = pytest.importorskip("fitz")  # PyMuPDF は CI のテストの依存に無い（gyosei の試験と同じ扱い）
 
     folder = tmp_path / "JPN"
     (folder / "source").mkdir(parents=True)
