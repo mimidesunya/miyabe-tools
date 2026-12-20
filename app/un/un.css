@@ -243,6 +243,18 @@
     font-size: 0.875rem;
 }
 
+/* 画像から機械で読み取った頁の印 */
+.un-ocr-mark {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+    vertical-align: 2px;
+}
+
 .un-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

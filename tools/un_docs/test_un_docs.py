@@ -156,3 +156,60 @@ def test_recommendation_bodies_fold_into_site_keys():
     assert build_public.recommendation_body("CRC-OP-SC")[0] == "CRC"
     assert build_public.recommendation_body("SR Something new") == ("SP", "SR Something new")
     assert build_public.recommendation_body("CERD") == ("CERD", "")
+
+
+# ---- OCR（ocr_pdfs.py）と、束づくりへの差し込み ----
+
+import ocr_pdfs  # noqa: E402
+
+TSV_HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+
+
+def test_mean_confidence_uses_words_only():
+    tsv = TSV_HEAD + "4\t1\t1\t1\t1\t0\t0\t0\t9\t9\t-1\t\n5\t1\t1\t1\t1\t1\t0\t0\t9\t9\t90\tAinu\n" \
+        "5\t1\t1\t1\t1\t2\t0\t0\t9\t9\t70\tpeople\n5\t1\t1\t1\t1\t3\t0\t0\t9\t9\t95\t \n"
+    assert ocr_pdfs.mean_confidence(tsv) == 80.0
+    assert ocr_pdfs.mean_confidence(TSV_HEAD) == 0.0
+
+
+def test_tidy_closes_gaps_between_japanese_characters():
+    assert ocr_pdfs.tidy("部 落 差 別 の 解 消\fCERD 29", "jpn") == "部落差別の解消CERD 29"
+    assert ocr_pdfs.tidy("Hate  speech\n\n\n\nAct", "eng") == "Hate  speech\n\nAct"
+
+
+def test_read_image_falls_back_to_japanese_only_when_better():
+    calls = []
+
+    def runner(image, lang):
+        calls.append(lang)
+        return {"eng": ("garbled", 40.0), "jpn": ("在 日 コ リ ア ン", 85.0)}[lang]
+
+    assert ocr_pdfs.read_image(Path("x.png"), runner) == {"text": "在日コリアン", "lang": "jpn", "confidence": 85.0}
+    calls.clear()
+    clear = ocr_pdfs.read_image(Path("x.png"), lambda image, lang: ("Committee", 93.0))
+    assert clear["lang"] == "eng"
+
+
+def test_bundle_uses_ocr_text_for_image_pages(tmp_path):
+    import fitz
+
+    folder = tmp_path / "JPN"
+    (folder / "source").mkdir(parents=True)
+    pdf = fitz.open()
+    pdf.new_page().insert_text((72, 72), "Concluding observations on the report of Japan " * 2)
+    pdf.new_page()  # 文字の無い頁（画像の頁の代わり）
+    source = folder / "source" / "x.pdf"
+    pdf.save(source)
+    pdf.close()
+    (folder / "ocr").mkdir()
+    digest = __import__("hashlib").sha256(source.read_bytes()).hexdigest()
+    (folder / "ocr" / "x.pdf.json").write_text(json.dumps({"sha256": digest, "pages": {
+        "1": {"text": "should not replace real text"}, "2": {"text": "Letter to the Permanent Mission of Japan"}}}), encoding="utf-8")
+    pages, paged, ocr = build_public.read_pages(folder, {"file": "source/x.pdf", "file_type": "pdf"})
+    assert paged and ocr == [2]
+    assert pages[0].startswith("Concluding observations") and pages[1] == "Letter to the Permanent Mission of Japan"
+    (folder / "ocr" / "x.pdf.json").write_text(json.dumps({"sha256": digest, "pages": {
+        "2": {"text": "fod coro. a DEinong", "confidence": 26.4}}}), encoding="utf-8")
+    assert build_public.read_pages(folder, {"file": "source/x.pdf", "file_type": "pdf"})[2] == []  # 図などの読み違いは入れない
+    (folder / "ocr" / "x.pdf.json").write_text(json.dumps({"sha256": "other", "pages": {"2": {"text": "stale"}}}), encoding="utf-8")
+    assert build_public.read_pages(folder, {"file": "source/x.pdf", "file_type": "pdf"})[2] == []

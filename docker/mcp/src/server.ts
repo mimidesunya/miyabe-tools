@@ -1386,6 +1386,7 @@ const unDocumentShape = {
   year: z.number().nullable().optional(),
   pages: z.number().describe("頁（PDF）か区切り（Word など）の数。"),
   page_unit: z.string().optional().describe("頁 か 区切り。"),
+  ocr_pages: z.array(z.number()).optional().describe("画像だけの頁を OCR で読んだ文字にした頁の番号（読み違いを含む）。"),
   topics: z.array(unTopicItem).optional().describe("主題と、本文での言及の数。"),
   url: z.string().describe("このサイトの文書の頁。"),
   original_page_url: z.string().optional().describe("国連のサイトの頁。"),
@@ -1425,6 +1426,7 @@ const unSearchOutputSchema = z.looseObject({
       page_unit: z.string().optional(),
       excerpt: z.string().describe("当たったあたりの抜粋。[[[ ]]] は当たった語の印。"),
       excerpt_has_hit: z.boolean().optional(),
+      ocr: z.boolean().optional().describe("その頁の文字が OCR で読んだもの（読み違いを含む）か。"),
       url: z.string(),
       original_file_page_url: z.string().optional().describe("元の PDF のその頁。")
     })).optional().describe("当たった頁（上位3つまで）。")
@@ -1449,7 +1451,7 @@ const unDocumentOutputSchema = z.looseObject({
       page_to: z.number().describe("返した最後の頁。"),
       next_page: z.number().nullable().optional().describe("続きを読むときの page_from。全部返したら null。"),
       truncated: z.boolean(),
-      text: z.string().describe("頁ごとに〔N頁〕（Word などは〔N区切り〕）の印を付けた文字。")
+      text: z.string().describe("頁ごとに〔N頁〕（Word などは〔N区切り〕、OCR の頁は〔N頁・OCR〕）の印を付けた文字。")
     })
   }).optional(),
   recommendation: z.looseObject({ ...unRecommendationShape, text: z.string() }).optional()
@@ -1504,7 +1506,7 @@ function formatUnSearchText(payload: any): string {
       ].filter(Boolean).join("\n");
     }
     const matches = (Array.isArray(item.matches) ? item.matches : []).map((match: any) =>
-      `   ${match.page}${match.page_unit || "頁"}: ${String(match.excerpt || "").trim() || "（抜粋なし）"}\n     ${match.url}`);
+      `   ${match.page}${match.page_unit || "頁"}${match.ocr ? "（OCR）" : ""}: ${String(match.excerpt || "").trim() || "（抜粋なし）"}\n     ${match.url}`);
     return [
       `${index + 1}. ${item.body_name} ${unDocumentLine(item)}`,
       `   id: ${item.id}`,
@@ -1554,6 +1556,8 @@ function formatUnDocumentText(payload: any): string {
     item.original_page_url ? `国連のサイト: ${item.original_page_url}` : "",
     item.original_file_url ? `元のファイル: ${item.original_file_url}` : "",
     unTopicsText(item.topics) ? `主題（言及の数）: ${unTopicsText(item.topics)}` : "",
+    Array.isArray(item.ocr_pages) && item.ocr_pages.length > 0
+      ? `OCR の頁（画像から機械で読み取った文字。読み違いがあるので名前や数字は元のファイルで確かめる）: ${item.ocr_pages.length === item.pages ? "全部" : item.ocr_pages.join("・")}` : "",
     `── ${text.page_from}〜${text.page_to}${unit} / 全${item.pages}${unit}`
       + (text.truncated ? `（max_chars で切った${text.next_page ? `。続きは page_from: ${text.next_page}` : ""}）`
         : text.next_page ? `（続きは page_from: ${text.next_page}）` : ""),

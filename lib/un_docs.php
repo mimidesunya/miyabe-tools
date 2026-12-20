@@ -180,6 +180,12 @@ function un_page_word(array $document): string
     return !empty($document['paged']) ? '頁' : '区切り';
 }
 
+/** 画像だけの頁を OCR で読んだ文字にした頁の番号（tools/un_docs/ocr_pdfs.py）。 @return list<int> */
+function un_ocr_pages(array $document): array
+{
+    return array_values(array_map('intval', (array)($document['ocr_pages'] ?? [])));
+}
+
 /** 元のファイルのその頁（PDF だけ。ブラウザの PDF の表示で #page が効く）。 */
 function un_file_page_url(array $document, int $page): string
 {

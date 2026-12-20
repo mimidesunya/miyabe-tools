@@ -60,7 +60,7 @@
 
 ## 取れないもの・取らないもの
 
-- **外務省の日本語訳**（www.mofa.go.jp）は機械の取得を 403 で断っている。断りを回り込まない。日本語訳が要るなら、人が開いて保存するか、別の出どころ（日弁連・反差別国際運動などの訳）を当たる。
+- **外務省の日本語訳**（www.mofa.go.jp）は機械の取得を 403 で断っている（CDN の Akamai が、プログラムからの接続を robots.txt まで一律に断る）。断りを回り込まない。日本語訳が要るなら、人が開いて保存するか、別の出どころ（日弁連・反差別国際運動などの訳）を当たる。
 - **www.ohchr.org の一覧の頁**（documents-listing）は Cloudflare の確かめが掛かる。個々の頁は読めるが、Python の requests からは 403 になることがある。UPR の国の頁は保存した控えを `--index-file` で渡す。OHCHR に置いた PDF の一部（高等弁務官の書簡・図解）は 403 で取れない。
 - **特別手続の通報**（特別報告者が政府に送った書簡、spcommreports.ohchr.org）は robots.txt で機械の取得を全部断っているので集めない。
 - 国連の電子図書館（digitallibrary.un.org）の検索は自動の取得を受け付けない（202 で空）。文書は記号が分かれば ODS（`https://documents.un.org/api/symbol/access?s=<記号>&l=en&t=pdf`）から取れる。
@@ -73,6 +73,7 @@
 
 集めた原文から公開用の束を作り、本番の `data/un_docs/` に送る。画面は `/un/`、全文検索の索引は OpenSearch の `miyabe-un-current`。
 
+    .venv/Scripts/python.exe tools/un_docs/ocr_pdfs.py              # 画像だけの頁を OCR（初回だけ時間がかかる。済んだ頁は飛ばす）
     .venv/Scripts/python.exe tools/un_docs/build_public.py          # work/un_docs → work/un_docs/public（2 分ほど）
     python deploy/sync_un_docs.py deploy.json --reindex           # 本番の data/un_docs へ送り、索引を作り直す
 
@@ -80,6 +81,7 @@
 
 - `index.json`: 主題（`key`・`label`・数える言い回し `pattern`）・委員会など・出どころ・文書の一覧。文書は `id`（文書の鍵を小文字の英数字と `-` にしたもの）・記号・出どころ（`tb` 条約機関の日本の審査・`upr`・`sp` 特別報告者など・`general` 一般的意見と一般的勧告）・委員会など・種類（英語と日本語）・題名（英語）・日本語の見出し・日付・年・頁の数・主題ごとの言及の数・国連のサイトの頁と元のファイル。題名の無い NGO などの文書（記号が `INT/` で始まるもの）は、本文の書き出し（`lead`、国連の決まり文句の行を飛ばした最初の数行）を添える。
 - `docs/<id>.json`: 頁ごとの文字。PDF は PyMuPDF で頁ごとに抜き直す（収集の本文の 7 割以上が取れたとき。`paged: true`）。Word などは段落の切れ目で 4000 字ほどずつに区切る（`paged: false`、画面では「区切り」と呼ぶ）。国連の文書の頭のバーコード（私用領域の字）は消す。
+- 画像だけの頁（PDF から取れる文字が 30 字に満たず、画像を含む頁）は、`tools/un_docs/ocr_pdfs.py` が Tesseract（英語、確からしさの平均が 70 に満たなければ日本語でも読んで確からしい方）で読んだ文字に差し替え、頁の番号を `ocr_pages` に入れる。OCR の結果は原文の横の `ocr/<ファイル名>.json`（原文の SHA-256 が変わったら使わない）。画面は頁の見出しに「OCR」、API・MCP は `ocr_pages` と〔N頁・OCR〕の印・検索の当たりの `ocr`。
 - `recommendations.json`: UHRI の日本の段落（`id` は `rec-` と記号・本文の SHA-1 の頭 12 字）。勧告した国・日本の回答（UPR）・UHRI の主題・対象の人々・このサイトの主題。
 - 日本語の見出しはこのサイトが付けたもの（「人種差別撤廃委員会の総括所見」「UPR 4 回目の関係者の情報（団体名）」など）。年は日付から、UPR は回から決める。年の分からない文書（NGO の文書の多く）は 555 本。
 - 2026-12-20: 文書 1162 本（文字のあるもの 1110、頁ありの PDF 787）、17,789 頁、勧告の段落 1749、57MB。文字の無い 52 本は画像だけの PDF（45）・スライド・表計算。

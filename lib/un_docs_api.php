@@ -123,6 +123,8 @@ function un_api_document_item(array $document): array
         'pages' => (int)($document['pages'] ?? 0),
         'page_unit' => un_page_word($document),
         'chars' => (int)($document['chars'] ?? 0),
+        // 画像だけの頁を OCR で読んだ文字にした頁（誤りを含む）。
+        'ocr_pages' => un_ocr_pages($document),
         'topics' => un_document_topics($document),
         'url' => un_doc_url($id),
         'original_page_url' => (string)($document['page_url'] ?? ''),
@@ -291,12 +293,14 @@ function un_api_document(array $query): array
     $to = un_api_int($query, 'page_to', $count, $from, max($from, $count));
     $maxChars = un_api_int($query, 'max_chars', UN_API_DEFAULT_CHARS, 0, UN_API_MAX_CHARS);
     $word = un_page_word($document);
+    $ocrPages = un_ocr_pages($document);
     $parts = [];
     $used = 0;
     $last = $from - 1;
     $truncated = false;
     for ($number = $from; $number <= $to && $number <= $count; $number++) {
-        $piece = "〔{$number}{$word}〕\n" . trim($pages[$number - 1]);
+        $mark = in_array($number, $ocrPages, true) ? '・OCR' : '';
+        $piece = "〔{$number}{$word}{$mark}〕\n" . trim($pages[$number - 1]);
         if ($parts !== [] && $used + mb_strlen($piece) > $maxChars) {
             $truncated = true;
             break;

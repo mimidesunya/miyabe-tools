@@ -251,6 +251,7 @@ function un_search_shape_hit(array $hit): ?array
     $word = un_page_word($document);
     foreach ($matches as &$match) {
         $match['page_unit'] = $word;
+        $match['ocr'] = in_array($match['page'], un_ocr_pages($document), true);
         $match['excerpt_has_hit'] = str_contains($match['excerpt'], '[[[');
         $match['url'] = un_doc_url($docId) . '&page=' . $match['page'] . '#p' . $match['page'];
         $filePage = un_file_page_url($document, $match['page']);

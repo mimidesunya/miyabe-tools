@@ -277,9 +277,25 @@ def chunk_text(text: str, size: int = CHUNK_CHARS) -> list[str]:
     return [clean_page(chunk) for chunk in chunks]
 
 
-def read_pages(folder: Path, entry: dict) -> tuple[list[str], bool]:
+OCR_MIN_CHARS = 30  # PDF から取れる文字がこれに満たない頁は、OCR の文字があれば差し替える（ocr_pdfs.py と同じ）
+OCR_MIN_CONFIDENCE = 50.0  # OCR の確からしさがこれに満たない頁（図・写真・手書きなど）は差し込まない
+
+
+def ocr_texts(source: Path) -> dict[int, str]:
+    """`tools/un_docs/ocr_pdfs.py` が置いた OCR の文字（頁の番号 → 文字）。原文が変わっていれば使わない。"""
+    path = source.parent.parent / "ocr" / f"{source.name}.json"
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("sha256") and data["sha256"] != hashlib.sha256(source.read_bytes()).hexdigest():
+        return {}
+    return {int(number): str(page.get("text") or "") for number, page in (data.get("pages") or {}).items()
+            if float(page.get("confidence", 100) or 0) >= OCR_MIN_CONFIDENCE}
+
+
+def read_pages(folder: Path, entry: dict) -> tuple[list[str], bool, list[int]]:
     """文書の文字を頁の並びにする。PDF は元のファイルの頁ごと（頁の番号が PDF と合う）、
-    ほかの形は段落の切れ目で区切った並び。2 つ目は PDF の頁かどうか。"""
+    ほかの形は段落の切れ目で区切った並び。2 つ目は PDF の頁かどうか、3 つ目は OCR の文字にした頁の番号。"""
     text = read_text(folder, entry)
     source = folder / str(entry.get("file") or "")
     if str(entry.get("file_type") or "") == "pdf" and source.is_file():
@@ -287,12 +303,17 @@ def read_pages(folder: Path, entry: dict) -> tuple[list[str], bool]:
             pages = pdf_pages(source)
         except Exception:
             pages = []
+        ocr: list[int] = []
+        for number, ocr_text in sorted(ocr_texts(source).items()):
+            if 1 <= number <= len(pages) and len(pages[number - 1].strip()) < OCR_MIN_CHARS and ocr_text.strip():
+                pages[number - 1] = clean_page(ocr_text)
+                ocr.append(number)
         # 頁ごとに取った文字が、集めたときの文字より目立って少なければ（壊れた PDF など）、区切りにする。
         if pages and sum(len(page) for page in pages) >= 0.7 * len(text.strip()):
             while pages and pages[-1] == "":
                 pages.pop()
-            return pages, True
-    return (chunk_text(text) if text.strip() else []), False
+            return pages, True, [number for number in ocr if number <= len(pages)]
+    return (chunk_text(text) if text.strip() else []), False, []
 
 
 def topic_counts(pages: list[str]) -> dict[str, int]:
@@ -343,7 +364,7 @@ def load_documents(root: Path) -> list[tuple[dict, list[str]]]:
             while doc_id in used:
                 doc_id, number = f"{base}-{number}", number + 1
             used.add(doc_id)
-            pages, paged = read_pages(folder, entry)
+            pages, paged, ocr = read_pages(folder, entry)
             date = parse_date(str(entry.get("date") or "")) or (parse_date(str(entry.get("text_head") or "")) if source == "upr" else "")
             type_ja = type_label(source, entry)
             page_url, file_url = source_urls(source, entry)
@@ -373,6 +394,8 @@ def load_documents(root: Path) -> list[tuple[dict, list[str]]]:
                 "cycle": cycle,
                 "pages": len(pages),
                 "paged": paged,
+                # 画像だけの頁を OCR で読んだ文字にした頁の番号（誤りを含む）。
+                "ocr_pages": ocr,
                 "chars": sum(len(page) for page in pages),
                 "topics": topic_counts(pages),
                 "file_type": str(entry.get("file_type") or ""),

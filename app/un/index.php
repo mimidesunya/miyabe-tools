@@ -235,6 +235,7 @@ if ($notFound) {
     $docTopics = un_document_topics($document);
     $pageUrl = (string)($document['page_url'] ?? '');
     $fileUrl = (string)($document['file_url'] ?? '');
+    $ocrPages = un_ocr_pages($document);
 ?>
     <nav class="un-trail" aria-label="現在地">
         <a href="/un/">国連の人権文書</a>
@@ -263,6 +264,9 @@ if ($notFound) {
         <p class="un-chips"><?php foreach ($docTopics as $topic): ?><a href="<?php echo un_h(un_query_url(['topic' => $topic['key']])); ?>"><?php echo un_h($topic['label']); ?><span><?php echo $topic['mentions']; ?></span></a><?php endforeach; ?></p>
 <?php endif; ?>
         <p class="note"><?php echo un_h(UN_LANGUAGE_NOTE); ?><?php echo !empty($document['paged']) ? '文字は PDF から機械で取り出したもので、表や段組みが崩れていることがあります。' : 'Word などの文書なので、頁の代わりに段落で区切っています。'; ?></p>
+<?php if ($ocrPages !== []): ?>
+        <p class="note"><?php echo count($ocrPages) === $count ? 'この文書は画像だけの PDF なので、' : count($ocrPages) . '頁は画像だけの頁なので、'; ?>文字は画像から機械で読み取ったもの（OCR）です。読み違いがあるので、名前や数字は元のファイルで確かめてください。</p>
+<?php endif; ?>
 <?php if ($count > 0): ?>
 <?php echo un_render_search_form('', '', '', '', 'un:' . $document['id']); ?>
 <?php endif; ?>
@@ -283,7 +287,7 @@ if ($notFound) {
 <?php for ($number = $start; $number <= $end; $number++): $filePage = un_file_page_url($document, $number); ?>
         <li id="p<?php echo $number; ?>">
             <div class="un-page-head">
-                <h2><?php echo $number; ?><?php echo un_h($word); ?></h2>
+                <h2><?php echo $number; ?><?php echo un_h($word); ?><?php if (in_array($number, $ocrPages, true)): ?><span class="un-ocr-mark">OCR</span><?php endif; ?></h2>
 <?php if ($filePage !== ''): ?>
                 <a href="<?php echo un_h($filePage); ?>" rel="noopener nofollow">元の PDF のこの頁</a>
 <?php endif; ?>
@@ -361,7 +365,7 @@ if ($notFound) {
 <?php endif; ?>
             <span class="un-row-meta"><?php echo un_h(implode(' ／ ', array_filter([$item['symbol'], un_date_label($item)]))); ?></span>
 <?php foreach ($item['matches'] as $match): ?>
-            <p class="un-excerpt"><a href="<?php echo un_h($match['url']); ?>"><?php echo (int)$match['page']; ?><?php echo un_h($match['page_unit']); ?></a> <span lang="en"><?php echo un_excerpt_html((string)$match['excerpt']); ?></span></p>
+            <p class="un-excerpt"><a href="<?php echo un_h($match['url']); ?>"><?php echo (int)$match['page']; ?><?php echo un_h($match['page_unit']); ?><?php echo !empty($match['ocr']) ? '（OCR）' : ''; ?></a> <span lang="en"><?php echo un_excerpt_html((string)$match['excerpt']); ?></span></p>
 <?php endforeach; ?>
         </li>
 <?php endif; ?>

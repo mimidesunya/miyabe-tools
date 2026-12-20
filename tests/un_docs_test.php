@@ -56,7 +56,7 @@ file_put_contents("{$root}/index.json", $json([
     'documents' => [
         ['id' => 'cerd-c-jpn-co-10-11', 'symbol' => 'CERD/C/JPN/CO/10-11', 'source' => 'tb', 'body' => 'CERD', 'type' => 'Concluding observations',
             'type_ja' => '総括所見', 'title' => '', 'title_ja' => '人種差別撤廃委員会の総括所見', 'date' => '2018-09-26', 'year' => 2018,
-            'pages' => 3, 'paged' => true, 'chars' => 30, 'topics' => ['buraku' => 2, 'ainu' => 5],
+            'pages' => 3, 'paged' => true, 'chars' => 30, 'topics' => ['buraku' => 2, 'ainu' => 5], 'ocr_pages' => [3],
             'page_url' => 'https://example.org/page', 'file_url' => 'https://example.org/file.pdf', 'file_type' => 'pdf'],
         ['id' => 'int-cerd-ngo-jpn-1', 'symbol' => 'INT/CERD/NGO/JPN/1', 'source' => 'tb', 'body' => 'CERD', 'type' => 'NGO',
             'type_ja' => 'NGO などの情報', 'title' => '', 'lead' => 'IMADR Buraku Liberation League', 'title_ja' => '人種差別撤廃委員会のNGO などの情報',
@@ -91,7 +91,8 @@ check('topic の無い sort=topic は 400', fails(static fn() => un_api_list(['s
 
 // 1 件
 $doc = un_api_document(['id' => 'un:cerd-c-jpn-co-10-11', 'page_from' => '2']);
-check('頁の印つきの文字', $doc['document']['text']['text'] === "〔2頁〕\nAinu people\n\n〔3頁〕\nBuraku" && $doc['document']['text']['next_page'] === null);
+check('頁の印つきの文字（OCR の頁は印に OCR）', $doc['document']['text']['text'] === "〔2頁〕\nAinu people\n\n〔3頁・OCR〕\nBuraku"
+    && $doc['document']['text']['next_page'] === null && $doc['document']['ocr_pages'] === [3]);
 $cut = un_api_document(['id' => 'cerd-c-jpn-co-10-11', 'max_chars' => '20']);
 check('max_chars で頁の切れ目で止める', $cut['document']['text']['page_to'] === 1 && $cut['document']['text']['next_page'] === 2
     && $cut['document']['text']['truncated'] === true);
@@ -140,7 +141,7 @@ check('別名に送る', $sent === ['POST', '/miyabe-un-current/_search']);
 check('束に無い当たりは落とす', count($found['items']) === 2 && $found['total'] === 2);
 check('文書の当たりは頁と元の PDF の頁', $found['items'][0]['matches'][0]['url'] === '/un/?doc=cerd-c-jpn-co-10-11&page=3#p3'
     && $found['items'][0]['matches'][0]['original_file_page_url'] === 'https://example.org/file.pdf#page=3'
-    && $found['items'][0]['matches'][0]['excerpt_has_hit'] === true);
+    && $found['items'][0]['matches'][0]['excerpt_has_hit'] === true && $found['items'][0]['matches'][0]['ocr'] === true);
 check('勧告の当たりは抜粋と勧告した国', $found['items'][1]['kind'] === 'recommendation' && $found['items'][1]['excerpt'] === 'Adopt a [[[law]]]'
     && !isset($found['items'][1]['text']));
 
