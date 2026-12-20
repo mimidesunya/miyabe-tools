@@ -34,6 +34,15 @@ if (getenv('MIYABE_PREVIEW_LOCAL_GYOSEI') === '1' && str_starts_with($path, '/ap
     return false;
 }
 
+// 国連の人権文書（/un/・/api/un-*.php）は、tools/un_docs/build_public.py が手元に作った束（work/un_docs/public）を読む。
+// 全文検索は OpenSearch が要るので、MIYABE_PREVIEW_OPENSEARCH_URL に tools/un_docs/un_search.py --rebuild で索引を作っておく。
+if (getenv('MIYABE_UN_DIR') === false) {
+    putenv('MIYABE_UN_DIR=' . dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'work' . DIRECTORY_SEPARATOR . 'un_docs' . DIRECTORY_SEPARATOR . 'public');
+}
+if (str_starts_with($path, '/api/un-')) {
+    return false;
+}
+
 // お知らせの API（/api/news*.php）も本番から借りる。手元の索引（work/news/index.sqlite）で API そのものを
 // 確かめるときは、環境変数 MIYABE_PREVIEW_LOCAL_NEWS=1 を付けて起動する（全文検索は OpenSearch が要るので手元では引けない）。
 if (getenv('MIYABE_PREVIEW_LOCAL_NEWS') === '1' && in_array($path, ['/api/news.php', '/api/news-item.php'], true)) {

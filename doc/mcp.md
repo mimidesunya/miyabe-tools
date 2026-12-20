@@ -67,6 +67,12 @@ curl -s -X POST http://localhost:8301/mcp -H 'Content-Type: application/json' -H
 
 行政文書の索引・API の作りは [行政文書](gyosei.md) の「全文検索・API・MCP」。
 
+- `list_un_documents`: 国連の条約機関・UPR・特別報告者が日本について出した文書と一般的意見・一般的勧告を、委員会・主題・出どころ・種類・年・記号や見出しの言葉で一覧にします（`/api/un-documents.php`）
+- `search_un_documents`: 国連の文書の頁と UHRI の勧告の段落を本文の言葉で探します。決まった日本語（部落・ヘイトスピーチなど）は英語に広げます（`/api/un-search.php`、索引は `miyabe-un-current`）
+- `get_un_document`: 国連の文書 1 つの頁の文字を〔N頁〕（Word などは〔N区切り〕）の印つきで、勧告の id なら段落の全文を返します（`/api/un-document.php`）
+
+国連の文書の束・索引・API の作りは [国連の人権文書](un-docs.md)。
+
 `search_hyoka_projects` の `flag` で、分析の印（成果指標が目標の半分以下、目標割れなのに拡充・費用増、目標の数のある成果指標が無い、
 評価の文が前年度とほぼ同じ、名前が年度で違う、最新の評価年度に無い）を持つ事業に絞れます。印は原典の値から機械で付けたもので、
 問題があると決めたものではありません。

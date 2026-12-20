@@ -1,0 +1,319 @@
+/*
+ * 国連の人権文書（/un/）の画面。site.css の後に読む。
+ * 文書を読むための画面なので、飾らない。読む幅は行政文書と同じ 780px。
+ */
+
+.un-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px var(--gutter) 48px;
+}
+
+.un-trail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+.un-head {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--ink);
+}
+
+.un-kind,
+.un-result-kind {
+    color: var(--ink-soft);
+    font-weight: 700;
+}
+
+.un-result-kind {
+    margin: 0;
+    font-size: 0.8125rem;
+}
+
+.un-title-en {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+}
+
+.un-meta,
+.un-row-meta {
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+.un-row-meta {
+    display: block;
+    font-size: 0.875rem;
+}
+
+.un-lead {
+    margin-top: 8px;
+}
+
+.un-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+/* 主題（言及の数つき） */
+.un-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 0;
+}
+
+.un-chips a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.un-chips a:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+}
+
+.un-chips span {
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.un-section {
+    display: grid;
+    gap: 10px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.un-section:last-child {
+    border-bottom: 0;
+}
+
+.un-section ul:not(.un-list):not(.un-topic-list) {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-left: 1.2em;
+}
+
+/* 主題・委員会の目次: 名前と数の 2 列 */
+.un-topic-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.un-topic-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.un-topic-list span {
+    color: var(--muted);
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.un-list,
+.un-results,
+.un-pages {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.un-list li,
+.un-results li {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.un-excerpt {
+    margin: 6px 0 0;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+}
+
+.un-excerpt mark {
+    background: var(--accent-tint);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.un-jump ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 12px 0;
+    list-style: none;
+    border-bottom: 1px solid var(--line);
+}
+
+.un-jump a,
+.un-pager a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    text-decoration: none;
+}
+
+.un-jump a:hover,
+.un-pager a:hover {
+    border-color: var(--ink);
+}
+
+.un-jump span {
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.un-jump a[aria-current="page"],
+.un-pager a[aria-current="page"] {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.un-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 16px 0;
+}
+
+.un-pager p {
+    width: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+/* 文書の頁 */
+.un-pages li {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 12px;
+}
+
+.un-page-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.un-page-head h2 {
+    font-size: 1rem;
+}
+
+.un-page-head a {
+    font-size: 0.875rem;
+}
+
+.un-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+}
+
+.un-empty {
+    color: var(--muted);
+}
+
+.un-more {
+    margin-top: 16px;
+}
+
+/* 勧告の段落 */
+.un-rec {
+    display: grid;
+    gap: 6px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.un-rec p {
+    margin: 0;
+}
+
+.un-rec-head {
+    font-weight: 700;
+}
+
+.un-rec-upr,
+.un-rec-themes {
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.un-rec-text {
+    line-height: 1.7;
+}
+
+/* 検索 */
+.un-search {
+    /* 検索の箱の色（site.css の .search-row が --doc を使う）。国連の文書はサイトの基調の色にする */
+    --doc: var(--accent);
+    --doc-deep: var(--ink);
+    --doc-tint: var(--accent-tint);
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.un-search .search-row input,
+.un-search .search-row .button {
+    min-height: 46px;
+    font-size: 1rem;
+}
+
+.un-search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.un-search-filters select {
+    min-height: 40px;
+    max-width: 100%;
+}
+
+.un-search-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}

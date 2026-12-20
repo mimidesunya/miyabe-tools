@@ -52,6 +52,7 @@ function miyabe_search_alias_for_type(string $docType): string
         'hyoka' => miyabe_search_env('MIYABE_HYOKA_ALIAS', 'miyabe-hyoka-current'),
         'news' => miyabe_search_env('MIYABE_NEWS_ALIAS', 'miyabe-news-current'),
         'gyosei' => miyabe_search_env('MIYABE_GYOSEI_ALIAS', 'miyabe-gyosei-current'),
+        'un' => miyabe_search_env('MIYABE_UN_ALIAS', 'miyabe-un-current'),
         default => miyabe_search_env('MIYABE_MINUTES_ALIAS', 'miyabe-minutes-current'),
     };
 }

@@ -533,6 +533,7 @@ if ($notFound) {
     <header class="gyosei-head">
         <h1>行政文書</h1>
         <p class="gyosei-summary">情報公開請求などで手に入れた国と自治体の行政文書を置いています。PDF の画像と、頁ごとに読み取った文字で読めます。</p>
+        <p class="gyosei-meta">国連の人権機関が日本について出した文書（総括所見・政府報告・UPR の勧告など）は<a href="/un/">国連の人権文書</a>にあります。</p>
 <?php if ($cases !== []): ?>
         <p class="gyosei-meta"><?php echo gyosei_h(gyosei_count_label($cases)); ?></p>
 <?php endif; ?>
