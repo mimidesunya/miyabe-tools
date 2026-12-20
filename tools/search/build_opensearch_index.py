@@ -598,6 +598,71 @@ def body_without_source_header(text: str) -> str:
     )
 
 
+LIST_URL_HEADER_PATTERN = re.compile(r"^\s*List URL\s*[:：]\s*https?://", re.IGNORECASE)
+
+
+def _same_label(line: str, label: str) -> bool:
+    return " ".join(line.split()) == " ".join(label.split())
+
+
+def text_without_saved_location(text: str, rel_path: str) -> str | None:
+    """取得が書いた見出しから、どの一覧から取ったかで変わる行を除いた全文。
+
+    保存ファイルは `<年ラベル>/<会議種別>/<題名>` に置かれ、見出しの段落
+    （最初の空行まで）には題名・会議種別・年ラベル・開催日・出典・一覧の URL が
+    入る。同じ会議録でも、取った一覧が違うと年ラベルの行と URL の行だけが違う。
+
+    - 東大阪市（gijiroku.com）は決算審査特別委員会を暦年と年度の両方の一覧に
+      載せており、年の行が「令和7年」と「令和6年度」で違う同じ 7 件が、検索に
+      2 回ずつ出ていた。
+    - 小金井市・生駒市・三鷹市など dbsr の自治体は、同じ会議録が年の無い古い
+      置き場所（「第１回定例会/」）と今の置き場所（「2019年 第１回定例会/」）の
+      両方にあった。
+
+    年ラベルの行は、保存先の一番上のフォルダ名と同じ行のうち最後のものとする
+    （古い置き場所では会議種別の行も同じ名前なので、最後の一つだけを除く）。
+    題名・会議種別・開催日は比べ続ける。dbsr には、一覧と違う会議の本文を
+    返されて別の会議の名前で保存したものがあり（小金井市の「2009年 全員協議会」
+    に 2014 年の総務企画委員会の本文）、本文だけで比べると正しい方を落としうる。
+
+    出典の行が無い段落は取得の見出しと言えないので、None を返す。
+    """
+    head, separator, rest = str(text or "").partition("\n\n")
+    if not separator:
+        return None
+    head_lines = head.split("\n")
+    if not any(SOURCE_URL_HEADER_PATTERN.search(line) for line in head_lines):
+        return None
+    kept = [
+        line
+        for line in head_lines
+        if not (SOURCE_URL_HEADER_PATTERN.search(line) or LIST_URL_HEADER_PATTERN.search(line))
+    ]
+    parts = str(rel_path or "").split("/")
+    if len(parts) >= 2 and parts[0].strip():
+        for index in range(len(kept) - 1, -1, -1):
+            if _same_label(kept[index], parts[0]):
+                del kept[index]
+                break
+    return body_without_source_header("\n".join(kept) + separator + rest)
+
+
+def duplicate_body_keys(text: str, rel_path: str) -> list[str]:
+    """同じ文書なら同じになる鍵。どれか一つでも見たことがあれば重複とする。
+
+    一つ目は出典の行だけを除いた全文。二つ目は、それに加えて一覧の URL と
+    年ラベルの行を除いた全文（text_without_saved_location）。
+    鍵を足すだけなので、これまで重複としていたものは今も重複になる。
+    """
+    keys = [
+        "full:" + hashlib.sha1(body_without_source_header(text).encode("utf-8")).hexdigest()
+    ]
+    located = text_without_saved_location(text, rel_path)
+    if located is not None:
+        keys.append("located:" + hashlib.sha1(located.encode("utf-8")).hexdigest())
+    return keys
+
+
 def iter_minutes_documents(
     limit: int = 0,
     slugs: set[str] | None = None,
@@ -741,16 +806,15 @@ def iter_minutes_documents(
             # `fd_17file` と `fd_21file` の下に同じ `downfile105294.pdf` があり、
             # 本文は同じで `出典:` 行だけが違う。その行を含めて比べていたので
             # 別物として二つとも載せていた。取得元の住所は文書の中身ではない。
-            body_key = hashlib.sha1(
-                body_without_source_header(str(record.content or "")).encode("utf-8")
-            ).hexdigest()
-            if body_key in seen_bodies:
+            # 取った一覧の違いで年ラベルの行も違う同じ会議録がある（duplicate_body_keys）。
+            body_keys = duplicate_body_keys(str(record.content or ""), record.rel_path)
+            if any(key in seen_bodies for key in body_keys):
                 kind_counts["duplicate_body"] = kind_counts.get("duplicate_body", 0) + 1
                 record_source_integrity_outcome(
                     "minutes", target_slug, file_path, "duplicate_body"
                 )
                 continue
-            seen_bodies.add(body_key)
+            seen_bodies.update(body_keys)
             deduplicated_count += 1
             local_id = stable_local_id(meta["slug"], record.rel_path)
             title = clean_text(record.title)
