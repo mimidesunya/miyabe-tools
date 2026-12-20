@@ -13,7 +13,9 @@ celery[redis]>=5.4,<6
 psycopg[binary]>=3.2,<4
 # 文字情報のない PDF を OCR する（NDLOCR-Lite）。GPU は要らない。
 # モデルは vendor/ndlocr-lite に同梱のものを使うので、実行時の取得は無い。
-onnxruntime>=1.20,<1.24
+# GPU があれば使えるよう GPU 版を入れる（GPU が無い容器では CPU で動く）。CUDA 12・cuDNN 9 の
+# 部品（約 2.7GB）は [cuda,cudnn] で pip から入り、その場所は Dockerfile で ld.so に教える。
+onnxruntime-gpu[cuda,cudnn]>=1.23.2,<1.24
 opencv-python-headless>=4.10
 # pypdfium2 は 5 系で PdfDocument.render が消えている。ndlocr-lite は
 # 4 系の API を呼ぶので、上流の指定に合わせて固定する。

@@ -98,6 +98,128 @@ class OutputFilesTest(unittest.TestCase):
         self.assertIn("テキストを出さなかった", reason)
 
 
+# 渡された --device を記録し、GPU_FAILS が立っていれば cuda のときだけ落ちる ocr.py。
+FAKE_DEVICE_OCR = '''
+import argparse, os, pathlib, sys
+parser = argparse.ArgumentParser()
+parser.add_argument("--sourcepdf")
+parser.add_argument("--output")
+parser.add_argument("--device")
+args = parser.parse_args()
+with open(os.environ["DEVICE_LOG"], "a", encoding="utf-8") as log:
+    log.write(args.device + "\\n")
+out = pathlib.Path(args.output)
+(out / "input_00001.txt").write_text(args.device + " で読んだ\\n", encoding="utf-8")
+if args.device == "cuda" and os.environ.get("GPU_FAILS"):
+    print("CUDA failure 2: out of memory", file=sys.stderr)
+    sys.exit(1)
+'''
+
+
+class DeviceTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        self.tool = root / "ndlocr-lite"
+        (self.tool / "src").mkdir(parents=True)
+        (self.tool / "src" / "ocr.py").write_text(FAKE_DEVICE_OCR, encoding="utf-8")
+        self.pdf = root / "会議録.pdf"
+        self.pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+        self.log = root / "devices.log"
+        self.locks = root / "locks"
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def run_ocr(self, environment: dict[str, str]) -> tuple[str, str, list[str]]:
+        base = {"DEVICE_LOG": str(self.log), "MIYABE_NDLOCR_LOCK_DIR": str(self.locks)}
+        with mock.patch.dict(os.environ, {**base, **environment}, clear=True), \
+                mock.patch.object(pdf_ocr, "tool_directory", return_value=self.tool), \
+                mock.patch.object(pdf_ocr, "python_executable", return_value=sys.executable), \
+                mock.patch.object(pdf_ocr, "pdf_page_count", return_value=1):
+            body, reason = pdf_ocr.ocr_pdf_text(self.pdf)
+        devices = self.log.read_text(encoding="utf-8").split() if self.log.exists() else []
+        return body, reason, devices
+
+    def test_cpu_by_default(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(pdf_ocr.ocr_device(), "cpu")
+        for value in ("cuda", "GPU"):
+            with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_DEVICE": value}):
+                self.assertEqual(pdf_ocr.ocr_device(), "cuda", value)
+        body, reason, devices = self.run_ocr({})
+        self.assertEqual((body, reason, devices), ("cpu で読んだ", "", ["cpu"]))
+
+    def test_slot_count_comes_from_the_environment(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(pdf_ocr.gpu_slots(), pdf_ocr.DEFAULT_GPU_SLOTS)
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_GPU_SLOTS": "1"}):
+            self.assertEqual(pdf_ocr.gpu_slots(), 1)
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_GPU_SLOTS": "多い"}):
+            self.assertEqual(pdf_ocr.gpu_slots(), pdf_ocr.DEFAULT_GPU_SLOTS)
+
+    @unittest.skipIf(os.name == "nt", "flock は Linux（容器）でだけ使う")
+    def test_gpu_is_used_when_a_slot_is_free(self) -> None:
+        body, reason, devices = self.run_ocr({"MIYABE_NDLOCR_DEVICE": "cuda"})
+        self.assertEqual((body, reason, devices), ("cuda で読んだ", "", ["cuda"]))
+
+    @unittest.skipIf(os.name == "nt", "flock は Linux（容器）でだけ使う")
+    def test_a_gpu_failure_is_read_again_on_the_cpu(self) -> None:
+        # メモリ不足などで GPU の回が落ちても、試した回数を無駄にせず CPU で読み直す。
+        body, reason, devices = self.run_ocr({"MIYABE_NDLOCR_DEVICE": "cuda", "GPU_FAILS": "1"})
+        self.assertEqual((body, reason, devices), ("cpu で読んだ", "", ["cuda", "cpu"]))
+
+    @unittest.skipIf(os.name == "nt", "flock は Linux（容器）でだけ使う")
+    def test_cpu_is_used_while_every_slot_is_taken(self) -> None:
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_LOCK_DIR": str(self.locks)}):
+            with pdf_ocr.gpu_slot() as first, pdf_ocr.gpu_slot() as second:
+                self.assertEqual({first, second}, {0, 1})
+                body, reason, devices = self.run_ocr({"MIYABE_NDLOCR_DEVICE": "cuda"})
+            # 持ち主が終われば、空きは戻る。
+            with pdf_ocr.gpu_slot() as again:
+                self.assertEqual(again, 0)
+        self.assertEqual((body, reason, devices), ("cpu で読んだ", "", ["cpu"]))
+
+
+class ComposeGpuTest(unittest.TestCase):
+    def build(self, ocr_gpu: bool) -> dict:
+        import yaml
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from deploy.scraping_stack import build_scraping_compose
+
+        text = build_scraping_compose(
+            image_name="img", shared_data_dir="/mnt/big/miyabe-tools", uid="1000", gid="1000",
+            gijiroku_loop_seconds=21600, reiki_loop_seconds=21600, fail_sleep_seconds=60,
+            ocr_gpu=ocr_gpu,
+        )
+        return yaml.safe_load(text)["services"]
+
+    def setUp(self) -> None:
+        try:
+            import yaml  # noqa: F401
+        except ModuleNotFoundError:
+            self.skipTest("PyYAML が無い環境では確かめない")
+
+    def test_gpu_goes_only_to_the_index_worker_that_runs_the_ocr_sweep(self) -> None:
+        services = self.build(True)
+        index = services["scraper-gijiroku-index"]
+        self.assertEqual(index["environment"]["MIYABE_NDLOCR_DEVICE"], "cuda")
+        self.assertEqual(index["deploy"]["replicas"], 5)
+        devices = index["deploy"]["resources"]["reservations"]["devices"]
+        self.assertEqual(devices, [{"driver": "nvidia", "count": "all", "capabilities": ["gpu"]}])
+        for name, service in services.items():
+            if name == "scraper-gijiroku-index":
+                continue
+            self.assertNotIn("MIYABE_NDLOCR_DEVICE", service.get("environment", {}), name)
+            self.assertNotIn("resources", service.get("deploy", {}), name)
+
+    def test_no_gpu_without_the_nvidia_runtime(self) -> None:
+        index = self.build(False)["scraper-gijiroku-index"]
+        self.assertNotIn("MIYABE_NDLOCR_DEVICE", index["environment"])
+        self.assertEqual(index["deploy"], {"replicas": 5})
+
+
 class AttemptsTest(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()

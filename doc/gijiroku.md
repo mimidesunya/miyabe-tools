@@ -88,6 +88,16 @@ API キーも要らない。実測 0.7 秒/ページ。PDF を渡すと 1.3.0 �
   `work/gijiroku/<slug>/ocr_attempts.json` に残す。2 回で打ち切り、
   取得元が差し替えたら（指紋が変われば）また試す
 - OCR で本文になった会議は次から既存扱いになるので、**毎周回の再取得も止まる**
+- **GPU（2026-12-19 から）**: サーバーの Docker に nvidia の runtime があれば（NVIDIA
+  Container Toolkit）、配備が索引 worker（`scraper-gijiroku-index`）に GPU を渡し、
+  `MIYABE_NDLOCR_DEVICE=cuda` で読む。risu の RTX 2070 SUPER で、CPU 1 つに絞った
+  この worker の条件では 5.5 倍の速さ（事務事業評価の 10 頁が 118 秒→21 秒）、CPU を
+  好きなだけ使える条件でも 1.3〜1.5 倍で CPU の使用は 1/3。読んだ文字は CPU と同じだった。
+  1 本で GPU のメモリを 3.3GB 使うので、同時に GPU で読むのは
+  `MIYABE_NDLOCR_GPU_SLOTS` 本（既定 2）まで。数えるのは `work/ocr-gpu/slot-<番号>.lock`
+  の flock で、容器をまたいで効く。空きが無いときと GPU で落ちたときは CPU で読む。
+  像の onnxruntime は GPU 版（像は 3.6GB → 6.8GB）で、CUDA・cuDNN の場所を
+  Dockerfile で ld.so に登録している（登録が無いと何も言わずに CPU で動く）
 
 ```powershell
 python tools/tasks/ocr_backfill.py --list        # 待ち行列を見る

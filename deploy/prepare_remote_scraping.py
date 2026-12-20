@@ -20,6 +20,7 @@ from deploy import (
     load_config,
     prepare_ssh_key_from_config,
     remote_file_text,
+    remote_has_nvidia_runtime,
     remote_scraper_image_stamp_path,
     remote_scraper_cleanup_cmd,
     remote_scraping_compose_cmd,
@@ -192,6 +193,7 @@ def main() -> int:
             reiki_loop_seconds=args.reiki_loop_seconds,
             fail_sleep_seconds=args.fail_sleep_seconds,
             gijiroku_index_replicas=args.gijiroku_index_replicas,
+            ocr_gpu=remote_has_nvidia_runtime(config),
         )
         ssh_copy_content(config, compose_text + "\n", f"{dest_dir}/docker-compose.scraping.yml")
 

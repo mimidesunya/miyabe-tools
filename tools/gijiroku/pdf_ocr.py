@@ -10,6 +10,13 @@ OCR が無い限り、何周回しても同じように除外される。
 モデル（ONNX 4 本・157MB）を同梱していて、実行時のダウンロードも
 API キーも要らない。実測 0.7 秒/ページ。
 
+GPU（CUDA）があれば `MIYABE_NDLOCR_DEVICE=cuda` で使う。risu の RTX 2070 SUPER では
+CPU を好きなだけ使える条件で 1.3〜1.5 倍の速さ・CPU の使用は 1/3、CPU 1 つに絞った
+索引 worker の条件では 5.5 倍（10 頁 118 秒→21 秒）。読んだ文字は CPU と同じ
+（2026-12-19 実測）。1 本で GPU のメモリを 3.3GB 使い、8GB に 3 本並べると落ちたので、
+容器をまたいで同時に GPU を使うのは `MIYABE_NDLOCR_GPU_SLOTS` 本（既定 2）までにする。
+空きが無いときと GPU で落ちたときは CPU で読む。
+
 **通常の巡回では動かさない。** 1 件あたり数十秒かかるので、取得の周期に
 混ぜると一巡が数日延びる。環境変数で明示的に有効にしたときだけ働く。
 専用の掃き取り（`tools/tasks/ocr_backfill.py`）から使う。
@@ -27,8 +34,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Iterator
+
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 
 # NDLOCR-Lite の置き場所。コンテナでは /opt/ndlocr-lite に置く。
 DEFAULT_TOOL_DIRS = (
@@ -41,6 +52,8 @@ DEFAULT_TIMEOUT_SECONDS = 1800
 DEFAULT_MAX_PAGES = 1000
 # 同じ PDF を試す回数。取れないものは何度やっても取れない。
 MAX_ATTEMPTS = 2
+# 同時に GPU で読む本数。1 本 3.3GB で、8GB の RTX 2070 SUPER に 3 本並べると 1 本が落ちた。
+DEFAULT_GPU_SLOTS = 2
 JST = timezone(timedelta(hours=9))
 
 
@@ -71,6 +84,96 @@ def python_executable() -> str:
     """OCR を動かす python。専用の環境を指せるようにしておく。"""
     configured = str(os.environ.get("MIYABE_NDLOCR_PYTHON", "")).strip()
     return configured or sys.executable
+
+
+def ocr_device() -> str:
+    """読むのに使う装置。`MIYABE_NDLOCR_DEVICE=cuda` のときだけ GPU、ほかは CPU。"""
+    value = str(os.environ.get("MIYABE_NDLOCR_DEVICE", "")).strip().lower()
+    return "cuda" if value in {"cuda", "gpu"} else "cpu"
+
+
+def gpu_slots() -> int:
+    try:
+        return max(0, int(str(os.environ.get("MIYABE_NDLOCR_GPU_SLOTS", "")).strip() or DEFAULT_GPU_SLOTS))
+    except ValueError:
+        return DEFAULT_GPU_SLOTS
+
+
+def gpu_lock_directory() -> Path:
+    """GPU の空きを数える印の置き場所。GPU を使う容器のどれからも同じ場所に見えるところ。
+
+    スクレイパの容器はどれもリポジトリを /workspace へ mount していて、work/ の下の
+    この場所は mount し分けていないので、どの容器からもサーバーの同じ所になる。
+    """
+    configured = str(os.environ.get("MIYABE_NDLOCR_LOCK_DIR", "")).strip()
+    return Path(configured) if configured else WORKSPACE_ROOT / "work" / "ocr-gpu"
+
+
+@contextmanager
+def gpu_slot() -> Iterator[int | None]:
+    """GPU の空きを 1 つ取る。取れたらその番号、取れなければ None（CPU で読む）。
+
+    空きは `slot-<番号>.lock` の flock で数える。持ち主の処理が終わるか落ちれば、
+    OS が鍵を外すので、空きが減ったままにはならない。待たずに、空きが無ければ CPU へ回す。
+    """
+    try:
+        import fcntl
+    except ImportError:  # Windows には flock が無い。手元では GPU を使わない。
+        yield None
+        return
+    descriptor = None
+    slot = None
+    try:
+        directory = gpu_lock_directory()
+        directory.mkdir(parents=True, exist_ok=True)
+        for index in range(gpu_slots()):
+            try:
+                candidate = os.open(directory / f"slot-{index}.lock", os.O_RDWR | os.O_CREAT, 0o666)
+            except OSError:
+                continue
+            try:
+                fcntl.flock(candidate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                os.close(candidate)
+                continue
+            descriptor, slot = candidate, index
+            break
+    except OSError:
+        slot = None
+    try:
+        yield slot
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+def run_ndlocr(tool: Path, staged: Path, output: Path, *, device: str, timeout_seconds: int) -> tuple[str, str]:
+    """NDLOCR-Lite を 1 回動かす。返すのは (結果, 失敗理由)。結果は ok・timeout・failed。"""
+    command = [
+        python_executable(),
+        str(tool / "src" / "ocr.py"),
+        "--sourcepdf", str(staged),
+        "--output", str(output),
+        "--device", device,
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=max(60, int(timeout_seconds)),
+            cwd=str(tool / "src"),
+        )
+    except subprocess.TimeoutExpired:
+        return "timeout", f"時間切れ（{timeout_seconds}秒）"
+    except Exception as error:
+        return "failed", f"起動に失敗: {error}"
+    if completed.returncode != 0:
+        tail = (completed.stderr or completed.stdout or "").strip().splitlines()
+        return "failed", f"OCR が失敗（終了コード {completed.returncode}）: {tail[-1] if tail else ''}"
+    return "ok", ""
 
 
 def pdf_page_count(pdf_path: Path) -> int:
@@ -113,31 +216,23 @@ def ocr_pdf_text(
         except Exception as error:
             return "", f"PDF を写せない: {error}"
 
-        command = [
-            python_executable(),
-            str(tool / "src" / "ocr.py"),
-            "--sourcepdf", str(staged),
-            "--output", str(output),
-            "--device", "cpu",
-        ]
-        try:
-            completed = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=max(60, int(timeout_seconds)),
-                cwd=str(tool / "src"),
-            )
-        except subprocess.TimeoutExpired:
-            return "", f"時間切れ（{timeout_seconds}秒）"
-        except Exception as error:
-            return "", f"起動に失敗: {error}"
-
-        if completed.returncode != 0:
-            tail = (completed.stderr or completed.stdout or "").strip().splitlines()
-            return "", f"OCR が失敗（終了コード {completed.returncode}）: {tail[-1] if tail else ''}"
+        status = ""
+        reason = ""
+        if ocr_device() == "cuda":
+            with gpu_slot() as slot:
+                if slot is not None:
+                    status, reason = run_ndlocr(
+                        tool, staged, output, device="cuda", timeout_seconds=timeout_seconds
+                    )
+            if status == "failed":
+                # GPU で落ちた（メモリ不足など）。途中の出力を捨てて CPU で読み直す。
+                shutil.rmtree(output, ignore_errors=True)
+                output.mkdir(parents=True, exist_ok=True)
+                status = ""
+        if not status:
+            status, reason = run_ndlocr(tool, staged, output, device="cpu", timeout_seconds=timeout_seconds)
+        if status != "ok":
+            return "", reason
 
         # 1.3.0 からは PDF の頁ごとに input_00001.txt, input_00002.txt … と分けて出す
         # （それより前は input.txt の 1 つ）。名前の順が頁の順なので、順につなぐ。

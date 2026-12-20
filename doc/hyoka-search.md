@@ -167,6 +167,19 @@ updateは現行世代を変えるため、戻す必要がある運用では先�
   本文にした自治体を、そのあと update する。OCR は取得器・全量の索引づくりと同時に走らせない
   （どちらも manifest を書く・読むため）。
   取得の容器で `python3 tools/hyoka/ocr_hyoka_docs.py --all`（数えるだけなら `--dry-run`）。
+  GPU で読むなら容器を `--gpus all -e MIYABE_NDLOCR_DEVICE=cuda` で起こす。
+  事務事業評価の画像 PDF は GPU で 1 頁 1.2 秒・CPU 時間 5.5 秒（CPU だけだと 1.6 秒・16.5 秒、
+  2026-12-19 に risu で実測）。同時に GPU で読むのは 2 本までで、それを超えた組は CPU で読む
+  （[会議録の OCR](gijiroku.md) と同じ数え方）ので、分けるのは 2 組までがよい。
+  リポジトリを丸ごと `/workspace` に mount すれば、空きの印（`work/ocr-gpu`）は索引 worker と同じ所になる。
+
+  ```bash
+  cd ~/services/miyabe-tools
+  docker run --rm --gpus all -u $(id -u):$(id -g) \
+    -e MIYABE_NDLOCR_DEVICE=cuda -e MIYABE_NDLOCR_DIR=/workspace/vendor/ndlocr-lite \
+    -v $PWD:/workspace -v /mnt/big/miyabe-tools/work/hyoka:/workspace/work/hyoka \
+    -w /workspace miyabe-tools-scraper python3 tools/hyoka/ocr_hyoka_docs.py --all
+  ```
 - 頁区切りを持たない既存PDFは `tools/hyoka/repage_text.py` で取り出し直す（上）。取り出し直したあと、その自治体を update する。
 - 事業ごとに探す・金額を集計する索引は別にある（[事業ごとの索引](hyoka-projects.md)）。
 - 項目の記録は [共通形式](hyoka-common-format.md) と別作業の `tools/hyoka/extract/` が担当。

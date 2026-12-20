@@ -67,6 +67,7 @@ def build_scraping_compose(
     reiki_loop_seconds: int,
     gijiroku_index_replicas: int = DEFAULT_GIJIROKU_INDEX_REPLICAS,
     fail_sleep_seconds: int,
+    ocr_gpu: bool = False,
 ) -> str:
     common_environment = {
         "HOME": "/tmp",
@@ -97,6 +98,19 @@ def build_scraping_compose(
         "MANAGEMENT_DATABASE_URL": "${MANAGEMENT_DATABASE_URL:-postgresql://miyabe:miyabe@host.docker.internal:5432/miyabe_management}",
         "SCRAPER_BUILD_SEARCH_INDEX": "1",
     }
+    gijiroku_index_deploy: dict[str, object] = {"replicas": max(1, int(gijiroku_index_replicas))}
+    gijiroku_index_environment = dict(common_environment)
+    if ocr_gpu:
+        # 文字情報のない PDF の OCR（掃き取りは gijiroku-index キューで動く）を GPU で読む。
+        # この worker は CPU 1 つに絞ってあり、その条件で事務事業評価の 10 頁が CPU だけで
+        # 118 秒、GPU で 21 秒だった（2026-12-19、risu、読んだ文字は同じ）。
+        # 同時に GPU を使う本数は pdf_ocr.py が数える（既定 2）。
+        gijiroku_index_deploy["resources"] = {
+            "reservations": {
+                "devices": [{"driver": "nvidia", "count": "all", "capabilities": ["gpu"]}],
+            },
+        }
+        gijiroku_index_environment["MIYABE_NDLOCR_DEVICE"] = "cuda"
     compose = {
         "name": SCRAPING_COMPOSE_PROJECT,
         "services": {
@@ -200,13 +214,13 @@ def build_scraping_compose(
                 # 文書生成は CPU で決まる（昭島市 1 億字で 768 秒）。0.5 では
                 # 半分の速さでしか回らない。
                 "cpus": "1.0",
-                "deploy": {"replicas": max(1, int(gijiroku_index_replicas))},
+                "deploy": gijiroku_index_deploy,
                 "init": True,
                 "stop_grace_period": "2m",
                 "user": f"{uid}:{gid}",
                 "working_dir": "/workspace",
                 "depends_on": ["scraper-redis"],
-                "environment": common_environment,
+                "environment": gijiroku_index_environment,
                 "extra_hosts": ["host.docker.internal:host-gateway"],
                 "volumes": [
                     ".:/workspace",

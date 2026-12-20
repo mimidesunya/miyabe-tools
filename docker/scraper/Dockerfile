@@ -18,4 +18,10 @@ RUN apt-get update \
 COPY docker/scraper/requirements.txt /tmp/scraper-requirements.txt
 RUN pip install --no-cache-dir -r /tmp/scraper-requirements.txt
 
+# onnxruntime-gpu は CUDA・cuDNN を pip の nvidia-* から読むが、その場所を知らないと
+# 何も言わずに CPU で動く（2026-12-19 に risu で確かめた）。ld.so に場所を登録しておく。
+RUN python3 -c "import glob, os, nvidia; print('\n'.join(sorted(glob.glob(os.path.join(list(nvidia.__path__)[0], '*', 'lib')))))" \
+        > /etc/ld.so.conf.d/pip-nvidia.conf \
+    && ldconfig
+
 WORKDIR /workspace

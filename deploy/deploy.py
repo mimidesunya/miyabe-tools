@@ -475,6 +475,15 @@ def remote_user_ids(config: dict) -> tuple[str, str]:
     return uid, gid
 
 
+def remote_has_nvidia_runtime(config: dict) -> bool:
+    """サーバーの Docker が GPU を容器へ渡せるか（NVIDIA Container Toolkit が入っているか）。
+
+    入っていないサーバーで GPU を求めると容器が起きないので、あるときだけ渡す。
+    """
+    output = ssh_exec(config, "docker info --format '{{json .Runtimes}}' 2>/dev/null || true")
+    return '"nvidia"' in output
+
+
 def ensure_remote_scraping_compose(
     config,
     dest_dir: str,
@@ -486,6 +495,8 @@ def ensure_remote_scraping_compose(
     fail_sleep_seconds: int = DEFAULT_SCRAPER_FAIL_SLEEP_SECONDS,
 ):
     uid, gid = remote_user_ids(config)
+    ocr_gpu = remote_has_nvidia_runtime(config)
+    print(f"OCR の GPU: {'使う' if ocr_gpu else '使わない（サーバーの Docker に nvidia の runtime が無い）'}")
     compose_text = build_scraping_compose(
         image_name=scraper_image_name,
         shared_data_dir=shared_data_dir,
@@ -494,6 +505,7 @@ def ensure_remote_scraping_compose(
         gijiroku_loop_seconds=gijiroku_loop_seconds,
         reiki_loop_seconds=reiki_loop_seconds,
         fail_sleep_seconds=fail_sleep_seconds,
+        ocr_gpu=ocr_gpu,
     )
     ssh_copy_content(config, compose_text + "\n", f"{dest_dir}/docker-compose.scraping.yml")
 
