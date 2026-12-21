@@ -1,10 +1,11 @@
-"""予算書・決算書・住民監査請求・情報公開審査会の答申の探索と取得の判定のテスト。
+"""予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費の探索と取得の判定のテスト。
 
     python -m pytest tools/municipal_docs/test_municipal_docs.py -q
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -13,12 +14,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from discover_docs import KIND_BY_KEY, link_priority, names_kind, score_page  # noqa: E402
 from document_crawl import same_organization  # noqa: E402
-from scrape_docs import classify_document, descend_priority, is_document_link, load_seeds, page_kind_for  # noqa: E402
+from scrape_docs import (  # noqa: E402
+    classify_document,
+    descend_priority,
+    is_document_link,
+    load_seeds,
+    next_page_kind,
+    page_kind_for,
+)
 
 YOSAN = KIND_BY_KEY["yosan"]
 KESSAN = KIND_BY_KEY["kessan"]
 JUMIN = KIND_BY_KEY["jumin_kansa"]
 TOSHIN = KIND_BY_KEY["toshin"]
+SEIMU = KIND_BY_KEY["seimu"]
 
 
 def test_budget_and_settlement_names():
@@ -133,3 +142,51 @@ def test_gazette_page_does_not_pass_its_kind_down():
     assert page_kind_for("広報かわさき 12月号", "yosan") == ""
     assert page_kind_for("令和8年度予算", "kessan") == "yosan"
     assert page_kind_for("財政のページ", "kessan") == "kessan"
+
+
+def test_council_expense_names_and_links():
+    assert names_kind(SEIMU, "令和5年度政務活動費収支報告書")
+    # 2013 年より前の名前
+    assert names_kind(SEIMU, "政務調査費交付条例")
+    assert link_priority("市議会", "https://example.lg.jp/gikai/", [SEIMU]) == 60
+    assert link_priority("横浜市会", "https://example.lg.jp/shikai/", [SEIMU]) == 60
+    # 「協議会」「審議会」にも「議会」の字がある
+    assert link_priority("地域公共交通活性化協議会", "https://example.lg.jp/a.html", [SEIMU]) == 0
+    assert link_priority("都市計画審議会", "https://example.lg.jp/b.html", [SEIMU]) == 0
+    assert link_priority("議会だより", "https://example.lg.jp/c.html", [SEIMU]) == 0
+    # 議員の選挙の頁は選挙管理委員会
+    assert link_priority("中野区議会議員選挙", "https://example.lg.jp/senkyo/", [SEIMU]) == 0
+
+
+def test_council_site_on_another_domain():
+    # 千代田区議会 gikai-chiyoda-tokyo.jp・渋谷区議会 shibukugi.tokyo・滋賀県議会 shigaken-gikai.jp
+    pattern = SEIMU.off_site_label
+    for label in ("区議会（外部リンク）", "渋谷区議会", "滋賀県議会", "県議会", "議会", "横浜市会"):
+        assert re.search(pattern, label), label
+    for label in ("全国市議会議長会", "区議会議員選挙", "千代田区 第4回区議会定例会 閉会（令和8年12月7日配信）", "町会"):
+        assert not re.search(pattern, label), label
+    # ほかの種類は別のドメインへ行かない
+    assert not YOSAN.off_site_label
+
+
+def test_council_expense_documents():
+    # 会派の名前と費目だけの PDF も、題名が政務活動費と名乗る頁にあれば取る
+    assert classify_document("（開明）広報費", "u.pdf", "", "政務活動費（令和5年）", "seimu") == "seimu"
+    assert classify_document("収支報告書様式", "u.xlsx", "", "政務活動費", "seimu") == ""
+
+
+def test_council_expense_kind_is_not_passed_to_unrelated_pages():
+    # 議会の頁の横の欄の年度入りの新着（名古屋市・座間市）
+    assert next_page_kind("【令和8年度】年末年始の資源・ごみ収集日のお知らせ", "seimu") == ""
+    assert next_page_kind("名古屋市地域防災計画（令和7年6月修正）", "seimu") == ""
+    assert next_page_kind("令和5年度", "seimu") == "seimu"
+    assert next_page_kind("2024年度分", "seimu") == "seimu"
+    assert next_page_kind("令和7年度 政務活動費収支報告書", "") == "seimu"
+    # 会派ごとの頁は URL が政務活動費を名乗る（神戸市）
+    kobe = "https://www.city.kobe.lg.jp/a91127/shise/municipal/jyouhoukoukai/seimukatudouhi/netr07/netr07_13_komei.html"
+    assert next_page_kind("公明党神戸市会議員団", "seimu", kobe) == "seimu"
+    assert descend_priority("公明党神戸市会議員団", kobe, "seimu") == 70
+    assert descend_priority("公明党神戸市会議員団", "https://www.city.kobe.lg.jp/a/b.html", "seimu") == 0
+    # ほかの種類は今までどおり引き継ぐ
+    assert next_page_kind("【令和8年度】年末年始の資源・ごみ収集日のお知らせ", "yosan") == "yosan"
+    assert descend_priority("公明党神戸市会議員団", kobe, "yosan") == 0

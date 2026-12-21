@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""予算書・決算書・住民監査請求・情報公開審査会の答申の文書を取得して保存する。
+"""予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費の文書を取得して保存する。
 
 探索（`discover_docs.py`）の結果の頁を起点に、同じ組織のホストの中で 1〜2 階層
-降りて、PDF・Excel・Word を探して取る。1 つの自治体の 4 種類をまとめて 1 回で
+降りて、PDF・Excel・Word を探して取る。1 つの自治体の種類をまとめて 1 回で
 巡り、`work/municipal_docs/<slug>/` に置く。
 
     work/municipal_docs/<slug>/
@@ -15,7 +15,9 @@
 
 種類は、リンク文字・直前の見出し・頁の題名で決める。どれも種類を名乗らないときは、
 その頁へ来た起点の種類にする（予算の頁に並ぶ PDF は予算の資料）。様式・記入例・
-申請書など、種類の文書でないものは取らない。
+申請書など、種類の文書でないものは取らない。政務活動費は、種類を名乗らないリンクの
+先へは引き継がない（`Kind.pass_down`。引き継ぐと、議会の頁の横の欄にある年度入りの
+新着の頁の PDF まで取ってしまう）。
 
 取得元への配慮（包括外部監査の取得と同じ）:
 
@@ -113,6 +115,8 @@ JUMIN_NOT_RESULT_WORDS = ("請求書", "手引", "手続", "Ｑ＆Ａ", "Q&A", "
 # ここでは、文書の名前が種類を名乗るものだけ取る。
 GAZETTE_TITLE_RE = re.compile(r"公報|広報")
 YEAR_LABEL_RE = re.compile(r"(令和|平成|R|H)\s*[0-9０-９元]+\s*年度?|20[0-9]{2}\s*年度?|[0-9]{4}年度")
+# 年度のほかに「分」「版」くらいしか無いリンク文字（「令和5年度」「2024年度分」）。
+YEAR_ONLY_REST_RE = re.compile(r"^[\s　・:：()（）［］\[\]【】]*(?:分|版|の分)?[\s　・:：()（）［］\[\]【】]*$")
 
 
 @dataclass
@@ -201,6 +205,29 @@ def page_kind_for(title: str, via_kind: str) -> str:
     return kind_named(title) or ("" if GAZETTE_TITLE_RE.search(title) else via_kind)
 
 
+def is_year_only(label: str) -> bool:
+    clean = strip_file_note(label)
+    return bool(YEAR_LABEL_RE.search(clean)) and bool(YEAR_ONLY_REST_RE.match(YEAR_LABEL_RE.sub("", clean)))
+
+
+def under_kind_url(url: str, page_kind: str) -> bool:
+    """引き継がない種類の頁から、URL が種類を名乗る頁（神戸市の会派ごとの頁 `seimukatudouhi/netr07/…`）へのリンクか。"""
+    spec = KIND_BY_KEY.get(page_kind)
+    if not spec or spec.pass_down or not spec.url_strong:
+        return False
+    return bool(re.search(spec.url_strong, urlsplit(url).path, re.I))
+
+
+def next_page_kind(label: str, page_kind: str, url: str = "") -> str:
+    """リンクの先の頁へ渡す種類。リンク文字が名乗る種類、無ければ今の頁の種類。"""
+    named = kind_named(strip_file_note(label))
+    if named or not page_kind:
+        return named
+    if KIND_BY_KEY[page_kind].pass_down or is_year_only(label) or under_kind_url(url, page_kind):
+        return page_kind
+    return ""
+
+
 def descend_priority(label: str, url: str, page_kind: str) -> int:
     """起点の頁から降りる価値。0 以下は降りない。"""
     clean = strip_file_note(label)
@@ -208,6 +235,9 @@ def descend_priority(label: str, url: str, page_kind: str) -> int:
         return 0
     if kind_named(clean):
         return 100
+    if under_kind_url(url, page_kind):
+        # 会派・議員の名前だけのリンク。
+        return 70
     if page_kind and YEAR_LABEL_RE.search(clean):
         # 種類の頁の「令和5年度」「過去の年度」へのリンク。
         return 60
@@ -294,9 +324,12 @@ def collect_candidates(fetcher: Fetcher, seeds: list[Seed], *, max_pages: int, m
             priority = descend_priority(link.label, link.url, page_kind)
             if priority <= 0:
                 continue
+            next_kind = next_page_kind(link.label, page_kind, link.url)
+            if page_kind and not next_kind:
+                # 引き継がない種類の頁から、種類を名乗らないリンクの先へは行かない。
+                continue
             order += 1
             queued.add(link.url)
-            next_kind = kind_named(strip_file_note(link.label)) or page_kind
             heapq.heappush(queue, (-priority, order, link.url, depth + 1, next_kind, base_host))
     return list(candidates.values())
 
@@ -472,7 +505,11 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
         "slug": slug,
         "jis_code": code,
         "name": name,
-        "seeds": [seed.__dict__ for seed in seeds],
+        # 種類を絞った回（政務活動費だけ、など）でも、ほかの種類の起点は残す。
+        "seeds": [seed.__dict__ for seed in seeds] + [
+            item for item in manifest.get("seeds") or []
+            if kinds and isinstance(item, dict) and item.get("kind") not in kinds
+        ],
         "updated_at": now_text(),
         "last_run": {
             "started_at": started_at,
@@ -497,8 +534,9 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="予算書・決算書・住民監査請求・情報公開審査会の答申を取得して保存する。")
-    parser.add_argument("--discovery", required=True, help="discover_docs.py の結果 CSV")
+    parser = argparse.ArgumentParser(description="予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費を取得して保存する。")
+    parser.add_argument("--discovery", required=True, nargs="+",
+                        help="discover_docs.py の結果 CSV（複数可。種類ごとに探した CSV をまとめて使う）")
     parser.add_argument("--confidence", default="high,medium", help="起点にする確信度のカンマ区切り")
     parser.add_argument("--code", action="append", default=[], help="自治体コード（複数可）")
     parser.add_argument("--all", action="store_true", help="起点のある全自治体")
@@ -520,7 +558,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    seeds = load_seeds(Path(args.discovery), {v.strip() for v in args.confidence.split(",") if v.strip()})
+    confidences = {v.strip() for v in args.confidence.split(",") if v.strip()}
+    seeds: dict[str, list[Seed]] = defaultdict(list)
+    for path in args.discovery:
+        for code, items in load_seeds(Path(path), confidences).items():
+            for seed in items:
+                if not any(seed.url == old.url and seed.kind == old.kind for old in seeds[code]):
+                    seeds[code].append(seed)
     if args.code:
         codes = [code for code in args.code if code in seeds]
     elif args.all:

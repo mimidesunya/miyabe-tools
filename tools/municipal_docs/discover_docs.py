@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""予算書・決算書・住民監査請求・情報公開審査会の答申を公開している頁を探す。
+"""予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費を公開している頁を探す。
 
-4 つとも共通のベンダ系システムは無く、各自治体が自前のページに PDF を置く。
+どれも共通のベンダ系システムは無く、各自治体が自前のページに PDF を置く。
 包括外部監査（`tools/kansa/discover_kansa_urls.py`）と同じく、ホームページから
 言葉でリンクを選んで降り、頁の題名・リンク文字・添付の数で見分ける。
-1 つの自治体を 1 回の巡回で 4 種類とも探す（財政・監査・情報公開の区画を
+1 つの自治体を 1 回の巡回で種類をまとめて探す（財政・監査・情報公開・議会の区画を
 一度ずつ通れば済み、相手の負担が少ない）。
 
 種類と、だいたいの置き場:
@@ -17,6 +17,8 @@
   監査結果）
 - `toshin` 情報公開審査会の答申: 市政 → 情報公開 → 審査会 → 答申（情報公開・
   個人情報保護審査会。行政不服審査会や計画の審議会の答申とは別）
+- `seimu` 政務活動費: 議会 → 政務活動費 → 年度・会派ごとの収支報告書（領収書・
+  活動報告書・交付条例・手引も並ぶ。2013 年より前は政務調査費）
 
 確信度（種類ごと）:
 
@@ -81,6 +83,12 @@ class Kind:
     url_strong: str = ""
     url_hub: str = ""
     fallback_paths: tuple[str, ...] = ()
+    # 種類を名乗らないリンクで降りた先の頁にも種類を引き継ぐか。引き継がない種類は、
+    # 降りた先の題名が名乗るか、年度だけのリンク（「令和5年度」）で降りたときだけ引き継ぐ。
+    pass_down: bool = True
+    # 別のドメインでも辿ってよい入口のリンク文字（議会のサイトが自治体のドメインの外にある団体）。
+    # この文字のリンクで入ったホストは、同じ組織と見なす。
+    off_site_label: str = ""
 
 
 KINDS: tuple[Kind, ...] = (
@@ -140,6 +148,26 @@ KINDS: tuple[Kind, ...] = (
         url_hub=r"joho[-_]?kokai|jouhou[-_]?koukai|johokokai|kokai|koukai|kaiji|disclosure|privacy|kojin",
         fallback_paths=("/jouhoukoukai/", "/johokokai/", "/shisei/johokokai/", "/kensei/johokokai/"),
     ),
+    Kind(
+        key="seimu",
+        name="政務活動費",
+        # 2013 年の地方自治法の改正の前は政務調査費。古い年度の報告書はその名で残っている。
+        strong=("政務活動費", "政務調査費"),
+        # 横浜・名古屋・京都・大阪・神戸は「市会」。
+        hub=("議会", "市会"),
+        # 「審議会」「協議会」にも「議会」の字がある。議員の選挙の頁は選挙管理委員会。
+        negative=("審議会", "協議会", "議会だより", "議会中継", "会議録", "選挙"),
+        url_strong=r"seimu",
+        url_hub=r"gikai|shikai|kengikai|council|assembly",
+        fallback_paths=("/gikai/", "/shigikai/", "/kengikai/", "/shikai/"),
+        # 議会の頁の横の欄に「【令和8年度】年末年始のごみ収集日」「地域防災計画（令和7年6月修正）」
+        # のような年度入りの新着が並び、引き継ぐとその頁の PDF まで取ってしまう（名古屋市・座間市）。
+        pass_down=False,
+        # 千代田区議会 gikai-chiyoda-tokyo.jp・渋谷区議会 shibukugi.tokyo・滋賀県議会 shigaken-gikai.jp。
+        # 「全国市議会議長会」などはこの形にならない。
+        off_site_label=r"^(?:\S{0,10}?(?:都|道|府|県|市|区|町|村)議会|\S{0,8}市会|議会)"
+                       r"(?:\s*[（(][^）)]{0,10}[）)])?$",
+    ),
 )
 
 KIND_BY_KEY = {kind.key: kind for kind in KINDS}
@@ -155,7 +183,7 @@ SECTION_URL_RE = re.compile(
     r"/(shisei|sisei|kensei|kenseijoho|fusei|dosei|tosei|gyosei|soshiki|shiseijoho|gyousei|machi)(?:[-_/]|$)",
     re.I,
 )
-# 暮らし・観光など、4 種類と関係のない区画。辿らない。
+# 暮らし・観光など、どの種類とも関係のない区画。辿らない。
 OFF_TOPIC = (
     "観光", "イベント", "子育て", "ごみ", "健康", "防災", "求人", "採用", "移住", "施設案内",
     "English", "中文", "한국어", "入札", "募集", "パブリックコメント",
@@ -408,6 +436,8 @@ def homepage_variants(homepage: str) -> list[str]:
 def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_depth: int) -> tuple[KindResult, str]:
     """1 つの種類を、ホームページから言葉でリンクを選んで探す。"""
     host = urlsplit(entry).netloc.lower()
+    # 議会のサイトなど、off_site_label のリンクで入った別のドメインのホスト。
+    allowed_hosts = {host}
     best = KindResult()
     queue: dict[str, tuple[int, int, str]] = {entry: (1000, 0, "")}
     visited: set[str] = set()
@@ -472,8 +502,11 @@ def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_dept
                 priority = 5
             if priority <= 0:
                 continue
-            if target_host != host and (not same_organization(host, target_host) or priority < 40):
-                continue
+            if target_host not in allowed_hosts:
+                if kind.off_site_label and re.search(kind.off_site_label, link.label.strip()):
+                    allowed_hosts.add(target_host)
+                elif not same_organization(host, target_host) or priority < 40:
+                    continue
             # 市政のハブは 3 段目まで。それより深くは種類か入口の言葉のあるリンクだけ。
             if priority <= 10 and depth >= 3:
                 continue
@@ -530,7 +563,7 @@ def discover_one(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="予算書・決算書・住民監査請求・情報公開審査会の答申の頁を探す。")
+    parser = argparse.ArgumentParser(description="予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費の頁を探す。")
     parser.add_argument("--codes", nargs="*", default=None, help="対象 jis_code")
     parser.add_argument("--all", action="store_true", help="全自治体を見る")
     parser.add_argument("--kinds", default=",".join(kind.key for kind in KINDS), help="探す種類のカンマ区切り")
