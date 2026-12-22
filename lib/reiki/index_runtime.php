@@ -70,26 +70,12 @@ $perPage = 50;
 $records = [];
 $titleCache = [];
 $total = 0;
+$reikiListing = null;
 
 if ($featureAvailable && is_dir($cleanHtmlDir)) {
-    $it = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($cleanHtmlDir, FilesystemIterator::SKIP_DOTS)
-    );
-    foreach ($it as $entry) {
-        if (!$entry instanceof SplFileInfo || !$entry->isFile()) {
-            continue;
-        }
-        $name = $entry->getFilename();
-        if (!preg_match('/_j\.html$/', $name)) {
-            continue;
-        }
-        $records[] = [
-            'name' => $name,
-            'path' => $entry->getPathname(),
-            'mtime' => $entry->getMTime(),
-            'title' => '',
-        ];
-    }
+    // 一覧は SSD 側の覚えから取る（HDD をなめるのは、フォルダが変わったときと 1 日に 1 回だけ）。
+    $reikiListing = reiki_load_listing($requestSlug, $cleanHtmlDir, $titleCache);
+    $records = $reikiListing['records'];
 }
 
 if ($q !== '') {
@@ -152,6 +138,7 @@ $selectedTitle = '';
 if ($selectedRecord !== null) {
     $cleanHtmlPath = $cleanHtmlDir . DIRECTORY_SEPARATOR . $selectedRecord['name'];
     if (is_file($cleanHtmlPath)) {
+        // HDD から読むのはこの 1 回だけにする（前は本文用と文字用で 2 回読んでいた）。
         $rawLawHtml = read_text_auto($cleanHtmlPath);
         $sourceDocumentUrl = law_html_has_external_relative_images($rawLawHtml)
             ? reiki_source_document_url((string)($reikiFeature['work_dir'] ?? ''), (string)$selectedRecord['name'])
@@ -160,15 +147,17 @@ if ($selectedRecord !== null) {
         if (preg_match('/<div class="law-title">([^<]+)<\/div>/', $selectedContentHtml, $m)) {
             $selectedTitle = decode_html_text($m[1]);
         }
-    }
-    
-    if (empty($selectedText) && is_file($cleanHtmlPath)) {
-        $selectedText = normalize_text(read_text_auto($cleanHtmlPath));
+        $selectedText = normalize_text($rawLawHtml);
     }
 }
 
 foreach ($pagedRecords as $record) {
     resolve_record_title($record, $titleCache);
+}
+
+if ($reikiListing !== null) {
+    // なめ直したか、新しく題名を読んだときだけ覚えを書き直す。
+    reiki_save_listing($requestSlug, $cleanHtmlDir, $reikiListing, $titleCache);
 }
 
 $isLanding = ($selectedRecord === null && $q === '' && $page === 1 && !$hasDocTypeFilterParam);

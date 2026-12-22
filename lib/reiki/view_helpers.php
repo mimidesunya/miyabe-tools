@@ -80,6 +80,15 @@ function extract_title(string $html, string $fallback): string
         }
     }
 
+    // 整えた例規の HTML（clean_html_dir）は <title> を持たず、先頭の law-title に題名がある。
+    // これを見ないと、一覧にファイル名が並び、題名での絞り込みも当たらなかった（2026-12-22 まで）。
+    if (preg_match('/<div class="law-title"[^>]*>(.*?)<\/div>/is', $html, $m)) {
+        $title = trim(decode_html_text(strip_tags($m[1])));
+        if ($title !== '') {
+            return $title;
+        }
+    }
+
     if (preg_match('/○([^\r\n<]{2,120})/u', $html, $m)) {
         $title = decode_html_text($m[1]);
         if ($title !== '') {
@@ -139,6 +148,8 @@ function reiki_records_signature(array $records): array
     return [
         'count' => count($records),
         'max_mtime' => $maxMtime,
+        // 題名の取り方を変えたら上げる。前の取り方で作った覚えを使わないため（2: law-title を見る）。
+        'title_rule' => 2,
     ];
 }
 
@@ -185,6 +196,181 @@ function reiki_load_title_index(string $slug, array $records, array &$titleCache
         ]);
     }
     return $titles;
+}
+
+// ─────────────────────────────────────
+// 例規の一覧（ファイル名・更新時刻・題名）を自治体ごとに SSD 側へ覚えておく。
+//
+// 例規の本文は HDD（本番は /mnt/big）にあり、頁を開くたびにフォルダを全部なめ
+// （800〜3,000 本）、一覧の 50 本の頭を読んでいた。取得が HDD をふさいでいると、
+// OS の覚えに無い初回は 2〜9 秒かかり（2026-12-22 に本番で測った。2 回目は 0.2 秒）、
+// 4.5 万頁を巡る Google はほぼ毎回この初回に当たる。
+//
+// 覚えた一覧は、フォルダの更新時刻（本を足す・消す・名前を変えると変わる）が同じで、
+// なめ直してから REIKI_LISTING_TTL 秒以内なら、そのまま使う（HDD はフォルダの
+// stat 1 回だけ）。同じ名前のまま書き換えた本は、なめ直しまで前の題名のまま。
+// 題名は読んだ分から足していくので、頁を一度開けば次からは頭を読まない。
+// ─────────────────────────────────────
+const REIKI_LISTING_TTL = 86400;
+
+function reiki_listing_cache_path(string $slug): string
+{
+    $key = preg_replace('/[^a-zA-Z0-9_-]/', '_', $slug);
+    if (!is_string($key) || $key === '') {
+        $key = sha1($slug);
+    }
+    return data_path('background_tasks/reiki_listing_' . $key . '.json');
+}
+
+/**
+ * フォルダをなめて、本文の HTML（*_j.html）を見つけた順に並べる。
+ *
+ * @return list<array{name: string, path: string, mtime: int, title: string}>
+ */
+function reiki_scan_records(string $dir): array
+{
+    $records = [];
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($it as $entry) {
+        if (!$entry instanceof SplFileInfo || !$entry->isFile()) {
+            continue;
+        }
+        $name = $entry->getFilename();
+        if (!preg_match('/_j\.html$/', $name)) {
+            continue;
+        }
+        $records[] = [
+            'name' => $name,
+            'path' => $entry->getPathname(),
+            'mtime' => $entry->getMTime(),
+            'title' => '',
+        ];
+    }
+    return $records;
+}
+
+/**
+ * 一覧を覚えから、無いか古ければフォルダから取る。覚えにある題名は $titleCache に入れる。
+ *
+ * @return array{records: list<array{name: string, path: string, mtime: int, title: string}>, dir_mtime: int, checked_at: int, titles: array<string, string>, dirty: bool}
+ */
+function reiki_load_listing(string $slug, string $dir, array &$titleCache, ?int $now = null): array
+{
+    $now ??= time();
+    $dirMtime = (int)@filemtime($dir);
+    $cachePath = reiki_listing_cache_path($slug);
+    $cached = read_json_cache_file($cachePath, 0);
+    $cachedTitles = [];
+
+    if (
+        is_array($cached)
+        && ($cached['schema'] ?? null) === 'reiki-listing-v1'
+        && ($cached['dir'] ?? null) === $dir
+        && is_array($cached['entries'] ?? null)
+    ) {
+        $checkedAt = (int)($cached['checked_at'] ?? 0);
+        // 更新時刻は秒単位なので、なめたのと同じ秒にフォルダが変わると見分けられない。
+        // なめたのがフォルダの変更より後の秒のときだけ覚えを信じる。
+        $fresh = (int)($cached['dir_mtime'] ?? -1) === $dirMtime
+            && $checkedAt > $dirMtime
+            && $checkedAt <= $now
+            && $now - $checkedAt <= REIKI_LISTING_TTL;
+        $records = [];
+        foreach ($cached['entries'] as $entry) {
+            if (!is_array($entry) || !is_string($entry[0] ?? null) || $entry[0] === '') {
+                continue;
+            }
+            $name = $entry[0];
+            $mtime = (int)($entry[1] ?? 0);
+            $title = (string)($entry[2] ?? '');
+            $sub = (string)($entry[3] ?? $name);
+            if ($title !== '') {
+                $cachedTitles[$name] = ['mtime' => $mtime, 'title' => $title];
+            }
+            $records[] = [
+                'name' => $name,
+                'path' => $dir . DIRECTORY_SEPARATOR . $sub,
+                'mtime' => $mtime,
+                'title' => '',
+            ];
+        }
+        if ($fresh) {
+            $titles = [];
+            foreach ($cachedTitles as $name => $item) {
+                $titles[$name] = $item['title'];
+                $titleCache[$name] ??= $item['title'];
+            }
+            return [
+                'records' => $records,
+                'dir_mtime' => $dirMtime,
+                'checked_at' => $checkedAt,
+                'titles' => $titles,
+                'dirty' => false,
+            ];
+        }
+    }
+
+    // なめ直す。題名は、更新時刻が変わっていない本だけ前の覚えから引き継ぐ。
+    $records = reiki_scan_records($dir);
+    $titles = [];
+    foreach ($records as $record) {
+        $name = $record['name'];
+        $old = $cachedTitles[$name] ?? null;
+        if ($old !== null && $old['mtime'] === $record['mtime']) {
+            $titles[$name] = $old['title'];
+            $titleCache[$name] ??= $old['title'];
+        }
+    }
+    return [
+        'records' => $records,
+        'dir_mtime' => $dirMtime,
+        'checked_at' => $now,
+        'titles' => $titles,
+        'dirty' => true,
+    ];
+}
+
+/**
+ * なめ直したとき、または新しく題名を読んだときだけ、一覧の覚えを書き直す。
+ */
+function reiki_save_listing(string $slug, string $dir, array $listing, array $titleCache): void
+{
+    $records = $listing['records'] ?? [];
+    $known = $listing['titles'] ?? [];
+    $dirty = !empty($listing['dirty']);
+    $entries = [];
+    $prefix = $dir . DIRECTORY_SEPARATOR;
+    foreach ($records as $record) {
+        $name = (string)($record['name'] ?? '');
+        if ($name === '') {
+            continue;
+        }
+        $title = (string)($titleCache[$name] ?? ($known[$name] ?? ''));
+        if ($title !== '' && !isset($known[$name])) {
+            $dirty = true;
+        }
+        $entry = [$name, (int)($record['mtime'] ?? 0), $title];
+        $path = (string)($record['path'] ?? '');
+        $sub = str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : $name;
+        if ($sub !== $name) {
+            $entry[] = $sub;
+        }
+        $entries[] = $entry;
+    }
+    $cachePath = reiki_listing_cache_path($slug);
+    if (!$dirty || !is_writable(dirname($cachePath))) {
+        return;
+    }
+    write_json_cache_file($cachePath, [
+        'schema' => 'reiki-listing-v1',
+        'slug' => $slug,
+        'dir' => $dir,
+        'dir_mtime' => (int)($listing['dir_mtime'] ?? 0),
+        'checked_at' => (int)($listing['checked_at'] ?? time()),
+        'entries' => $entries,
+    ]);
 }
 
 // 配信前に危険な属性を落とし、画像パスだけ自治体ごとの公開 URL へ寄せる。
