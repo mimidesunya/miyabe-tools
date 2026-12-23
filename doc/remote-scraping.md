@@ -188,6 +188,7 @@ python3 deploy/remote_exec.py deploy.json -- "cd ~/services/miyabe-tools && dock
 
 - スクレイパ本体は `miyabe-tools-scraper` イメージ内で動かします。
 - 公開データの書き込み先は `deploy.json` の `shared_data_dir`（既定: `/mnt/big/miyabe-tools`）を `data/reiki` / `data/gijiroku` に重ねて、`boards` と分離したまま共有領域へ保存します。
+- 一時ファイル（PDF の OCR の頁の画像など）は、作業用の SSD の `/mnt/scratch/miyabe-tools/tmp` を容器の `/scratch-tmp` に重ねて `TMPDIR` で使います（`deploy/scratch_tmp.py`）。常駐の worker は `create_host_path: false` の bind なので、SSD が外れていると起動に失敗します（下の `/mnt/scratch` には書きません）。一時の容器（索引の作り直し・自治体の文書の取得・GPU の OCR）は、`mountpoint -q /mnt/scratch` を見てから起こします。置き場は 14 日より古い物が毎日消えます。用意は HQ の台本（`管理/risu-scratch-tmp-setup.sh`）です。
 - `--full` のデプロイ時の正規化（`tools/normalize_municipality_storage.py`）では、旧 `name-only` ディレクトリも `自治体コード-ローマ字名称` へ移動し、背景タスク JSON の slug も同じ正規形に揃えます。
 - 会議録・例規とも、ホスト単位の同時実行数と起動間隔で負荷を抑えます。
 - サービスは `unless-stopped` で起動し、Celery beat の dispatcher が既定 6 時間ごとに次の巡回を queue へ積みます。

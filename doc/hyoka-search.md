@@ -127,6 +127,7 @@ hyoka_index() {
   docker compose -p miyabe-tools-scraping -f docker-compose.scraping.yml \
     run --rm --no-deps -T \
     -v /mnt/big/miyabe-tools/work/hyoka:/workspace/work/hyoka:ro \
+    -v /mnt/big/miyabe-tools/hyoka:/workspace/data/hyoka:ro \
     scraper-reiki-index python3 tools/search/build_opensearch_index.py \
     --doc-type hyoka --hyoka-root /workspace/work/hyoka "$@"
 }
@@ -175,9 +176,12 @@ updateは現行世代を変えるため、戻す必要がある運用では先�
 
   ```bash
   cd ~/services/miyabe-tools
+  # 一時ファイルの置き場（作業用の SSD）が付いているときだけ起こす
+  mountpoint -q /mnt/scratch && \
   docker run --rm --gpus all -u $(id -u):$(id -g) \
     -e MIYABE_NDLOCR_DEVICE=cuda -e MIYABE_NDLOCR_DIR=/workspace/vendor/ndlocr-lite \
     -v $PWD:/workspace -v /mnt/big/miyabe-tools/work/hyoka:/workspace/work/hyoka \
+    -v /mnt/scratch/miyabe-tools/tmp:/scratch-tmp -e TMPDIR=/scratch-tmp \
     -w /workspace miyabe-tools-scraper python3 tools/hyoka/ocr_hyoka_docs.py --all
   ```
 - 頁区切りを持たない既存PDFは `tools/hyoka/repage_text.py` で取り出し直す（上）。取り出し直したあと、その自治体を update する。

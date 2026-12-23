@@ -50,10 +50,13 @@ work/municipal_docs/
 
 ```bash
 cd ~/services/miyabe-tools
+# 一時ファイルの置き場（作業用の SSD）が付いているときだけ起こす
+mountpoint -q /mnt/scratch && \
 docker run -d --name miyabe-municipal-docs --cpus 4 --user 1000:1000 -w /workspace \
   -v ~/services/miyabe-tools:/workspace \
   -v /mnt/big/miyabe-tools/work/municipal_docs:/workspace/work/municipal_docs \
   -e HOME=/tmp -e PYTHONUNBUFFERED=1 \
+  -v /mnt/scratch/miyabe-tools/tmp:/scratch-tmp -e TMPDIR=/scratch-tmp \
   miyabe-tools-scraper python3 tools/municipal_docs/scrape_docs.py \
   --discovery work/municipal_docs/discovery_all_1219.csv --all --workers 8 \
   --summary-json work/municipal_docs/summary_all.json

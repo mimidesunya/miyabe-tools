@@ -29,6 +29,7 @@ sys.path.append(str(WORKSPACE_ROOT / "deploy"))
 
 import deploy as deploy_module  # noqa: E402
 from sync_ocr_tool import rsync_path_text, rsync_ssh_base  # noqa: E402
+from scratch_tmp import docker_run_guard, docker_run_options  # noqa: E402
 
 SOURCE = WORKSPACE_ROOT / "work" / "un_docs" / "public"
 REMOTE_RELATIVE = "data/un_docs"
@@ -39,13 +40,16 @@ REINDEX_CPUS = 2
 def remote_reindex_command(dest_dir: str, image: str = "miyabe-tools-scraper", cpus: int = REINDEX_CPUS) -> str:
     """本番で国連の文書の全文検索の索引を作り直す。取得の worker と同じ像・同じ OpenSearch への道で動かす。"""
     return (
-        f"docker rm -f {REINDEX_CONTAINER} >/dev/null 2>&1 || true; "
+        # 一時ファイルは作業用の SSD に置く。付いていなければ起こさない（deploy/scratch_tmp.py）。
+        docker_run_guard()
+        + f"docker rm -f {REINDEX_CONTAINER} >/dev/null 2>&1 || true; "
         f"docker run --rm --name {REINDEX_CONTAINER} --cpus {cpus} --user \"$(id -u):$(id -g)\" -w /workspace "
         f"-v \"$HOME/{dest_dir}:/workspace\" "
         # data/ が別の円盤への link でも読めるよう、束はそれだけで差し込む（読むだけ）。
         f"-v \"$HOME/{dest_dir}/{REMOTE_RELATIVE}:/workspace/{REMOTE_RELATIVE}:ro\" "
         f"--add-host host.docker.internal:host-gateway -e HOME=/tmp -e PYTHONUNBUFFERED=1 "
-        f"-e OPENSEARCH_URL=http://host.docker.internal:9200 "
+        + docker_run_options()
+        + f"-e OPENSEARCH_URL=http://host.docker.internal:9200 "
         f"{image} python3 tools/un_docs/un_search.py --rebuild --data-root /workspace/{REMOTE_RELATIVE}"
     )
 

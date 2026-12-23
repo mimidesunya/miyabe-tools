@@ -341,12 +341,15 @@ python3 tools/news/news_search.py --rebuild --workers 4  # 一から
 作っている間も、今の索引で検索できる。作り直しのあいだ、定時の回の更新は待つ。
 
 ```bash
+# 一時ファイルの置き場（作業用の SSD）が付いているときだけ起こす
+mountpoint -q /mnt/scratch && \
 docker run -d --name miyabe-news-rebuild --cpus 6 --user 1000:1000 -w /workspace \
   -v ~/services/miyabe-tools:/workspace \
   -v /mnt/big/miyabe-tools/news:/workspace/data/news \
   -v /mnt/big/miyabe-tools/work/news:/workspace/work/news \
   --add-host host.docker.internal:host-gateway -e HOME=/tmp -e PYTHONUNBUFFERED=1 \
   -e OPENSEARCH_URL=http://host.docker.internal:9200 \
+  -v /mnt/scratch/miyabe-tools/tmp:/scratch-tmp -e TMPDIR=/scratch-tmp \
   miyabe-tools-scraper python3 tools/news/news_search.py --rebuild --workers 6
 docker logs -f miyabe-news-rebuild    # 5,000 件ごとに進み具合。終わったら docker rm miyabe-news-rebuild
 ```

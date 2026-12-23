@@ -12,6 +12,7 @@ import queue
 import threading
 from pathlib import Path
 
+from scratch_tmp import CONTAINER_TMP_DIR, SCRATCH_TMP_DIR
 from scraping_stack import (
     SCRAPING_COMPOSE_PROJECT,
     build_scraping_compose,
@@ -602,11 +603,11 @@ def ensure_remote_shared_data_permissions(config, shared_data_dir, *, recursive=
     web_group = str(config.get('web_group', 'www-data')).strip() or 'www-data'
     top_cmd = f"""
 mkdir -p {shared_data_dir}
-mkdir -p {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news
+mkdir -p {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news {shared_data_dir}/gyosei {shared_data_dir}/hyoka
 chgrp {web_group} {shared_data_dir}
-chgrp {web_group} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news
+chgrp {web_group} {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news {shared_data_dir}/gyosei {shared_data_dir}/hyoka
 chmod 2775 {shared_data_dir}
-chmod 2775 {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news
+chmod 2775 {shared_data_dir}/reiki {shared_data_dir}/gijiroku {shared_data_dir}/work {shared_data_dir}/work/gijiroku {shared_data_dir}/work/reiki {shared_data_dir}/work/celery {shared_data_dir}/news {shared_data_dir}/work/news {shared_data_dir}/gyosei {shared_data_dir}/hyoka
 """
     if not recursive:
         ssh_exec(config, top_cmd)
@@ -1103,6 +1104,10 @@ fi
     # （プライバシーポリシーの保存期間）。日ごとのアクセスログはワーカー（nginx ユーザー）が
     # 開くので、web は置き場所の持ち主を nginx にしてから起動する。
     # ssh_copy_content はロケールの文字コードで送るので、この YAML には日本語を書かない。
+    # 議会中継の文字起こし（gikai-live-transcribe）の一時ファイルは作業用の SSD に置く（deploy/scratch_tmp.py）。
+    # 置き場が無ければ作らずに起動を失敗させる。書き起こし・要約の成果物（/data）は今までどおり。
+    # 行政文書（gyosei、31GB）と事務事業評価の控え（hyoka、11GB）は /mnt/big に置き、web と php に
+    # 読み取り専用で見せる（書くのは手元からの sync_gyosei.py と取得の容器の build_display_data.py）。
     # お知らせの置き場（news）は php にだけ読み取り専用で見せる。/api/news-item.php が
     # 索引（work/news/index.sqlite）に控えた位置から本文と添付の行を 1 行ずつ読む。
     docker_compose_prod = f"""version: '3'
@@ -1117,6 +1122,8 @@ services:
       - ./data:/var/www/data
       - {shared_data_dir}/reiki:/var/www/data/reiki
       - {shared_data_dir}/gijiroku:/var/www/data/gijiroku
+      - {shared_data_dir}/gyosei:/var/www/data/gyosei:ro
+      - {shared_data_dir}/hyoka:/var/www/data/hyoka:ro
       - {shared_data_dir}/work:/var/www/work
       - {gikai_live_data_dir}:/var/www/work/gikai-live:ro
       - ./app:/var/www/html
@@ -1158,10 +1165,17 @@ services:
     cpus: "0.5"
     stop_grace_period: 1m
     command: ["python3", "tools/gikai_live/transcriber.py", "--data-root", "/data", "--config", "/config/config.json"]
+    environment:
+      TMPDIR: {CONTAINER_TMP_DIR}
     volumes:
       - ./tools/gikai_live:/workspace/tools/gikai_live:ro
       - {gikai_live_data_dir}:/data
       - ./data/config.json:/config/config.json:ro
+      - type: bind
+        source: {SCRATCH_TMP_DIR}
+        target: {CONTAINER_TMP_DIR}
+        bind:
+          create_host_path: false
 
   mcp:
     build:
@@ -1192,6 +1206,8 @@ services:
       - {shared_data_dir}/reiki:/var/www/data/reiki
       - {shared_data_dir}/gijiroku:/var/www/data/gijiroku
       - {shared_data_dir}/news:/var/www/data/news:ro
+      - {shared_data_dir}/gyosei:/var/www/data/gyosei:ro
+      - {shared_data_dir}/hyoka:/var/www/data/hyoka:ro
       - {shared_data_dir}/work:/var/www/work
       - {gikai_live_data_dir}:/var/www/work/gikai-live:ro
       - ./app:/var/www/html

@@ -30,6 +30,9 @@
 画面の容器からは取得の保存先（`/mnt/big/miyabe-tools/work/hyoka`）も抽出の出力先
 （`…/work/hyoka-extracted`）も見えないので、`tools/hyoka/build_display_data.py` が要る分だけを縮めて置く。
 入力は読むだけ。`data/hyoka` は配備の同期の対象外なので、配備で消えない。
+本番の控えは `/mnt/big/miyabe-tools/hyoka`（11GB）に置き、web と php はそれを `/var/www/data/hyoka` に
+読み取り専用で重ねる（deploy.py の compose）。取得の容器で作るときも、その置き場を `/workspace/data/hyoka` に重ねて書く。
+`~/services/miyabe-tools/data/hyoka` は空の置き場で、そこへ書いても画面には出ない。
 
 - `status.json`: 自治体ごとの取得の結果（manifest の `last_run`）、文書・本文・OCR・本文の無い文書の数、
   年度の範囲、事業の記録の数、検索に載った本数（索引づくりのログの `[HYOKA]` 監査の `yielded`）。
@@ -74,6 +77,7 @@ docker compose -p miyabe-tools-scraping -f docker-compose.scraping.yml run --rm 
   -v /mnt/big/miyabe-tools/work/hyoka:/workspace/work/hyoka:ro \
   -v /mnt/big/miyabe-tools/work/hyoka-extracted:/workspace/work/hyoka-extracted:ro \
   -v /mnt/big/miyabe-tools/work/hyoka-ai:/workspace/work/hyoka-ai:ro \
+  -v /mnt/big/miyabe-tools/hyoka:/workspace/data/hyoka \
   scraper-reiki-index python3 tools/hyoka/build_display_data.py \
   --work-root work/hyoka --records-root work/hyoka-extracted --ai-records-root work/hyoka-ai --out data/hyoka \
   --index-log work/hyoka-index-logs/rebuild-YYYYMMDDHHMMSS.log

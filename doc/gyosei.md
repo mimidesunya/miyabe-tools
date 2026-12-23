@@ -34,7 +34,7 @@ python tools/gyosei/build_public.py           画像にして作り直す → wo
                                               出す物だけ → work/gyosei/public/<id>/ と index.json
         ▼
 python deploy/sync_gyosei.py deploy.json --reindex
-                                              本番の services/miyabe-tools/data/gyosei/ へ rsync（--delete）、
+                                              本番の /mnt/big/miyabe-tools/gyosei/ へ rsync（--delete）、
                                               続けて全文検索の索引 miyabe-gyosei-current を作り直す
         ▼
 https://tools.miya.be/gyosei/                 app/gyosei/index.php ＋ lib/gyosei.php
@@ -131,7 +131,7 @@ python tools/gyosei/build_public.py --only <id>,<id>          この案件だけ
 python tools/gyosei/build_public.py --no-ocr                  OCR しない
 ```
 
-束の中身（本番は `data/gyosei/`）:
+束の中身（本番は `/mnt/big/miyabe-tools/gyosei/`。web と php は `/var/www/data/gyosei` に読み取り専用で重ねて読む）:
 
 | ファイル | 中身 | 出し方 |
 |---|---|---|

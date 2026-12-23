@@ -132,7 +132,7 @@ python tools/search/build_hyoka_projects_index.py --display-dir data/hyoka \
 ```bash
 cd ~/services/miyabe-tools
 docker compose -p miyabe-tools-scraping -f docker-compose.scraping.yml run --rm --no-deps -T \
-  -v "$PWD/data/hyoka:/workspace/data/hyoka:ro" \
+  -v /mnt/big/miyabe-tools/hyoka:/workspace/data/hyoka:ro \
   scraper-reiki-index python3 tools/search/build_hyoka_projects_index.py --display-dir /workspace/data/hyoka
 ```
 

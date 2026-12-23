@@ -3,6 +3,11 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+try:  # tests は deploy.scraping_stack、deploy.py は deploy/ を path に入れて読む
+    from deploy.scratch_tmp import CONTAINER_TMP_DIR, compose_volume
+except ImportError:  # pragma: no cover
+    from scratch_tmp import CONTAINER_TMP_DIR, compose_volume
+
 
 SCRAPING_COMPOSE_PROJECT = "miyabe-tools-scraping"
 # 会議録の索引 worker の数。1 自治体の再索引に 13〜28 分かかり、世代の
@@ -68,6 +73,7 @@ def build_scraping_compose(
     gijiroku_index_replicas: int = DEFAULT_GIJIROKU_INDEX_REPLICAS,
     fail_sleep_seconds: int,
     ocr_gpu: bool = False,
+    scratch_tmp: bool = True,
 ) -> str:
     common_environment = {
         "HOME": "/tmp",
@@ -98,6 +104,9 @@ def build_scraping_compose(
         "MANAGEMENT_DATABASE_URL": "${MANAGEMENT_DATABASE_URL:-postgresql://miyabe:miyabe@host.docker.internal:5432/miyabe_management}",
         "SCRAPER_BUILD_SEARCH_INDEX": "1",
     }
+    if scratch_tmp:
+        # 一時ファイル（PDF の OCR の頁の画像など）は作業用の SSD に置く（deploy/scratch_tmp.py）。
+        common_environment["TMPDIR"] = CONTAINER_TMP_DIR
     gijiroku_index_deploy: dict[str, object] = {"replicas": max(1, int(gijiroku_index_replicas))}
     gijiroku_index_environment = dict(common_environment)
     if ocr_gpu:
@@ -338,6 +347,10 @@ def build_scraping_compose(
             },
         },
     }
+    if scratch_tmp:
+        for service in compose["services"].values():
+            if "volumes" in service:
+                service["volumes"].append(compose_volume())
     return yaml_dump(compose)
 
 

@@ -178,6 +178,13 @@ def ca_bundle_path() -> str | bool:
         partial = path.with_name(f"{path.name}.{os.getpid()}.tmp")
         partial.write_text(bundle, encoding="utf-8")
         os.replace(partial, path)
+    else:
+        # 一時の置き場（本番は /mnt/scratch）は 14 日より古い物を毎日消す。使い続けている
+        # 束が消えないよう、使うたびに日付を新しくする。
+        try:
+            os.utime(path)
+        except OSError:
+            pass
     return str(path)
 
 
