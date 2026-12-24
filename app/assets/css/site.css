@@ -1198,6 +1198,36 @@ mark {
     color: var(--ink);
 }
 
+/* ---- 広告（assets/js/site-ads.js） ---- */
+
+/* 枠で囲んで「広告」と書く。「詳細を見る」とだけ書いた広告を、サイトのボタンと間違えないように。 */
+.site-ad {
+    /* 調査メモの本文は grid なので、幅を決めないと中身の幅まで縮む */
+    width: 100%;
+    max-width: 780px;
+    min-height: 250px;
+    margin: 32px auto;
+    padding: 8px 12px 12px;
+    border: 1px solid var(--line);
+    background: var(--ground);
+}
+
+.site-ad-end {
+    width: calc(100% - 2 * var(--gutter));
+}
+
+.site-ad-label {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+/* 出す広告が無かった枠はたたむ */
+.site-ad:has(ins[data-ad-status="unfilled"]) {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     * {
         scroll-behavior: auto !important;
@@ -1209,6 +1239,7 @@ mark {
 @media print {
     .site-nav,
     .skip-link,
+    .site-ad,
     .site-footer {
         display: none;
     }

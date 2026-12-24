@@ -84,11 +84,19 @@ const SITE_GA_ALLOWED_PARAMS = [
 // グループ（メンバーの名前と招待リンクがある）。
 const SITE_GA_SKIPPED_PATH_PREFIXES = ['/login', '/boards', '/line', '/canvass', '/groups'];
 
-// Google AdSense（示現舎のアカウント）。審査と自動広告のためのタグ。広告の読み込みは
-// ページの URL をそのまま Google へ送るので、上の一覧で落とす引数（検索語など）が
-// 付いたページでは読み込まない。数えないページ（ログイン・掲示場）でも出さない。
+// Google AdSense（示現舎のアカウント）。広告の読み込みはページの URL をそのまま Google へ送るので、
+// 上の一覧で落とす引数（検索語など）が付いたページでは読み込まない。数えないページ（ログイン・掲示場）でも出さない。
+// 置く場所は assets/js/site-ads.js が決める（1 ページに 2 枚まで。本文の途中と終わり）。
+// AdSense の自動広告は使わない（管理画面で切ってある。6 枚より減らせないため）。
 // ads.txt は app/ads.txt（miya.be/ads.txt は Traefik がここへ回す）。
 const SITE_ADSENSE_CLIENT = 'ca-pub-2010141249258384';
+
+// 広告枠（AdSense の「自治体マップ_本文の途中」「自治体マップ_本文の終わり」）。
+const SITE_ADSENSE_SLOT_MIDDLE = '4751547920';
+const SITE_ADSENSE_SLOT_END = '6116600488';
+
+// 数えるが、広告は出さないページ。規約・問い合わせ・送信や設定の画面で、広告をサイトのボタンと間違えないように。
+const SITE_ADS_SKIPPED_PATH_PREFIXES = ['/privacy', '/terms', '/support', '/team', '/alerts', '/gyosei/submit'];
 
 function site_render_analytics(?string $measurementId = null): string
 {
@@ -102,7 +110,13 @@ function site_render_analytics(?string $measurementId = null): string
             'host' => parse_url(site_base_url(), PHP_URL_HOST),
             'allowed' => SITE_GA_ALLOWED_PARAMS,
             'skipped' => SITE_GA_SKIPPED_PATH_PREFIXES,
-            'ads' => preg_match('/^ca-pub-[0-9]+$/', SITE_ADSENSE_CLIENT) === 1 ? SITE_ADSENSE_CLIENT : '',
+            'ads' => preg_match('/^ca-pub-[0-9]+$/', SITE_ADSENSE_CLIENT) === 1 ? [
+                'client' => SITE_ADSENSE_CLIENT,
+                'middle' => SITE_ADSENSE_SLOT_MIDDLE,
+                'end' => SITE_ADSENSE_SLOT_END,
+                'skipped' => SITE_ADS_SKIPPED_PATH_PREFIXES,
+                'script' => site_asset_url('assets/js/site-ads.js'),
+            ] : null,
         ],
         JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
     );
@@ -136,11 +150,11 @@ function site_render_analytics(?string $measurementId = null): string
         . '        s.async = true;' . "\n"
         . '        s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(c.id);' . "\n"
         . '        document.head.appendChild(s);' . "\n"
-        . '        if (c.ads) {' . "\n"
+        . '        if (c.ads && !c.ads.skipped.some(function (p) { return location.pathname.indexOf(p) === 0; })) {' . "\n"
+        . '            window.siteAds = c.ads;' . "\n"
         . '            var a = document.createElement("script");' . "\n"
         . '            a.async = true;' . "\n"
-        . '            a.crossOrigin = "anonymous";' . "\n"
-        . '            a.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(c.ads);' . "\n"
+        . '            a.src = c.ads.script;' . "\n"
         . '            document.head.appendChild(a);' . "\n"
         . '        }' . "\n"
         . '    })(' . $config . ');' . "\n"
