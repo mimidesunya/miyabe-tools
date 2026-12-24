@@ -106,7 +106,8 @@ def dead_entries(task_name: str) -> dict[str, str]:
         if not code or not url:
             continue
         if gijiroku_storage.entry_looks_dead(Path(target["work_dir"])) is not None or (
-            failing.get(str(target.get("slug") or ""), 0) >= STALL_DAYS and entry_is_gone(url)
+            failing.get(str(target.get("slug") or ""), 0) >= STALL_DAYS
+            and (entry_is_gone(url) or search_system_behind(url) is not None)
         ):
             entries[code] = url
     return entries
@@ -162,6 +163,40 @@ def entry_is_gone(url: str) -> bool:
             return response.status_code == 200 and is_moved_page(host, response.text)
     except requests.RequestException:
         return False
+
+
+def search_system_behind(entry_url: str) -> dict[str, str] | None:
+    """登録した入口の頁が案内する会議録検索システム。無ければ None。
+
+    入口の頁は生きたまま、新しい会議録だけをベンダの検索システムへ移す自治体がある
+    （那珂市、2026-10。頁に残るのは古い年の PDF だけ）。入口が死んだとは言えないので探し直されず、
+    市のトップから辿っても、この頁に着く前に頁数の上限で終わっていた。
+    """
+    import discover_minutes_urls as finder
+    import requests
+
+    if finder.classify_vendor(entry_url):
+        return None
+    session = requests.Session()
+    pages = [entry_url]
+    for depth in range(2):
+        found: list[str] = []
+        for page_url in pages[:2]:
+            soup, final = finder.fetch_page(session, page_url, 15.0)
+            if soup is None:
+                continue
+            links = finder.meta_refresh_links(soup, final) + finder.iter_links(soup, final)
+            for url, text in links:
+                named = finder.SEARCH_SYSTEM_RE.search(text) is not None
+                system = finder.classify_vendor(url)
+                # 2 頁目は「会議録検索システム」のリンクの先なので、リンクの文字は問わない。
+                if system and (named or depth > 0) and not finder.is_video_only_vendor(url, system):
+                    return {"url": url, "system_type": system, "confidence": "high",
+                            "note": f"登録した入口の「会議録検索システム」 -> {system}"}
+                if named and not system and url not in found:
+                    found.append(url)
+        pages = found
+    return None
 
 
 def stalled_days(coverage: dict) -> int:
@@ -339,7 +374,8 @@ def run(task_name: str, *, limit: int = DEFAULT_LIMIT, retry_days: int = 14,
             print(f"[{index}/{len(codes)}] × {code} {name} 公式ホームページ URL が無い", flush=True)
             continue
         try:
-            found = discover(session, code, name, homepage)
+            behind = search_system_behind(replaces_url) if task_name == "gijiroku" and replaces_url else None
+            found = behind or discover(session, code, name, homepage)
         except Exception as error:
             found = {"url": "", "system_type": "", "confidence": "none", "note": f"error: {error}"}
 

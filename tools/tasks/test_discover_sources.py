@@ -70,6 +70,60 @@ class DeadEntryTest(unittest.TestCase):
         self.assertEqual(discover_sources.due_dead_entries("gijiroku", dead, retry_days=14), [])
 
 
+class SearchSystemBehindTest(unittest.TestCase):
+    """入口の頁は生きたまま、会議録をベンダの検索システムへ移した自治体（那珂市）。"""
+
+    ENTRY = "https://www.city.naka.example.jp/gikai/teireikai/"
+    SYSTEM_PAGE = "https://www.city.naka.example.jp/gikai/teireikai/page011900.html"
+    VENDOR = "https://ssp.kaigiroku.net/tenant/citynaka/pg/index.html"
+
+    def search(self, pages: dict[str, str], entry: str = "") -> tuple[dict | None, list[str]]:
+        import discover_minutes_urls
+        from bs4 import BeautifulSoup
+
+        opened: list[str] = []
+
+        def fetch_page(_session, url, _timeout):
+            opened.append(url)
+            return (BeautifulSoup(pages[url], "html.parser") if url in pages else None), url
+
+        with mock.patch.object(discover_minutes_urls, "fetch_page", side_effect=fetch_page):
+            return discover_sources.search_system_behind(entry or self.ENTRY), opened
+
+    def test_the_linked_search_system_is_found(self) -> None:
+        found, _opened = self.search({
+            self.ENTRY: '<a href="page011895.html">令和4年会議録</a><a href="page011900.html">会議録検索システム</a>',
+            self.SYSTEM_PAGE: f'<meta http-equiv="refresh" content="0;url={self.VENDOR}">',
+        })
+        self.assertEqual((found["url"], found["system_type"], found["confidence"]), (self.VENDOR, "kaigiroku.net", "high"))
+
+    def test_an_unnamed_vendor_link_is_not_taken(self) -> None:
+        found, opened = self.search({self.ENTRY: f'<a href="{self.VENDOR}">近隣市の議会</a><a href="page1.html">会議録</a>'})
+        self.assertIsNone(found)
+        self.assertEqual(opened, [self.ENTRY])
+
+    def test_a_vendor_entry_is_not_opened(self) -> None:
+        found, opened = self.search({}, entry=self.VENDOR)
+        self.assertIsNone(found)
+        self.assertEqual(opened, [])
+
+    def test_a_failing_entry_that_moved_is_searched_again(self) -> None:
+        import gijiroku_storage
+        import gijiroku_targets
+
+        targets = [{"code": code, "slug": slug, "source_url": f"https://{slug}.example.jp/", "work_dir": "x"}
+                   for code, slug in (("08226", "naka"), ("03208", "tono"), ("01001", "new"))]
+        with mock.patch.object(gijiroku_targets, "iter_scrapeable_gijiroku_targets", return_value=targets), \
+                mock.patch.object(gijiroku_storage, "entry_looks_dead", return_value=None), \
+                mock.patch.object(discover_sources, "failing_days", return_value={"naka": 52, "tono": 35, "new": 3}), \
+                mock.patch.object(discover_sources, "entry_is_gone", return_value=False), \
+                mock.patch.object(discover_sources, "search_system_behind",
+                                  side_effect=lambda url: {"url": self.VENDOR} if "naka" in url else None) as behind:
+            self.assertEqual(list(discover_sources.dead_entries("gijiroku")), ["08226"])
+        # 失敗が 14 日続いていない自治体の頁は開かない。
+        self.assertEqual(behind.call_count, 2)
+
+
 class DeadReikiEntryTest(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()

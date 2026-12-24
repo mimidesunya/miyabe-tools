@@ -609,7 +609,10 @@ def _non_minutes_reason(title: str, text: str) -> str | None:
         return None
 
 
-def classify_doc_type(title: str, text: str, *, ext: str = "") -> str:
+def classify_doc_type(
+    title: str, text: str, *, ext: str = "", from_minutes_system: bool = False
+) -> str:
+    """`from_minutes_system` は、会議録検索が会議録の本文として出している文書のとき。"""
     if normalize_space(title).endswith("目次"):
         return "toc"
     if "会議録目次" in joined_head_text(text, limit=6) and len(text) <= TOC_TEXT_MAX_LENGTH:
@@ -619,9 +622,21 @@ def classify_doc_type(title: str, text: str, *, ext: str = "") -> str:
     # 議案・資料・広報・表紙を会議録として公開しない。スクレイパ側だけを直しても、
     # 既にディスクにある PDF は次の索引更新でまた会議録として出る。同じ判定を
     # ここでも通す（飯塚市の「案件1」、長与町の題名「61」など）。
-    if _non_minutes_reason(title, text):
-        return "aux"
-    return "minutes"
+    reason = _non_minutes_reason(title, text)
+    # 「議案らしい本文」の判定は、取得元のサイトで拾った PDF のためのもの。会議録検索の
+    # 委員会の記録は、題名が「11月20日－本文」で、出席議員の欄も無いので当たってしまう。
+    # 取得元が「本文」と名付けたもの（島根県の委員会・全員協議会、質疑を「○　」だけで
+    # 書く西尾市の委員会）と、発言者の行があるものは会議録である。
+    if (
+        reason == "non_minutes_body"
+        and from_minutes_system
+        and (normalize_space(title).endswith("本文") or _SPEECH_LINE_RE.search(text))
+    ):
+        return "minutes"
+    return "aux" if reason else "minutes"
+
+
+_SPEECH_LINE_RE = re.compile(r"(?m)^[ \t\u3000]*[◯○〇◎]\S")
 
 
 # 会議名の候補一覧を同じ辞書へ間借りさせるための印。実在しない会議名を使う。
@@ -800,6 +815,146 @@ ERA_START_DATES = (
 )
 
 
+# 会議録検索の発言表示の画面（dbsr の Template=document）を、本文だけでなく画面ごと保存した
+# ファイルがある（広島県・桑名市・島根県など 14 自治体、27,207 件、2026-12-24）。取得側は直したが、
+# 保存済みの分は読むときに落とす。前に発言者の一覧、後ろに画面の案内が付き、発言ごとに番号の行が挟まる。
+_VIEWER_HEAD = "発言者の表示切り替え"
+_VIEWER_BODY_START_RE = re.compile(r"^[^\n（]*（全\s*[0-9]+\s*ヒット）[ \t]*\n", re.M)
+_VIEWER_TAIL = "発言が指定されていません。"
+_VIEWER_FOOTER_RE = re.compile(r"^[ \t]*↑[^\n]*先頭へ[ \t]*$", re.M)
+_VIEWER_NUMBER_RE = re.compile(r"[ \t]*([0-9]+)[ \t]*[:：]?[ \t]*")
+
+
+def strip_viewer_chrome(text: str) -> str:
+    """発言表示の画面ごと保存した本文から、画面の文字と発言の番号を落とす。
+
+    境目の 2 つの目印（発言者の一覧の見出しと、本文の直前の「（全 0 ヒット）」）が
+    そろわないものは触らない。1 つのファイルに同じ日の会議が何本も続くことがある
+    （島根県の委員会）ので、画面 1 枚ずつ落とす。
+    """
+    parts: list[str] = []
+    position = 0
+    while True:
+        head = text.find(_VIEWER_HEAD, position)
+        start = _VIEWER_BODY_START_RE.search(text, head) if head >= 0 else None
+        if start is None:
+            break
+        tail = text.find(_VIEWER_TAIL, start.end())
+        end = tail if tail >= 0 else len(text)
+        parts.append(text[position:head].strip())
+        parts.append(_drop_voice_numbers(text[start.end() : end]))
+        footer = _VIEWER_FOOTER_RE.search(text, end)
+        position = footer.end() if footer else end + (len(_VIEWER_TAIL) if tail >= 0 else 0)
+    if not parts:
+        return text
+    parts.append(text[position:].strip())
+    return "\n\n".join(part for part in parts if part)
+
+
+def _drop_voice_numbers(body: str) -> str:
+    """発言の番号の行を落とす。1 から順に並ぶものだけなので、議案の番号や表の数字は残る。"""
+    lines: list[str] = []
+    expected = 1
+    after_number = False
+    for line in body.split("\n"):
+        number = _VIEWER_NUMBER_RE.fullmatch(line)
+        if number is not None and int(number.group(1)) == expected:
+            expected += 1
+            after_number = True
+            continue
+        # 番号の次の行だけ、画面の字下げ（半角の空白）が付いている。
+        lines.append(line.lstrip(" \t") if after_number else line)
+        after_number = False
+    return "\n".join(lines).strip()
+
+
+# フレームの枠だけを本文として保存したファイル。取得側は直したが、取り直すまで残る。
+_FRAME_ONLY_MARKER = "フレーム表示ができるブラウザが必要です"
+_FRAME_ONLY_MAX_CHARS = 1000
+
+
+def is_frame_only(text: str) -> bool:
+    """中身がフレームの案内だけで、会議の本文が無いか。"""
+    return len(text) < _FRAME_ONLY_MAX_CHARS and _FRAME_ONLY_MARKER in text
+
+
+try:
+    from tools.gijiroku import document_stamp
+except ImportError:  # この階層だけを sys.path に入れて読むとき
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
+    from tools.gijiroku import document_stamp
+
+
+# 題名と違う会議の本文を保存したファイル。検索に出さない。
+OTHER_MEETING_KIND = "other_meeting"
+_HEADER_DATE_RE = re.compile(r"(?m)^開催日[：:]\s*(\S.*)$")
+_HEADER_WESTERN_DATE_RE = re.compile(r"(\d{4})(?:年|-)(\d{1,2})(?:月|-)(\d{1,2})")
+_LIST_URL_RE = re.compile(r"(?m)^List URL:\s*(\S+)")
+
+
+@dataclass(frozen=True)
+class NumberedDocument:
+    """文書番号で開く会議録（dbsr）の、保存ファイルの頭から読めること。"""
+
+    # 取得元が本文の頭に書いた開催日。無ければ、取得したときの一覧の開催日。
+    held_on: str
+    # 本文が、題名と違う日の会議か。
+    other_meeting: bool
+    # 本文の頭の年が、一覧の開催日の年と違うか。
+    other_year: bool
+    # その日の会議録が並ぶ一覧の URL。
+    day_list_url: str
+
+
+_NAME_SUFFIX_RE = re.compile(r"-[0-9a-f]{8}(?=\.txt(?:\.gz)?$)")
+
+
+def repeats_a_plain_name(file_path: Path) -> bool:
+    """`…－本文-862eff4d` で、記号の付かない `…－本文` も保存してあるか。"""
+    plain_name = _NAME_SUFFIX_RE.sub("", file_path.name)
+    return plain_name != file_path.name and file_path.with_name(plain_name).is_file()
+
+
+def read_numbered_document(content: str, title: str, source_url: str) -> NumberedDocument | None:
+    """文書番号が付け替わる取得元の会議録なら、開催日と原典の開き方を読む。
+
+    番号が付け替わると、保存した本文が別の会議のものだったり（題名は一覧の会議）、
+    保存した URL が今は別の会議を開いたりする。どちらも形は正しいので、本文の頭に
+    取得元が書いた日付で確かめる。本文のよその日付を開催日にした約 300 件も、これで直る。
+    """
+    if not document_stamp.document_number(source_url):
+        return None
+    header, separator, sections = str(content or "").partition("\n\n")
+    if not separator:
+        return None
+    stamp = document_stamp.stamped_date(sections)
+    listed = ""
+    label = _HEADER_DATE_RE.search(header)
+    if label:
+        western = _HEADER_WESTERN_DATE_RE.match(label.group(1))
+        era = MINUTES_DATE_PATTERN.match(label.group(1))
+        if western:
+            listed = "{:04d}-{:02d}-{:02d}".format(*(int(part) for part in western.groups()))
+        elif era and (year := era_to_gregorian(era.group(1), era.group(2))) is not None:
+            listed = f"{year:04d}-{int(to_ascii_digits(era.group(4))):02d}-{int(to_ascii_digits(era.group(5))):02d}"
+    named_day = listed
+    match = FILE_DATE_PATTERN.search(title)
+    if not named_day and match and stamp:
+        # 見出しに開催日が無いときは、題名の月日だけで比べる。
+        month, day = (int(to_ascii_digits(part)) for part in match.groups())
+        named_day = f"{stamp[:4]}-{month:02d}-{day:02d}"
+    held_on = stamp or listed
+    list_url = _LIST_URL_RE.search(header)
+    return NumberedDocument(
+        held_on=held_on,
+        other_meeting=document_stamp.is_other_day(stamp, named_day, source_url),
+        other_year=bool(stamp and named_day and stamp[:4] != named_day[:4]),
+        day_list_url=document_stamp.day_list_url(
+            list_url.group(1) if list_url else source_url, held_on
+        ),
+    )
+
+
 def year_label_from_held_on(held_on: str | None) -> str:
     """開催日（`2022-06-07`）から年ラベル（`令和4年`）を作る。読めなければ空。"""
     try:
@@ -850,6 +1005,9 @@ def build_minutes_record(
     # 1 バイト 1 文字として保存していたためで、日本語では二度と検索に当たらない。
     # 取得側は直したが、既に保存された分は取り直すまで直らないので、ここでも読み直す。
     content = repair_saved_mojibake(content)
+    # 日付の行も画面の文字と一緒に落ちるので、落とす前に読む。
+    numbered = read_numbered_document(content, title, extract_source_url_from_text(content))
+    content = strip_viewer_chrome(content)
     if content == "":
         return None
     fallback_year_label = fallback_year_label_from_path(file_path, downloads_dir)
@@ -910,6 +1068,32 @@ def build_minutes_record(
         ),
         year_label=meta.year_label if meta else (fallback_year_label or ""),
     )
+    other_meeting = False
+    if numbered is not None:
+        # 年が 1 つ違うだけなら、普通は年度の見出しから組み立てた開催日のずれである。
+        # ただし同じ名前の会議録がもう 1 つあるなら、番号がずれて前の年の同じ日の会議を
+        # 掴んだもの（大野城市の「令和5年 09月13日」に 2022-09-13 の本文）。
+        other_meeting = numbered.other_meeting or (
+            numbered.other_year
+            and document_stamp.is_session_numbered(body_source_url)
+            and repeats_a_plain_name(file_path)
+        )
+        try:
+            stamped = date.fromisoformat(numbered.held_on)
+        except ValueError:
+            stamped = None
+        if stamped is not None and stamped <= date.today():
+            held_on = stamped.isoformat()
+            gregorian_year, month, day = stamped.year, stamped.month, stamped.day
+        # 番号が付け替わる取得元では、保存した番号も今の一覧の番号もそのうち別の会議を
+        # 開く。その日の会議録が並ぶ一覧を原典として示す（45 自治体、15,388 件）。
+        saved_number = document_stamp.document_number(body_source_url)
+        listed_number = document_stamp.document_number(catalog_source_url)
+        renumbered = document_stamp.is_session_numbered(body_source_url) or (
+            listed_number != "" and listed_number != saved_number
+        )
+        if renumbered and numbered.day_list_url:
+            source_url = numbered.day_list_url
     year_label = resolved_year_label(meta.year_label if meta else extracted_year_label, held_on)
     return MinuteRecord(
         rel_path=file_path.relative_to(downloads_dir).as_posix(),
@@ -923,7 +1107,16 @@ def build_minutes_record(
         gregorian_year=gregorian_year,
         month=month,
         day=day,
-        doc_type=classify_doc_type(title, content, ext=ext),
+        # 本文の無い会議録を、会議録として検索に出さない。
+        doc_type=(
+            OTHER_MEETING_KIND
+            if other_meeting
+            else "aux"
+            if is_frame_only(content)
+            else classify_doc_type(
+                title, content, ext=ext, from_minutes_system=numbered is not None
+            )
+        ),
         ext=ext,
         source_fino=source_fino,
         source_year=source_year if source_year is not None else gregorian_year,

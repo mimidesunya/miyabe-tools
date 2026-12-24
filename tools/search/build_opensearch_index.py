@@ -39,6 +39,7 @@ from opensearch_mappings import build_index_body, load_index_mappings
 import hyoka_source_records
 from parser_generation import PARSER_GENERATION  # type: ignore
 from scraped_source_records import (  # type: ignore
+    OTHER_MEETING_KIND,
     SOURCE_URL_HEADER_PATTERN,
     build_alias_map,
     build_minutes_record,
@@ -229,7 +230,9 @@ class SourceIntegrityAudit:
 
 
 SOURCE_INTEGRITY_AUDITS: dict[tuple[str, str], SourceIntegrityAudit] = {}
-INTENTIONAL_SOURCE_OUTCOMES = frozenset({"toc", "aux", "duplicate_body", "limit", "text_not_ready"})
+INTENTIONAL_SOURCE_OUTCOMES = frozenset(
+    {"toc", "aux", OTHER_MEETING_KIND, "duplicate_body", "limit", "text_not_ready"}
+)
 # 取得物はあるのに、全部が目次・会議録でない文書（議会だより・日程表・名簿）と
 # 判定された自治体。「取得 dir 欠落・パーサが落とした」の 0 件とは違い、
 # 今の判定で会議録が 1 件も無いと確定している。旧文書を残す理由が無い。
@@ -647,6 +650,47 @@ def text_without_saved_location(text: str, rel_path: str) -> str | None:
     return body_without_source_header("\n".join(kept) + separator + rest)
 
 
+# 保存名の末尾の `-862eff4d`。同じ名前の 2 件目以降に付く。
+_NAME_SUFFIX_RE = re.compile(r"-[0-9a-f]{8}(?=\.(?:txt|html?)(?:\.gz)?$)")
+_SPEECH_MIN_CHARS = 500
+
+
+def speech_text(text: str) -> str:
+    """最初の発言から終わりまでを、空白を除いて返す。短ければ空。
+
+    短い文書は、別の会議でも同じ文面になりうるので比べない。
+    """
+    start = str(text or "").find("◯")
+    speech = re.sub(r"\s+", "", text[start:]) if start >= 0 else ""
+    return speech if len(speech) >= _SPEECH_MIN_CHARS else ""
+
+
+def repeats_plain_named_file(
+    file_path: Path, rel_path: str, text: str, read_plain: Callable[[Path], str]
+) -> bool:
+    """`…－本文-862eff4d` が、`…－本文` と同じ発言の会議録か。
+
+    島根県は、取得元が画面を変える前と後の両方で同じ会議録を取っており、頭の見出しだけが
+    違う同じ会議が 500 件あまり二重に検索に出ていた。全文では違うので duplicate_body_keys
+    では見つからない。公開中のリンクが切れないよう、記号の付かない方を残す。
+    全文が同じ組は False を返し、これまでどおり先に読んだ方を残す。
+    """
+    plain_name = _NAME_SUFFIX_RE.sub("", file_path.name)
+    if plain_name == file_path.name:
+        return False
+    speech = speech_text(text)
+    if not speech:
+        return False
+    plain_path = file_path.with_name(plain_name)
+    if not plain_path.is_file():
+        return False
+    plain_text = read_plain(plain_path)
+    if speech_text(plain_text) != speech:
+        return False
+    plain_keys = duplicate_body_keys(plain_text, rel_path)
+    return not set(plain_keys) & set(duplicate_body_keys(text, rel_path))
+
+
 def duplicate_body_keys(text: str, rel_path: str) -> list[str]:
     """同じ文書なら同じになる鍵。どれか一つでも見たことがあれば重複とする。
 
@@ -749,6 +793,14 @@ def iter_minutes_documents(
         # 「総務」「産炭地域」「連合審査会」の 3 つに同じ本文が入っており、
         # 検索結果に同じ会議が 3 回並ぶ。自治体ごとに 1 回だけ載せる。
         seen_bodies: set[str] = set()
+
+        def read_plain_content(path: Path) -> str:
+            plain = build_minutes_record(path, downloads_dir, meta_map, indexed_at)
+            # 中身が別の会議のものなら、記号の付いた方が正しい。
+            if plain is None or plain.doc_type != "minutes":
+                return ""
+            return str(plain.content or "")
+
         for file_path in source_files:
             try:
                 record = build_minutes_record(file_path, downloads_dir, meta_map, indexed_at)
@@ -781,7 +833,7 @@ def iter_minutes_documents(
             kind = str(record.doc_type or "unknown")
             if kind != "minutes":
                 kind_counts[kind] = kind_counts.get(kind, 0) + 1
-                if kind in {"toc", "aux"}:
+                if kind in {"toc", "aux", OTHER_MEETING_KIND}:
                     record_source_integrity_outcome("minutes", target_slug, file_path, kind)
                 else:
                     record_source_integrity_outcome(
@@ -808,7 +860,9 @@ def iter_minutes_documents(
             # 別物として二つとも載せていた。取得元の住所は文書の中身ではない。
             # 取った一覧の違いで年ラベルの行も違う同じ会議録がある（duplicate_body_keys）。
             body_keys = duplicate_body_keys(str(record.content or ""), record.rel_path)
-            if any(key in seen_bodies for key in body_keys):
+            if any(key in seen_bodies for key in body_keys) or repeats_plain_named_file(
+                file_path, record.rel_path, str(record.content or ""), read_plain_content
+            ):
                 kind_counts["duplicate_body"] = kind_counts.get("duplicate_body", 0) + 1
                 record_source_integrity_outcome(
                     "minutes", target_slug, file_path, "duplicate_body"

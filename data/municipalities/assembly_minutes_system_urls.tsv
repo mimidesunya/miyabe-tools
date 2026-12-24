@@ -440,7 +440,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 08223	https://ssp.kaigiroku.net/tenant/itako/SpMinuteSearch.html	kaigiroku.net	enabled				5f500b20005a403de0516833f88f22d6c4c4e5c72b6a37d4c42f9df0021c16af
 08224	https://moriya.gijiroku.com/voices/g08v_search.asp	gijiroku.com	enabled			2026-08-02	8eda8ec2223d0c85020a6d3eabc19897056e039cbc6aadd875a0e06c8a34668d
 08225	https://ssp.kaigiroku.net/tenant/hitachiomiya/SpMinuteSearch.html	kaigiroku.net	enabled				692e5532fd504099352f8af0bd029854e850e87e263f9e20cdee7ec4cf452805
-08226	https://www.city.naka.lg.jp/gikai/teireikai/	独自	enabled				d5126697bbcd405267554af1ebffd57bf5d6749747f0b88dca032759d2f4e032
+08226	https://ssp.kaigiroku.net/tenant/citynaka/SpMinuteSearch.html	kaigiroku.net	enabled				28cebbb03427d456658a6960d69539a5491ebc562c5e7339554f03d105f69b94
 08227	https://ssp.kaigiroku.net/tenant/chikusei/MinuteSearch.html	kaigiroku.net	enabled				1441aaca95ef274e665d93eed33d9d6ad9777987efbd333259596b29ea71c9ee
 08228	https://ssp.kaigiroku.net/tenant/bando/SpMinuteSearch.html	kaigiroku.net	enabled				d88a9f60c8eec931155c1d65cda5e432749d20211c116d89d21e557df35efd39
 08229	https://inashiki.gijiroku.com/voices/g08v_search.asp	gijiroku.com	enabled			2026-08-02	5db78db8a3b9dbb21360327935d1b67a6853727d0aa30487ae32086dbeaaecaa

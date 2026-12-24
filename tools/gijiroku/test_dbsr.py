@@ -1,8 +1,11 @@
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from tools.gijiroku.scrapers import dbsr
+
+gijiroku_storage = dbsr.gijiroku_storage
 
 
 class FullPeriodListUrlTest(unittest.TestCase):
@@ -1409,6 +1412,108 @@ class ToyamaContentsAsListTest(unittest.TestCase):
         self.assertIn("mokuji.hon.2012-h24-06t-mok", list_page.url)
         self.assertEqual(list_page.meeting_group, "６月定例会")
         self.assertEqual(list_page.auxiliary_docs, [])
+
+
+class VoiceContentsTest(unittest.TestCase):
+    """目次に発言ごとのリンクしか無い取得元（新城市）。160 会議の本文がすべて目次だった。"""
+
+    BASE = "https://www.city.shinshiro.aichi.dbsr.jp/index.php/8811007"
+
+    def link(self, voice: str, voice_type: str = "all") -> _Node:
+        contents = _Node("９月９日（本会議第２日） ○長田議員の質問 佐宗市民福祉部長の答弁")
+        href = f"{self.BASE}?Expand1={voice}&QueryType=New&Template=document&VoiceType={voice_type}#one"
+        return _Node("○長田議員の質問", {"href": href}, {"xpath=..": [contents], "xpath=../..": [contents]})
+
+    def test_one_document_for_each_day(self) -> None:
+        page = _Page(f"{self.BASE}?Template=mokuji_2013-h25-09t-mok", {dbsr.DOCUMENT_ANCHOR_SELECTOR: [
+            self.link("h25-0904_001"), self.link("h25-0904_002"), self.link("h25-0909_001"), self.link("h25-0909_029"),
+        ]})
+
+        rows = dbsr.extract_document_rows_from_page(page)
+
+        self.assertEqual([(row.held_on, row.title) for row in rows], [("2013-09-04", "本文"), ("2013-09-09", "本文")])
+        self.assertIn("Expand1=h25-0909_001", rows[1].url)
+
+    def test_the_day_is_read_from_the_voice_key(self) -> None:
+        def day(voice: str, voice_type: str = "all"):
+            return dbsr.day_from_voice_url(f"{self.BASE}?Expand1={voice}&Template=document&VoiceType={voice_type}")
+
+        self.assertEqual(day("r08-0310_001"), ("r08-0310", "2026-03-10"))
+        self.assertEqual(day("h11-1208_033"), ("h11-1208", "1999-12-08"))
+        self.assertIsNone(day("h25-1332_001"))
+        self.assertIsNone(day("36969"))
+        # 発言 1 つだけを出す URL は、その日の会議録ではない。
+        self.assertIsNone(day("h25-0909_001", "OneHit"))
+
+    def test_the_body_is_only_the_speeches(self) -> None:
+        page_html = (
+            '<main class="document__voice"><h2>発言者の表示切り替え</h2><span class="voice__name">◯夏目勝吾議長</span>'
+            '<li class="page-text__voice"><p class="page-text__text textwrap">'
+            '<span class="page-text__number VoiceAnchor">491:</span> ◯夏目勝吾議長　お諮りします。<br /></p></li>'
+            '<p>発言が指定されていません。</p></main>'
+        )
+        self.assertEqual(dbsr.extract_document_body(page_html), "◯夏目勝吾議長　お諮りします。")
+
+
+class FramesetOutputTest(unittest.TestCase):
+    """枠だけを保存していたファイルは、取れていないものとして取り直す。"""
+
+    def test_only_the_frame_note_is_fetched_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            note = "このページをご覧になるには、フレーム表示ができるブラウザが必要です。"
+            plans = []
+            for name, text in (("枠", note), ("本文", "◯議長　これより会議を開きます。"), ("長い", note + "".join(chr(0x4E00 + i) for i in range(3000)))):
+                path = gijiroku_storage.write_text(Path(tmp) / f"{name}.txt", text, compress=True)
+                plans.append({"existing_output": path, "needs_work": False})
+            plans.append({"existing_output": None, "needs_work": True})
+
+            self.assertEqual(dbsr.reopen_frameset_outputs(plans), 1)
+
+        self.assertEqual([plan["needs_work"] for plan in plans], [True, False, False, True])
+        self.assertIsNone(plans[0]["existing_output"])
+
+
+class RenumberedDocumentTest(unittest.TestCase):
+    """会議録を足すたびに文書番号を付け替える取得元（福岡市・三鷹市など 45 自治体）。"""
+
+    @staticmethod
+    def item(number: str, held_on: str = "2026-05-26", session: str = "1"):
+        url = f"https://e.jp/index.php/{session}?Template=doc-one-frame&DocumentID={number}&VoiceType=OneHit"
+        return dbsr.MeetingItem(
+            title="05月26日－本文",
+            url=url,
+            year_label="2026年 総務委員会",
+            meeting_group="総務委員会",
+            list_url=f"https://e.jp/index.php/{session}?Template=list&Cabinet=3",
+            held_on=held_on,
+            doc_urls=[url],
+            doc_kind="minutes",
+        )
+
+    def test_the_old_number_does_not_stay_as_another_meeting(self) -> None:
+        merged = dbsr.merge_meeting_items([self.item("4124", session="7")], [self.item("4104", session="8")])
+        self.assertEqual([item.url for item in merged], [self.item("4124", session="7").url])
+
+    def test_the_doubled_rows_do_not_count_as_a_shrink(self) -> None:
+        rows = [self.item("4124"), self.item("4104"), self.item("4000", held_on="2026-02-20")]
+        self.assertEqual(dbsr.repeated_item_count(rows), 1)
+
+    def test_a_meeting_missing_from_this_walk_is_kept(self) -> None:
+        merged = dbsr.merge_meeting_items([self.item("4124")], [self.item("4000", held_on="2026-02-20")])
+        self.assertEqual(len(merged), 2)
+
+    def test_the_text_of_another_day_is_not_saved(self) -> None:
+        item = self.item("4104")
+        text = "2025年02月06日：令和７年文教委員会　本文\n\n◯委員長　おはようございます。"
+        with mock.patch.object(dbsr, "request_text", return_value=text):
+            with self.assertRaises(dbsr.OtherMeetingError):
+                dbsr.fetch_meeting_text(None, item, 1000)
+        same_day = text.replace("2025年02月06日", "2026年05月26日")
+        with mock.patch.object(dbsr, "request_text", return_value=same_day):
+            count, saved = dbsr.fetch_meeting_text(None, item, 1000)
+        self.assertEqual(count, 1)
+        self.assertIn("おはようございます", saved)
+
 
 if __name__ == "__main__":
     unittest.main()

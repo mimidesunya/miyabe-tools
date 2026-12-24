@@ -31,6 +31,7 @@ MODULE_DIR = SCRAPER_DIR.parent
 # そのため、隣接モジュールを sys.path に明示的に入れる。
 sys.path.append(str(MODULE_DIR))
 sys.path.append(str(SCRAPER_DIR))
+import document_stamp
 import gijiroku_planning
 import gijiroku_storage
 import gijiroku_targets
@@ -1455,6 +1456,30 @@ def single_day_from_document_url(url: str) -> str | None:
     return start
 
 
+# 発言の印。`h25-0909_003` は平成 25 年 9 月 9 日の 3 番目の発言（新城市）。
+_VOICE_DAY_RE = re.compile(r"((r|h|s)(\d{2})-(\d{2})(\d{2})[a-z]*)_\d+", re.I)
+_VOICE_ERA_BASE = {"r": 2018, "h": 1988, "s": 1925}
+
+
+def day_from_voice_url(url: str) -> tuple[str, str] | None:
+    """その日の全発言を出す URL（VoiceType=all）なら、発言の印から（日の印, 開催日）を返す。
+
+    目次に発言ごとのリンクしか無い取得元がある。1 つの発言だけを出す URL は
+    1 日分にならないので使わない。
+    """
+    if query_value(url, "VoiceType").lower() != "all":
+        return None
+    match = _VOICE_DAY_RE.fullmatch(query_value(url, "Expand1"))
+    if not match:
+        return None
+    day_key, era, year, month, day = match.groups()
+    try:
+        held_on = datetime.date(_VOICE_ERA_BASE[era.lower()] + int(year), int(month), int(day))
+    except ValueError:
+        return None
+    return day_key.lower(), held_on.isoformat()
+
+
 def infer_day_title_from_held_on(held_on: str) -> str:
     match = re.fullmatch(r"\d{4}-(\d{2})-(\d{2})", held_on)
     if match:
@@ -1630,6 +1655,19 @@ def extract_document_rows_from_page(page) -> list[DocumentRow]:
             continue
         seen_urls.add(absolute)
         rows.append(DocumentRow(title=title, url=absolute, held_on=held_on))
+    if rows:
+        return rows
+
+    # 目次に「本文を開く」が無く、発言ごとのリンクだけが並ぶ取得元（新城市）。
+    # リンクを開くとその日の全発言が出るので、日ごとに最初の 1 本だけを取る。
+    # 表題は発言者の名前なので使わない。
+    seen_days: set[str] = set()
+    for _title, absolute in undated:
+        voice_day = day_from_voice_url(absolute)
+        if voice_day is None or voice_day[0] in seen_days:
+            continue
+        seen_days.add(voice_day[0])
+        rows.append(DocumentRow(title="本文", url=absolute, held_on=voice_day[1]))
     if rows:
         return rows
 
@@ -2250,20 +2288,28 @@ def url_identity(url: str) -> str:
     return _SESSION_PATH_RE.sub("/index.php", str(url or ""))
 
 
-def meeting_merge_key(item: MeetingItem) -> tuple[str, str, str, str, str, str]:
+def meeting_merge_key(item: MeetingItem) -> tuple[str, str, str, str, str]:
+    """前回の一覧と今回の一覧で、同じ会議かを見る鍵。URL は入れない。
+
+    会議録を足すたびに文書番号を付け替える取得元がある（document_stamp の説明）。
+    番号込みで比べていたときは、付け替え前の行が別の会議として残り、`…－本文-862eff4d`
+    という名前で毎回取り直した。その番号はもう別の会議を指すので、題名と違う会議の
+    本文が 43 自治体に 28,023 件たまった（2026-12-24）。
+    一覧の読み取りも（年, 会議, 題名）で 1 件にしているので、これで足りる。
+    """
     return (
-        url_identity(item.list_url),
+        str(item.year_label or ""),
+        str(item.meeting_group or ""),
+        str(item.title or ""),
         str(item.held_on or ""),
         str(item.doc_kind or ""),
-        url_identity(item.url),
-        str(item.year_label or ""),
-        str(item.title or ""),
     )
 
 
 def merge_meeting_items(new_items: list[MeetingItem], previous_items: list[MeetingItem]) -> list[MeetingItem]:
     merged: list[MeetingItem] = []
-    seen: set[tuple[str, str, str, str, str, str]] = set()
+    seen: set[tuple[str, str, str, str, str]] = set()
+    # 今回の一覧を先に見る。番号は今回のものが正しい。
     for item in [*new_items, *previous_items]:
         key = meeting_merge_key(item)
         if key in seen:
@@ -2271,6 +2317,15 @@ def merge_meeting_items(new_items: list[MeetingItem], previous_items: list[Meeti
         seen.add(key)
         merged.append(item)
     return merged
+
+
+def repeated_item_count(items: list[MeetingItem]) -> int:
+    """付け替え前の番号のまま二重に残っている会議の数。
+
+    直す前の一覧は、この分だけ水増しされている（三鷹市は 4,219 件のうち約 1,500 件）。
+    消えたのは会議ではないので、一覧が縮んだときの見張りにはこの件数を伝える。
+    """
+    return len(items) - len(merge_meeting_items([], items))
 
 
 def previous_doc_urls_by_list_url(previous_items: list[MeetingItem]) -> dict[str, set[str]]:
@@ -2532,9 +2587,11 @@ def discover_meeting_items(
 
 
 def extract_document_body(page_html: str) -> str:
-    voice_paragraphs = re.findall(r'<p[^>]*class="[^"]*voice__text[^"]*"[^>]*>(.*?)</p>', page_html, flags=re.I | re.S)
-    # 印刷のときだけ出る発言の番号（「42: 」）は本文ではない（鳥取県）。
-    voice_paragraphs = [re.sub(r'<span[^>]*d-print-block[^>]*>.*?</span>', "", fragment, flags=re.I | re.S) for fragment in voice_paragraphs]
+    # 発言の段落のクラスは voice__text か page-text__text（新城市）。拾わないと <main> 全体になり、
+    # 発言者の一覧と画面のボタンの文字が本文に混ざる。
+    voice_paragraphs = re.findall(r'<p[^>]*class="[^"]*(?:voice|page-text)__text[^"]*"[^>]*>(.*?)</p>', page_html, flags=re.I | re.S)
+    # 発言の番号（「42: 」）は本文ではない。印刷のときだけ出る形（鳥取県）と、いつも出る形（新城市）がある。
+    voice_paragraphs = [re.sub(r'<span[^>]*(?:d-print-block|page-text__number)[^>]*>.*?</span>', "", fragment, flags=re.I | re.S) for fragment in voice_paragraphs]
     voice_sections = [html_to_text(fragment) for fragment in voice_paragraphs]
     voice_sections = [section for section in voice_sections if section]
     if voice_sections:
@@ -2627,6 +2684,55 @@ def is_frameset_placeholder(page_html: str) -> bool:
     return any(marker in page_html for marker in _NOFRAMES_MARKERS)
 
 
+# 枠だけの保存ファイルは 450 字ほど、圧縮して 500 バイト前後になる。
+FRAMESET_OUTPUT_MAX_BYTES = 1200
+
+
+def reopen_frameset_outputs(plans: list[dict]) -> int:
+    """枠だけを保存してしまったファイルを「まだ取れていない」に戻す。
+
+    枠を本文として保存しないように直したあとも、その前に保存した分は「もうある」と
+    数えられ、取り直されなかった。宗像市は 655 件のうち 298 日分、6 自治体で 2,600 件
+    余りの会議録が、題名と開催日だけで本文が無いまま検索に出ていた（2026-12-24）。
+    """
+    reopened = 0
+    for plan in plans:
+        existing = plan.get("existing_output")
+        if existing is None:
+            continue
+        try:
+            if existing.stat().st_size > FRAMESET_OUTPUT_MAX_BYTES:
+                continue
+            text = gijiroku_storage.read_text_auto(existing)
+        except OSError:
+            continue
+        if any(marker in text for marker in _NOFRAMES_MARKERS):
+            plan["existing_output"] = None
+            plan["needs_work"] = True
+            reopened += 1
+    return reopened
+
+
+class OtherMeetingError(RuntimeError):
+    """開いた文書が、一覧の開催日と違う日の会議だった。"""
+
+
+def ensure_same_day(section: str, item: MeetingItem, doc_url: str) -> None:
+    """掴んだ本文が別の日の会議なら止める。保存すると「もうある」になり、直らない。
+
+    文書番号が付け替わった直後は、控えた番号で別の会議が返る。次の巡回が一覧から
+    新しい番号を拾うので、ここでは保存しないで取れなかったことにする。
+    """
+    if not document_stamp.document_number(doc_url):
+        return
+    stamp = document_stamp.stamped_date(section)
+    if document_stamp.is_other_day(stamp, item.held_on or "", doc_url):
+        raise OtherMeetingError(
+            f"開いた文書は {stamp} の会議で、一覧の {item.held_on} と違います"
+            f"（文書番号の付け替え）: {doc_url}"
+        )
+
+
 def fetch_meeting_text(request_context, item: MeetingItem, timeout_ms: int) -> tuple[int, str]:
     if not item.doc_urls:
         return 0, ""
@@ -2638,6 +2744,7 @@ def fetch_meeting_text(request_context, item: MeetingItem, timeout_ms: int) -> t
         if download_url:
             text = request_text(request_context, download_url, timeout_ms, referer=doc_url).strip()
             if text:
+                ensure_same_day(text, item, doc_url)
                 sections.append(text)
                 fragment_count += 1
             continue
@@ -2656,6 +2763,7 @@ def fetch_meeting_text(request_context, item: MeetingItem, timeout_ms: int) -> t
             section_lines.append(body_text)
         section_text = "\n".join(section_lines).strip()
         if section_text:
+            ensure_same_day(section_text, item, doc_url)
             sections.append(section_text)
             fragment_count += 1
 
@@ -2885,7 +2993,11 @@ def main() -> int:
         )
 
         index_json.parent.mkdir(parents=True, exist_ok=True)
-        gijiroku_storage.save_meetings_index(index_json, [asdict(item) for item in meeting_items])
+        gijiroku_storage.save_meetings_index(
+            index_json,
+            [asdict(item) for item in meeting_items],
+            explained_drop_count=repeated_item_count(previous_items),
+        )
         # 歩いた行は meetings_index に入ったので、位置だけ残せば足りる。
         gijiroku_storage.clear_list_walk_rows(state_path.parent)
         LIST_WALK_CACHED_ROWS.clear()
@@ -2903,6 +3015,9 @@ def main() -> int:
                 gijiroku_planning.attach_text_output(plan)
                 for plan in gijiroku_planning.build_base_plans(meeting_items, downloads_dir)
             ]
+            reopened = reopen_frameset_outputs(planned_items)
+            if reopened:
+                print(f"[INFO] 枠だけを保存していた会議録を取り直します: {reopened} 件", flush=True)
             previous_missing = gijiroku_planning.previous_missing_count(state)
             planned_items, work_items, missing_count = gijiroku_planning.select_work_items(
                 planned_items,

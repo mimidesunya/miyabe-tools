@@ -45,6 +45,10 @@ USER_AGENT = (
 )
 DEFAULT_DELAY = 0.3
 TIMEOUT = 20
+# 一時的な失敗をやり直す回数と間隔。続けてこの数だけ落ちたら、やり直しをやめる。
+FETCH_ATTEMPTS = 3
+FETCH_RETRY_BASE_SECONDS = 3.0
+FETCH_GIVE_UP_RETRY_AFTER = 5
 # 取得元が送ってこない中間証明書。中身と足し方はファイルの先頭に書いてある。
 EXTRA_INTERMEDIATES = SCRAPER_DIR / "certs" / "extra_intermediates.pem"
 
@@ -140,16 +144,44 @@ def html_to_plain(value: str) -> str:
     return text.strip()
 
 
-def fetch_text(session: requests.Session, url: str, *, referer: str = "") -> str | None:
+def is_transient_fetch_error(exc: BaseException) -> bool:
+    """やり直せば取れる見込みのある失敗か。接続の切断・時間切れ・5xx だけ。"""
+    if isinstance(exc, requests.HTTPError):
+        return exc.response is not None and exc.response.status_code >= 500
+    return isinstance(exc, (requests.ConnectionError, requests.Timeout)) and not isinstance(
+        exc, requests.exceptions.SSLError
+    )
+
+
+def fetch_text(session: requests.Session, url: str, *, referer: str = "", sleep=time.sleep) -> str | None:
+    """1 ページ取る。一時的な失敗はやり直す。
+
+    700〜1,100 件を続けて取るので、接続は途中で 1 回くらい切られる。やり直さずに
+    1 件落とすと自治体ごと失敗になり、次に試すのは 7 日後になる（2026-12-24 に
+    legalcrud の 14 自治体のうち 6 つが、この 1 件で失敗した）。
+    取得元が止まっているときに全件を何度も叩かないよう、続けて落ちている間は
+    やり直さない。
+    """
     headers = {"User-Agent": USER_AGENT}
     if referer:
         headers["Referer"] = referer
-    try:
-        response = session.get(url, headers=headers, timeout=TIMEOUT)
-        response.raise_for_status()
-    except Exception as exc:
-        print(f"[WARN] fetch failed {url}: {exc}", flush=True)
-        return None
+    failed_in_a_row = int(getattr(session, "miyabe_failed_in_a_row", 0))
+    attempts = FETCH_ATTEMPTS if failed_in_a_row < FETCH_GIVE_UP_RETRY_AFTER else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            response = session.get(url, headers=headers, timeout=TIMEOUT)
+            response.raise_for_status()
+            break
+        except Exception as exc:
+            transient = is_transient_fetch_error(exc)
+            if transient and attempt < attempts:
+                sleep(FETCH_RETRY_BASE_SECONDS * attempt)
+                continue
+            print(f"[WARN] fetch failed {url}: {exc}", flush=True)
+            if transient:
+                session.miyabe_failed_in_a_row = failed_in_a_row + 1
+            return None
+    session.miyabe_failed_in_a_row = 0
     if not response.encoding or response.encoding.lower() in {"iso-8859-1", "ascii"}:
         response.encoding = response.apparent_encoding or "utf-8"
     return response.text
