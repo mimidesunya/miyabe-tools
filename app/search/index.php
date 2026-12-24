@@ -137,6 +137,7 @@ $zaiseiKinds = [
     'yosan' => '予算書',
     'kessan' => '決算書',
     'jumin_kansa' => '住民監査請求',
+    'kansa' => '監査結果（定期監査・外部監査など）',
     'toshin' => '審査会の答申',
     'seimu' => '政務活動費',
 ];

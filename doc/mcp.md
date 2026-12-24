@@ -67,7 +67,7 @@ curl -s -X POST http://localhost:8301/mcp -H 'Content-Type: application/json' -H
 
 行政文書の索引・API の作りは [行政文書](gyosei.md) の「全文検索・API・MCP」。
 
-- `search_zaisei_documents`: 全国の自治体の予算書・決算書・住民監査請求・審査会の答申・政務活動費を、頁ごとの文字と題名から探します。自治体・都道府県・種類・年度で絞れ、当たった頁の番号と抜粋を返します（`/api/zaisei-search.php`、索引は `miyabe-zaisei-current`）
+- `search_zaisei_documents`: 全国の自治体の予算書・決算書・住民監査請求・ほかの監査の結果・審査会の答申・政務活動費を、頁ごとの文字と題名から探します。自治体・都道府県・種類・年度で絞れ、当たった頁の番号と抜粋を返します（`/api/zaisei-search.php`、索引は `miyabe-zaisei-current`）
 - `get_zaisei_document`: その文書 1 つの題名・原本の URL と、頁の文字を〔N頁〕（Excel・Word などは〔区切りN〕）の印つきで返します（`/api/zaisei-document.php`）
 
 索引・API の作りは [自治体の予算書・決算書など](municipal-docs.md) の「全文検索・API・MCP」。

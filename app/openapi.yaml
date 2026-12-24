@@ -1067,7 +1067,7 @@ paths:
     get:
       operationId: searchZaiseiDocuments
       summary: 予算書・決算書・住民監査請求・審査会の答申・政務活動費の全文検索
-      description: 全国の自治体がサイトで公開している予算書・決算書・住民監査請求とその結果・情報公開などの審査会の答申・政務活動費の文書を、頁ごとの文字と題名・見出し・自治体の名前から探します。1 つの文書で頁がいくつ当たっても 1 件で、当たった頁の番号と抜粋を 3 つまで返します。抜粋の [[[ ]]] は当たった語の印です。画像だけでまだ文字にしていない文書と、政務活動費の領収書の束は、題名だけで当たります（has_text が false）。q を省くと、自治体 1 つの文書を年度の新しい順に並べます。
+      description: 全国の自治体がサイトで公開している予算書・決算書・住民監査請求とその結果・そのほかの監査の結果・情報公開などの審査会の答申・政務活動費の文書を、頁ごとの文字と題名・見出し・自治体の名前から探します。1 つの文書で頁がいくつ当たっても 1 件で、当たった頁の番号と抜粋を 3 つまで返します。抜粋の [[[ ]]] は当たった語の印です。画像だけでまだ文字にしていない文書と、政務活動費の領収書の束は、題名だけで当たります（has_text が false）。q を省くと、自治体 1 つの文書を年度の新しい順に並べます。
       parameters:
       - name: q
         in: query
@@ -1108,13 +1108,14 @@ paths:
       - name: kind
         in: query
         required: false
-        description: 文書の種類。yosan（予算書）・kessan（決算書）・jumin_kansa（住民監査請求）・toshin（審査会の答申）・seimu（政務活動費）。
+        description: 文書の種類。yosan（予算書）・kessan（決算書）・jumin_kansa（住民監査請求）・kansa（定期監査・外部監査など、ほかの監査の結果）・toshin（審査会の答申）・seimu（政務活動費）。
         schema:
           type: string
           enum:
           - yosan
           - kessan
           - jumin_kansa
+          - kansa
           - toshin
           - seimu
       - name: fiscal_year

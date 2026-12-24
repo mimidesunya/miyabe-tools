@@ -61,6 +61,7 @@ KIND_LABELS = {
     "yosan": "予算書",
     "kessan": "決算書",
     "jumin_kansa": "住民監査請求",
+    "kansa": "監査結果",
     "toshin": "審査会の答申",
     "seimu": "政務活動費",
 }
@@ -126,7 +127,80 @@ def clean_label(value: object) -> str:
     """題名・見出しから、HTML の実体参照と「別ウィンドウで開きます」の類を外す。"""
     text = html.unescape(str(value or "")).replace("\xa0", " ")
     text = re.sub(r"[（(\[［][^（()）\[\]［］]*(?:別ウ[ィイ]ンドウ|新しいウ[ィイ]ンドウ|新規ウ[ィイ]ンドウ)[^（()）\[\]［］]*[）)\]］]", " ", text)
+    text = re.sub(r"(?:別|新しい|新規)ウ[ィイ]ンドウで(?:開きます|開く|表示します|表示)。?", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+# 「2021年度以降実施分」「平成20年度から」の年度は、その文書の年度ではない。
+# 「2011~2020年度実施分」の後ろの年度も同じ。
+RANGE_MARK = r"(?:から|より|[～〜~\-－―ー–])"
+YEAR_RANGE = rf"(?:以降|以後|以前|まで|{RANGE_MARK})"
+DATE = re.compile(r"(?:(20\d\d|19\d\d)|(令和|平成)\s*([元\d０-９]{1,2}))\s*年\s*([\d０-９]{1,2})\s*月\s*[\d０-９]{1,2}\s*日")
+ERA_BASE = {"令和": 2018, "平成": 1988}
+
+
+def year_of_date(text: str) -> tuple[int | None, str]:
+    """「令和8年2月2日」の入る年度（1〜3 月は前の年度）。日付が無ければ (None, "")。"""
+    found = DATE.search(text)
+    if not found:
+        return None, ""
+    western, era, number, month = found.groups()
+    year = int(western) if western else ERA_BASE[era] + (1 if number == "元" else int(number))
+    year -= int(month) <= 3
+    if western:
+        return year, f"{year}年度"
+    if year <= ERA_BASE[era]:  # 平成 31 年より後の 令和元年 1〜3 月は無い。平成元年 1〜3 月は昭和 63 年度
+        return year, f"{year}年度"
+    count = year - ERA_BASE[era]
+    return year, f"{era}{'元' if count == 1 else count}年度"
+
+
+def year_of(entry: dict) -> tuple[int | None, str]:
+    """文書の年度と、その書き方。取得器の付けた年度が当てにならないときは、題名の日付から出す。
+
+    当てにならないのは、掲載ページの「2021年度以降実施分」から読んだものと、どこにも「年度」と書いていないもの
+    （日付の年をそのまま採っていて、1〜3 月の文書が 1 年ずれる）。manifest は直さない。
+    """
+    year, label = entry.get("fiscal_year"), clean_label(entry.get("year_label"))
+    title = clean_label(entry.get("title"))
+    around = [clean_label(entry.get("heading")), clean_label(entry.get("page_title"))]
+    if "年度" in title:
+        return (year if isinstance(year, int) else None), label
+    bare = re.sub(r"\s+", "", label)
+    ranged = bool(bare) and any(
+        re.search(rf"{re.escape(bare)}{YEAR_RANGE}|(?:[\d０-９元]|年度?){RANGE_MARK}{re.escape(bare)}", re.sub(r"\s+", "", text)) for text in around)
+    if ranged or not any("年度" in text for text in around):
+        dated, dated_label = year_of_date(title)
+        if dated:
+            return dated, dated_label
+        if ranged:
+            return None, ""
+    return (year if isinstance(year, int) else None), label
+
+
+# 取得器は、監査の頁にあるものを全部 `jumin_kansa` で集める。2026-12-24 に数えると、12,516 件のうち 4,200 件は
+# 定期監査・外部監査などの結果で、監査と関係の無い文書（職員の採用案内など）も少しあった。索引に入れるときに分ける。
+CITIZEN_AUDIT = re.compile("住民監査|職員措置|措置請求")
+OTHER_AUDIT = re.compile("定期監査|行政監査|外部監査|財政援助|出資団体|例月|随時監査|工事監査|財務監査|決算審査|出納検査|監査計画|審査意見")
+
+
+def kind_of(entry: dict, head: str) -> str:
+    """索引での種類。住民監査請求のほかの監査は `kansa`。監査の文書と言える手がかりが無ければ空文字（入れない）。
+
+    `head` は本文の頭。題と見出しを先に見て、決まらなければ掲載ページの題、本文の順に見る。
+    """
+    kind = str(entry.get("kind") or "")
+    if kind != "jumin_kansa":
+        return kind
+    named = f"{clean_label(entry.get('title'))} {clean_label(entry.get('heading'))}"
+    for text in (named, clean_label(entry.get("page_title")), re.sub(r"\s+", "", head)):
+        if CITIZEN_AUDIT.search(text):
+            return "jumin_kansa"
+        if OTHER_AUDIT.search(text):
+            return "kansa"
+    clues = " ".join((named, str(entry.get("page_title") or ""), head))
+    links = f"{entry.get('source_url') or ''} {entry.get('page_url') or ''}".lower()
+    return "kansa" if re.search("監査|措置", clues) or "kansa" in links else ""
 
 
 def is_receipts(entry: dict) -> bool:
@@ -217,18 +291,34 @@ def document_revision(work_dir: Path, entry: dict) -> str:
 def place_of(slug: str, manifest: dict, master: dict[str, dict[str, str]]) -> dict[str, str]:
     code = str(manifest.get("jis_code") or slug.split("-")[0])
     row = master.get(code, {})
-    return {"slug": slug, "code": code, "pref_code": code[:2], "pref_name": str(row.get("pref_name") or ""),
-            "municipality_name": str(manifest.get("name") or row.get("name") or slug)}
+    pref_name = str(row.get("pref_name") or "")
+    name = clean_label(manifest.get("name")) or str(row.get("name") or slug)
+    # manifest の名前は「福岡県 桂川町」の形。県名は別の欄にあるので外す（都道府県そのものは「愛媛県」のまま）。
+    if pref_name and name.startswith(pref_name) and name != pref_name:
+        name = name[len(pref_name):].strip()
+    return {"slug": slug, "code": code, "pref_code": code[:2], "pref_name": pref_name, "municipality_name": name}
 
 
 def build_documents(work_dir: Path, doc_id: str, entry: dict, place: dict[str, str], rev: str) -> list[tuple[str, dict]]:
-    """文書 1 つを、索引の文書（_id と中身。分かち書きの前）の並びにする。"""
-    title = clean_label(entry.get("title")) or KIND_LABELS.get(str(entry.get("kind")), "文書")
+    """文書 1 つを、索引の文書（_id と中身。分かち書きの前）の並びにする。監査の頁にあった無関係の文書は空。"""
+    parts: list[tuple[int, str]] = []
+    unit = "page"
+    status = "receipts" if is_receipts(entry) else str(entry.get("text_status") or "unreadable")
+    path = text_path(work_dir, entry)
+    if path is not None:
+        try:
+            unit, parts = body_parts(entry, gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace"))
+        except (OSError, EOFError):
+            parts = []
+        if not parts:
+            status = "unreadable"
+    kind = kind_of(entry, "\n".join(body for _, body in parts[:3])[:3000])
+    if not kind:
+        return []
+    title = clean_label(entry.get("title")) or KIND_LABELS.get(kind, "文書")
     heading = clean_label(entry.get("heading"))
     page_title = clean_label(entry.get("page_title"))
-    year_label = clean_label(entry.get("year_label"))
-    kind = str(entry.get("kind") or "")
-    year = entry.get("fiscal_year")
+    year, year_label = year_of(entry)
     names = [place["pref_name"], place["municipality_name"], year_label, KIND_LABELS.get(kind, ""), heading, page_title]
     base: dict[str, Any] = {
         "doc_key": f"zaisei:{place['slug']}:{doc_id}",
@@ -251,17 +341,6 @@ def build_documents(work_dir: Path, doc_id: str, entry: dict, place: dict[str, s
         base["fiscal_year"] = year
     if entry.get("missing_since"):
         base["missing_since"] = str(entry["missing_since"])[:10]
-    parts: list[tuple[int, str]] = []
-    unit = "page"
-    status = "receipts" if is_receipts(entry) else str(entry.get("text_status") or "unreadable")
-    path = text_path(work_dir, entry)
-    if path is not None:
-        try:
-            unit, parts = body_parts(entry, gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace"))
-        except (OSError, EOFError):
-            parts = []
-        if not parts:
-            status = "unreadable"
     if not parts:
         return [(f"{base['doc_key']}:0", {**base, "text_status": status, "unit": "none", "page": 0, "parts": 1,
                                           "body": "", "body_length": 0})]
@@ -274,6 +353,8 @@ def document_lines(job: tuple[str, str, dict, dict, str, str]) -> list[tuple[byt
     """（別のプロセスで）文書 1 つを読み、分かち書きして _bulk の行にする。"""
     index, work_dir, entry, place, doc_id, rev = job
     built = build_documents(Path(work_dir), doc_id, entry, place, rev)
+    if not built:
+        return []
     title_terms = terms_text(f"{built[0][1]['title']}\n{built[0][1]['label']}")
     lines = []
     for key, doc in built:

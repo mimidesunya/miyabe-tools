@@ -182,6 +182,52 @@ def test_spaced_out_headings_are_joined():
         "令和７年度\n歳入歳出予算書\n款 1 市税 1 2 3\n目 本年度 前年度")
 
 
+def test_year_is_not_taken_from_a_range_of_years():
+    since = "財務定期監査・行政監査結果報告（2021年度以降実施分）"
+    entry = {"title": "監査結果報告：2024年3月21日", "heading": "福祉局", "page_title": since,
+             "fiscal_year": 2021, "year_label": "2021年度"}
+    assert zs.year_of(entry) == (2023, "2023年度")
+    assert zs.year_of({**entry, "title": "監査結果報告"}) == (None, "")
+    until = {**entry, "title": "結果通知：却下、2010年8月20日", "page_title": "財務定期監査結果報告（2001~2010年度実施分）",
+             "fiscal_year": 2010, "year_label": "2010年度"}
+    assert zs.year_of(until) == (2010, "2010年度")
+    assert zs.year_of({**until, "title": "2006年4月4日"}) == (2006, "2006年度")
+    assert zs.year_of({**until, "title": "本文"}) == (None, "")
+    assert zs.year_of({**entry, "title": "2021年度 監査結果報告"}) == (2021, "2021年度")
+    # 見出しに年度があれば、題名の日付より見出しを採る。
+    dated = {"title": "公表第1号（令和8年2月2日）", "heading": "令和7年度", "page_title": "", "fiscal_year": 2025, "year_label": "令和7年度"}
+    assert zs.year_of(dated) == (2025, "令和7年度")
+    # どこにも「年度」が無ければ、日付の入る年度にする。
+    assert zs.year_of({**dated, "heading": "", "fiscal_year": 2026, "year_label": "令和8年度"}) == (2025, "令和7年度")
+    assert zs.year_of({**dated, "title": "令和2年3月30日", "heading": ""}) == (2019, "令和元年度")
+    assert zs.year_of({**dated, "title": "令和元年5月10日", "heading": ""}) == (2019, "令和元年度")
+
+
+def test_prefecture_is_not_repeated_in_the_municipality_name():
+    master = {"40421": {"pref_name": "福岡県", "name": "桂川町"}, "38000": {"pref_name": "愛媛県", "name": "愛媛県"}}
+    name = lambda slug, value: zs.place_of(slug, {"name": value}, master)["municipality_name"]
+    assert name("40421-keisen-cho", "福岡県 桂川町") == "桂川町"
+    assert name("40421-keisen-cho", "桂川町") == "桂川町"
+    assert name("38000-ehime-ken", "愛媛県") == "愛媛県"
+
+
+def test_audits_are_told_apart():
+    audit = {"kind": "jumin_kansa", "title": "監査結果報告", "heading": "", "page_title": "", "source_url": "https://example.jp/a.pdf"}
+    assert zs.kind_of({**audit, "title": "結果通知：却下", "heading": "職員措置請求"}, "") == "jumin_kansa"
+    assert zs.kind_of({**audit, "page_title": "定期監査結果"}, "") == "kansa"
+    # 題で決まらなければ本文を見る。
+    assert zs.kind_of(audit, "第1 請求の受付\n住民 監査 請求書") == "jumin_kansa"
+    assert zs.kind_of(audit, "監査の概要") == "kansa"
+    unrelated = {**audit, "title": "職員採用試験の案内"}
+    assert zs.kind_of(unrelated, "受験の申し込み") == ""
+    assert zs.kind_of({**unrelated, "kind": "yosan"}, "") == "yosan"
+
+
+def test_new_window_notes_are_removed():
+    assert zs.clean_label("令和7年度 予算案について別ウィンドウで開く") == "令和7年度 予算案について"
+    assert zs.clean_label("予算書（PDF：1MB）（別ウインドウで開きます）") == "予算書（PDF：1MB）"
+
+
 def test_sections_and_header():
     body = "\n".join(f"{number}行目" for number in range(2000))
     parts = zs.sections(body, 1000)

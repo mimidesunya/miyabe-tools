@@ -3,6 +3,8 @@ Disallow: /api/
 Disallow: /boards/
 Disallow: /canvass/
 Disallow: /groups/
+# 予算書などの文書の頁は数百万ある。原本は自治体のサイトにあるので、検索エンジンには載せない（入口の /zaisei/ は載せる）。
+Disallow: /zaisei/?doc=
 # 画面内の検索結果は語の組み合わせだけ URL が増える。中身は同じなので辿らせない。
 Disallow: /*?*q=
 Disallow: /*&q=

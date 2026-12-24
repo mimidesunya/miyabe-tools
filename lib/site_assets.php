@@ -265,6 +265,7 @@ function site_render_footer(): string
         . '<a href="/notes/">調査メモ</a>'
         . '<a href="/gikai-live/">議会中継の要約</a>'
         . '<a href="/un/">国連の人権文書</a>'
+        . '<a href="/zaisei/">自治体の予算・決算など</a>'
         . '<a href="/support/">お問い合わせ</a>'
         . '<a href="/terms/">利用規約</a>'
         . '<a href="/privacy/">プライバシー</a>'

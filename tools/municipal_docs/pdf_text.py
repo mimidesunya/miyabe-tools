@@ -23,13 +23,15 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from document_crawl import extract_pdf_pages, tidy_text  # noqa: E402
 
 # 読み方の版。変えたら `reread_pdf_text.py` が読み直す。
-READER = "pdfium-1"
+READER = "pdfium-2"
 # 日本語の公文書に出てくる字（かな・漢字・全角・ASCII・句読点・罫線や丸数字などの記号）。
 READABLE = re.compile(
     "[\u0021-\u007e\u00a5\u00b1\u00b7\u00d7\u00f7\u2010-\u203b\u2100-\u22ff\u2460-\u266f\u2f00-\u30ff"
     "\u3200-\u33ff\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 JAPANESE = re.compile("[\u3040-\u30ff\u4e00-\u9fff\uff10-\uff9f]")
 PUNCTUATION = re.compile(r"[!-/:-@\[-`{-~]")
+# 公文書の表や英文にはめったに出ない ASCII の記号（桁区切り・小数点・かっこ・％・＋－・斜線・コロンは除く）。
+ODD_SYMBOLS = re.compile(r"[!\"#$&'*;<=>?@\[\\\]^_`{|}~]")
 # 文字の代わりに字形の名前が出たもの（/edGj0・/g12 など）。
 GLYPH_NAMES = re.compile(r"(?:/[A-Za-z]{1,4}\d{1,5}(?=[/\s]|$)){1,}")
 CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -68,7 +70,12 @@ def is_garbled(text: str) -> bool:
     if len(READABLE.findall(squeezed)) < MIN_READABLE * len(squeezed):
         return True
     # 「!""#$%&'( %)*+」のように、番号が ASCII の記号に化けた頁。数字の表は数字が半分を超えるので当たらない。
-    return JAPANESE.search(squeezed) is None and len(PUNCTUATION.findall(squeezed)) > 0.6 * len(squeezed)
+    japanese = len(JAPANESE.findall(squeezed))
+    if japanese == 0 and len(PUNCTUATION.findall(squeezed)) > 0.6 * len(squeezed):
+        return True
+    # 「&JKL4MMMM ,O1N,""""(@(PQ&」のように、番号が英字と記号に化けた頁（魚沼市）。抜き取りの 8 万頁では、
+    # 日本語が 5% に満たず変わった記号が 1 割を超える頁は全部これで、英文と数字の表は 1 つも無かった。
+    return japanese < 0.05 * len(squeezed) and len(ODD_SYMBOLS.findall(squeezed)) > 0.1 * len(squeezed)
 
 
 def clean_page(text: str) -> str:
