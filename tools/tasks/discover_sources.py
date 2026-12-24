@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """取得元 URL が空の自治体を、少しずつ自動で探索して埋める。
 
-会議録では、登録した入口が死んだ（前は取れていたのに会議候補 0 件が続く）
-自治体も探し直す。見つかった入口は、登録簿の URL がその死んだ入口のままの
+登録した入口が死んだ自治体も探し直す。会議録は、前は取れていたのに会議候補 0 件が
+続くもの。例規は、走査を始めても取り切れない日が続き、入口のサーバーの名前が引けないか
+404 になっているもの（2026-12-24、joureikun.jp が legalcrud.com へ移り、14 自治体が
+10 月から止まっていた）。見つかった入口は、登録簿の URL がその死んだ入口のままの
 間だけ重ねる（`discovered_sources.apply_to_row`）。
 
 登録簿に URL が無い自治体は `crawl_status=unresolved` で、巡回のキューに
@@ -26,8 +28,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import socket
 import sys
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(WORKSPACE_ROOT))
@@ -45,6 +51,10 @@ REGISTRY = {
 # 1 回の実行で探索する自治体数。相手のサイトを 1 自治体あたり十数ページ
 # 開くので、まとめて回さない。
 DEFAULT_LIMIT = 20
+# 例規の走査を始めても取り切れない日がこれだけ続いたら、入口が生きているかを見る。
+REIKI_STALL_DAYS = 14
+# 名前が引けないのがこちらの回線のせいでないかを見る相手。
+CONTROL_HOST = "www.digital.go.jp"
 
 
 def load_rows(task_name: str) -> list[dict]:
@@ -77,8 +87,10 @@ def dead_entries(task_name: str) -> dict[str, str]:
     （`gijiroku_storage.entry_looks_dead`）。取得元がサイトを作り直した形で、
     URL が空ではないので `unresolved_codes` には入らず、誰も探し直さなかった
     （美深町・興部町・えりも町など、2026-10-08 に 6 自治体）。
-    例規は 0 件を記録していないので対象外。
+    例規は 0 件を記録していないので、走査の記録と入口の応答で見る（`dead_reiki_entries`）。
     """
+    if task_name == "reiki":
+        return dead_reiki_entries()
     if task_name != "gijiroku":
         return {}
     import gijiroku_storage
@@ -91,6 +103,59 @@ def dead_entries(task_name: str) -> dict[str, str]:
         code = str(target.get("code") or "").strip()
         url = str(target.get("source_url") or "").strip()
         if code and url:
+            entries[code] = url
+    return entries
+
+
+def host_resolves(host: str) -> bool:
+    try:
+        socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    return True
+
+
+def entry_is_gone(url: str) -> bool:
+    """入口のサーバーの名前が引けないか、404・410 か。混雑・遮断・時間切れは「死んだ」に数えない。"""
+    host = urlsplit(url).hostname or ""
+    if not host:
+        return False
+    if not host_resolves(host):
+        return host_resolves(CONTROL_HOST)
+    import requests
+
+    try:
+        with requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; miyabe-tools/1.0)"},
+                          timeout=15, stream=True) as response:
+            return response.status_code in (404, 410)
+    except requests.RequestException:
+        return False
+
+
+def stalled_days(coverage: dict) -> int:
+    """最後に取り切ってから、まだ取り切れずに走査を始め続けている日数。取り切れていれば 0。"""
+    try:
+        finished = datetime.strptime(str(coverage.get("observed_at", "")), "%Y%m%d_%H%M%S")
+        started = datetime.strptime(str(coverage.get("walk_started_at", "")), "%Y%m%d_%H%M%S")
+    except ValueError:
+        return 0
+    return max(0, (started - finished).days)
+
+
+def dead_reiki_entries() -> dict[str, str]:
+    import reiki_targets
+
+    entries: dict[str, str] = {}
+    for target in reiki_targets.iter_reiki_targets():
+        try:
+            coverage = json.loads((Path(target["work_root"]) / "source_coverage.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(coverage, dict) or stalled_days(coverage) < REIKI_STALL_DAYS:
+            continue
+        code = str(target.get("code") or "").strip()
+        url = str(target.get("source_url") or "").strip()
+        if code and url and entry_is_gone(url):
             entries[code] = url
     return entries
 

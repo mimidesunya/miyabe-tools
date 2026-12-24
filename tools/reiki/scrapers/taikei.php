@@ -411,6 +411,22 @@ function main(array $argv): void
         taikei_newest_document_date($manifests),
         taikei_newest_document_date($existingManifest)
     );
+    // 取り切れた走査で目録から消えた例規は、前回の写しを印を付けて残し、目録に
+    // 残っている分だけを新しくする。
+    $withdrawnCount = 0;
+    if ($walkComplete && !$catalogRegressed) {
+        $withdrawn = taikei_withdrawn_entries($existingManifest, $manifests, $largeDrop, gmdate('c'));
+        if ($withdrawn !== []) {
+            $withdrawnCount = count($withdrawn);
+            $manifests = array_merge($manifests, $withdrawn);
+            usort($manifests, static fn(array $a, array $b): int => strcmp(
+                (string)($a['source_file'] ?? ''),
+                (string)($b['source_file'] ?? '')
+            ));
+            $largeDrop = false;
+            echo "[INFO] kept {$withdrawnCount} documents the source no longer lists\n";
+        }
+    }
     $manifestWritten = true;
     if ($catalogRegressed) {
         $manifestWritten = false;
@@ -461,6 +477,8 @@ function main(array $argv): void
         // 取り損ねではないので failed に数えない。前回取れた本文があれば残す。
         'source_missing' => count($sourceMissing),
         'source_missing_urls' => array_slice($sourceMissing, 0, 50),
+        // 目録から消えたので、前回の写しを残している分。
+        'withdrawn' => $withdrawnCount,
         'manifest_shrunk' => !$manifestWritten,
         'manifest_previous' => $previousManifestCount,
         'catalog_regressed' => $catalogRegressed,
@@ -1051,6 +1069,19 @@ function build_fetch_response(string|false $body, int $status, array $responseHe
     ];
 }
 
+/**
+ * HTTP/2 の決まりに合わない応答で落ちたか。
+ *
+ * 今治市の配信元は、頁によって HTTP/2 で書けないヘッダを付けて返す。本文は 200 で
+ * 届いているのに毎回 27 件が落ち、件数が前回より減ったとみなされて、残りの 837 件の
+ * 更新も反映されていなかった。HTTP/1.1 なら同じ頁を読める。
+ */
+function is_http2_protocol_error(string $error): bool
+{
+    return stripos($error, 'Invalid HTTP header field was received') !== false
+        || preg_match('/HTTP\/2 (?:stream|framing)/i', $error) === 1;
+}
+
 function curl_fetch(string $url, bool $verifySsl, array $requestHeaders = []): array
 {
     $ch = curl_init($url);
@@ -1085,6 +1116,11 @@ function curl_fetch(string $url, bool $verifySsl, array $requestHeaders = []): a
         CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
     ]);
     $body = curl_exec($ch);
+    if ($body === false && is_http2_protocol_error(curl_error($ch))) {
+        curl_setopt($ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+        $responseHeaders = [];
+        $body = curl_exec($ch);
+    }
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $error = curl_error($ch);
     curl_close($ch);
@@ -2171,6 +2207,56 @@ function taikei_keep_previous_entry(
 }
 
 /**
+ * 取得元が目録から外した例規のうち、前回の写しを残すものを返す。
+ *
+ * 大船渡市と香美町は、公開の例規集から要綱・規程を 222 件・272 件まとめて外した
+ * （2026-11、本文も 404）。2 割を超える減りは走査の不調と区別するために正本を
+ * 置き換えないので、残っている条例・規則の更新まで止まっていた。
+ *
+ * - 2 割を超えて減ったときは、消えた分をすべて残す。
+ * - 一度印を付けた分は、その後の減り方によらず残す。
+ * - 題名・制定日・番号が同じものが今回の目録にあれば、URL の形式が変わっただけ
+ *   なので残さない（同じ例規が 2 件ずつ並ぶ）。
+ * - 今回が前回の 2 割を切るなら崩れた走査と見て、何も残さない（正本を守る側に倒す）。
+ */
+function taikei_withdrawn_entries(array $previous, array $current, bool $largeDrop, string $now): array
+{
+    if ($current === [] || count($current) < count($previous) * 0.2) {
+        return [];
+    }
+    $identity = static fn(array $entry): string => implode('|', array_map(
+        static fn(string $key): string => preg_replace('/\s+/u', '', (string)($entry[$key] ?? '')) ?? '',
+        ['title', 'enactment_date', 'number']
+    ));
+    $listedFiles = [];
+    $listedDocuments = [];
+    foreach ($current as $entry) {
+        $listedFiles[(string)($entry['source_file'] ?? '')] = true;
+        $listedDocuments[$identity($entry)] = true;
+    }
+
+    $kept = [];
+    foreach ($previous as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        $marked = (string)($entry['source_withdrawn_at'] ?? '') !== '';
+        if (!$marked && !$largeDrop) {
+            continue;
+        }
+        $file = (string)($entry['source_file'] ?? '');
+        if ($file === '' || isset($listedFiles[$file]) || isset($listedDocuments[$identity($entry)])) {
+            continue;
+        }
+        if (!$marked) {
+            $entry['source_withdrawn_at'] = $now;
+        }
+        $kept[] = $entry;
+    }
+    return $kept;
+}
+
+/**
  * 目録の版（内容現在）が、前回より半年を超えて古くなったか。
  *
  * 更新の遅れや日付の打ち直しは数週間の範囲に収まる。それより古い版が出てきたら、
@@ -2583,6 +2669,8 @@ function assign_work_mode(array &$plans, bool $force, bool $checkUpdates, ?bool 
 function merge_manifest_record(array $manifestRecord, array $crawlRecord, string $sourceFile): array
 {
     $merged = $manifestRecord;
+    // 目録に載っているので、外された印は消す。
+    unset($merged['source_withdrawn_at']);
     $merged['code'] = (string)($crawlRecord['code'] ?? $merged['code'] ?? '');
     $merged['title'] = trim((string)($merged['title'] ?? '')) !== ''
         ? (string)$merged['title']
