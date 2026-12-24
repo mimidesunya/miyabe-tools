@@ -128,6 +128,9 @@ class FakeSource:
     あとの本文を全部 429 にする。too_many_searches は 429 を返す検索の回目、
     too_many_logins は 429 で入口が開けない回目（0 なら毎回）。
     retry_after は 429 に付ける Retry-After の値（None なら付けない）。
+
+    メンテナンス: maintenance_from_body / _search / _login は、その回目（1 始まり）の
+    本文・検索・入口から先を、ぜんぶメンテナンスの断りにする。
     """
 
     def __init__(
@@ -144,6 +147,9 @@ class FakeSource:
         too_many_searches=(),
         too_many_logins=(),
         retry_after=None,
+        maintenance_from_body=0,
+        maintenance_from_search=0,
+        maintenance_from_login=0,
     ) -> None:
         self.rows = []
         for n in range(1, count + 1):
@@ -176,6 +182,10 @@ class FakeSource:
         self.too_many_logins = set(too_many_logins)
         self.retry_after = retry_after
         self.rate_limited = 0
+        self.maintenance_from_body = maintenance_from_body
+        self.maintenance_from_search = maintenance_from_search
+        self.maintenance_from_login = maintenance_from_login
+        self.in_maintenance = False
 
     def rate_limits(self, title: str) -> bool:
         """この本文の開き方に 429 を返すか。"""
@@ -199,6 +209,11 @@ class FakeSource:
 
 # 本番の WARN に出ていた 429 の画面の文面。
 TOO_MANY_TEXT = "429 Too Many Requests Too Many Requests"
+# 2026-12-25 の夜中に legal-square の全体が 503 で返していた頁の文面。
+MAINTENANCE_TEXT = (
+    "現在メンテナンス中です。\nご迷惑をおかけいたしますが、しばらく時間をおきまして、"
+    "再度アクセスをお願いいたします。\nsrb.legal-square.com"
+)
 
 
 class FakeResponse:
@@ -209,7 +224,8 @@ class FakeResponse:
 
 
 class FakePopup:
-    def __init__(self, title: str, error: bool, too_many: bool = False) -> None:
+    def __init__(self, title: str, error: bool, too_many: bool = False, maintenance: bool = False) -> None:
+        self.maintenance = maintenance
         self.title = title
         self.error = error
         self.too_many = too_many
@@ -225,7 +241,7 @@ class FakePopup:
         pass
 
     def eval_on_selector_all(self, selector, script):
-        return [] if self.error or self.too_many else [f"<p>{self.title}の本文</p>"]
+        return [] if self.error or self.too_many or self.maintenance else [f"<p>{self.title}の本文</p>"]
 
     def query_selector(self, selector):
         return object() if self.error and selector == "body#ERROR" else None
@@ -235,6 +251,8 @@ class FakePopup:
             return {"id": "ERROR", "text": ERROR_PAGE_TEXT}
         if self.too_many:
             return {"id": "", "text": TOO_MANY_TEXT}
+        if self.maintenance:
+            return {"id": "", "text": MAINTENANCE_TEXT}
         return {"id": "", "text": self.title}
 
     def inner_text(self, selector) -> str:
@@ -253,6 +271,11 @@ class FakeAnchor:
         source = self.page.source
         title = self.row["title"]
         source.opened.append(title)
+        if source.maintenance_from_body and len(source.opened) >= source.maintenance_from_body:
+            source.in_maintenance = True
+        if source.in_maintenance:
+            self.page.popup = FakePopup(title, False, maintenance=True)
+            return
         error = not self.page.alive
         if title in source.always_broken or title in source.break_once:
             source.break_once.discard(title)
@@ -304,6 +327,8 @@ class FakePage:
         self.results = list(source.rows)
         self.pending = None
         self.stamped = False
+        # 入口がメンテナンスの断りだった画面か。
+        self.broken = False
         # コンテキストの on("response") に登録された受け手。
         self.response_handlers = []
 
@@ -344,6 +369,12 @@ class FakePage:
 
     def goto(self, url, **kwargs) -> None:
         self.source.logins += 1
+        if self.source.maintenance_from_login and self.source.logins >= self.source.maintenance_from_login:
+            self.source.in_maintenance = True
+        self.broken = self.source.in_maintenance
+        if self.broken:
+            # 503 でも中身があるので、画面遷移そのものは成功する。
+            return
         if self.source.logins in self.source.too_many_logins or 0 in self.source.too_many_logins:
             self.respond_too_many()
             raise PlaywrightError("net::ERR_HTTP_RESPONSE_CODE_FAILURE (429)")
@@ -353,8 +384,14 @@ class FakePage:
 
     def click(self, selector, **kwargs) -> None:
         source = self.source
+        if self.broken:
+            raise PlaywrightTimeoutError(f"{selector} が無い")
         if selector == "#searchDetail" and self.alive:
             source.searches += 1
+            if source.maintenance_from_search and source.searches >= source.maintenance_from_search:
+                source.in_maintenance = True
+            if source.in_maintenance:
+                raise PlaywrightTimeoutError("検索の応答が無い")
             if source.expire_on_search and source.searches == source.expire_on_search:
                 self.alive = False
             if source.searches in source.too_many_searches:
@@ -406,6 +443,8 @@ class FakePage:
             return None
         if script == legal_square.DATE_ERROR_EVAL:
             return False
+        if script == legal_square.SOURCE_ERROR_EVAL:
+            return {"id": "", "text": MAINTENANCE_TEXT if self.broken else "例規検索"}
         return None
 
     def expect_popup(self, **kwargs):

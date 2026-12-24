@@ -57,6 +57,16 @@ def is_rate_limited_text(text: str) -> bool:
     return bool(_TOO_MANY_RE.search(str(text or "")))
 
 
+def is_maintenance_text(text: str) -> bool:
+    """画面の文面が、取得元のメンテナンスの断りか。
+
+    legal-square は「現在メンテナンス中です。ご迷惑をおかけいたしますが…」だけの頁を 503 で返す。
+    例規の本文や、入口に載る予告を取り違えないよう、短い頁だけを見る。
+    """
+    shown = str(text or "").strip()
+    return len(shown) <= 300 and "メンテナンス中" in shown
+
+
 def parse_retry_after(value: object, *, now: float | None = None) -> float | None:
     """``Retry-After`` を秒数にする。読めなければ None。
 
@@ -141,10 +151,25 @@ def remember_host_rate_limit(host: str, path: Path, *, now: float | None = None)
 class RateLimitDeferred(Exception):
     """取得元が言う待ちを、この実行では待ちきれない。失敗ではなく後で取り直す。"""
 
+    cause = "rate_limit"
+
     def __init__(self, reason: str, *, retry_after: float | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
         self.retry_after = retry_after
+
+
+class SourceInMaintenance(RateLimitDeferred):
+    """取得元がメンテナンス中。待っても開かないので、すぐ止めて後で取り直す。
+
+    2026-12-25 の夜中、legal-square の全体がメンテナンスに入り、宮古島市の走査が分類ごとに
+    時間切れと入り直しを 3 時間半くり返して、同じ取得元の 46 自治体を待たせた。
+    """
+
+    cause = "maintenance"
+
+    def __init__(self) -> None:
+        super().__init__("取得元がメンテナンス中だった")
 
 
 class Pacer:

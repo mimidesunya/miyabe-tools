@@ -121,7 +121,7 @@ def effective_coverage_complete(payload: dict | None) -> bool:
 
 
 def rate_limit_deferral(payload: dict | None) -> dict | None:
-    """直近の走査を、取得元の取りすぎの制限（HTTP 429）で途中で止めたなら、その記録。
+    """直近の走査を、取得元の取りすぎの制限（HTTP 429）かメンテナンスで途中で止めたなら、その記録。
 
     止めた走査は失敗ではなく「後で取り直す」。記録の retry_at（epoch 秒）より
     後に取り直す。止めたあとに歩き直しを始めた（終わっていない）なら、もう

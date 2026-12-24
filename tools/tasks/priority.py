@@ -653,7 +653,7 @@ def reiki_coverage_progress(target: dict[str, Any]) -> tuple[int, int]:
 
 
 def reiki_rate_limit_deferral(target: dict[str, Any], *, now: float | None = None) -> tuple[bool, str]:
-    """例規の直近の走査を、取得元の取りすぎの制限（HTTP 429）で途中で止めたか。
+    """例規の直近の走査を、取得元の取りすぎの制限（HTTP 429）かメンテナンスで途中で止めたか。
 
     止めた走査は失敗ではなく「後で取り直す」（legal_square.py）。取得元が
     求めた待ち（記録の retry_at、epoch 秒）までは待たせ、過ぎたら取り切れて
@@ -676,7 +676,8 @@ def reiki_rate_limit_deferral(target: dict[str, Any], *, now: float | None = Non
     current = time.time() if now is None else now
     if retry_at > current:
         until = str(record.get("retry_at_text") or "").strip() or str(retry_at)
-        return True, f"取得元の取りすぎの制限（HTTP 429）で止めたため {until} まで待機"
+        why = "メンテナンス" if record.get("cause") == "maintenance" else "取りすぎの制限（HTTP 429）"
+        return True, f"取得元の{why}で止めたため {until} まで待機"
     return True, ""
 
 

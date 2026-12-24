@@ -27,6 +27,7 @@ import host_rate_limit  # noqa: E402
 import legal_square  # noqa: E402
 import scrape_all_reiki  # noqa: E402
 from test_legal_square_session import (  # noqa: E402
+    MAINTENANCE_TEXT,
     TOO_MANY_TEXT,
     FakeSource,
     fake_work_root,
@@ -63,6 +64,17 @@ class RateLimitedTextTest(unittest.TestCase):
     def test_an_ordinance_is_not_a_rate_limit(self) -> None:
         self.assertFalse(host_rate_limit.is_rate_limited_text("水戸市消防吏員服制規則 第1条"))
         self.assertFalse(host_rate_limit.is_rate_limited_text(""))
+
+
+class MaintenanceTextTest(unittest.TestCase):
+    def test_the_page_seen_in_production(self) -> None:
+        self.assertTrue(host_rate_limit.is_maintenance_text(MAINTENANCE_TEXT))
+
+    def test_an_ordinance_or_a_notice_is_not_maintenance(self) -> None:
+        self.assertFalse(host_rate_limit.is_maintenance_text(""))
+        self.assertFalse(host_rate_limit.is_maintenance_text("宮古島市公用車管理規程"))
+        # 長い頁の中の一言（要綱の本文、入口に載る予告）では止めない。
+        self.assertFalse(host_rate_limit.is_maintenance_text("第1条 設備がメンテナンス中のときは…" + "この要綱は、" * 60))
 
 
 class RateLimitHostTest(unittest.TestCase):
@@ -336,6 +348,40 @@ class RateLimitRunTest(unittest.TestCase):
         self.assertFalse(coverage["manifest_shrunk"])
         self.assertEqual(source.logins, 1 + legal_square.RATE_LIMIT_MAX_ATTEMPTS)
 
+    def check_maintenance(self, result: dict, manifest: int) -> None:
+        coverage = result["coverage"]
+        rate = coverage["rate_limit"]
+        self.assertTrue(rate["deferred"])
+        self.assertEqual(rate["cause"], "maintenance")
+        self.assertGreaterEqual(rate["retry_at"], int(time.time()) + legal_square.RATE_LIMIT_DEFER_MIN_SECONDS - 60)
+        # 失敗にも、取り切れなかった区間にも数えない。前回の一覧も縮めない。
+        self.assertEqual((coverage["failed"], coverage["unresolved"]), (0, []))
+        self.assertEqual(len(result["manifest"]), manifest)
+        self.assertFalse(coverage["manifest_shrunk"])
+        self.assertIn("取得元のメンテナンスで走査を途中で止めました", self.log())
+        # 取りすぎの制限とは覚えない（次の走査を遅くしない）。
+        self.assertFalse(self.memory.exists())
+
+    def test_maintenance_in_the_middle_of_the_bodies(self) -> None:
+        run_fake(FakeSource(25), self.work)
+        source = FakeSource(25, maintenance_from_body=11)
+        self.check_maintenance(run_fake(source, self.work, check_updates=True), 25)
+        # 開き直しも入り直しもしない。
+        self.assertEqual((len(source.opened), source.logins), (11, 1))
+
+    def test_maintenance_in_the_middle_of_the_searches(self) -> None:
+        # 宮古島市と同じ形。以前は残りの分類ごとに、時間切れと入り直しをくり返していた。
+        source = FakeSource(150, spread_dates=True, maintenance_from_search=3)
+        result = run_fake(source, self.work)
+        self.check_maintenance(result, result["coverage"]["collected"])
+        self.assertEqual((source.searches, source.logins), (3, 2))
+
+    def test_maintenance_at_the_entrance(self) -> None:
+        # 同じ取得元の順番を待っていた自治体。入口を 1 回開くだけで止める。
+        source = FakeSource(5, maintenance_from_login=1)
+        self.check_maintenance(run_fake(source, self.work), 0)
+        self.assertEqual((source.logins, source.searches), (1, 0))
+
     def test_a_walk_without_429_is_unchanged(self) -> None:
         source = FakeSource(25)
         result = run_fake(source, self.work)
@@ -359,7 +405,7 @@ class DeferredBatchTest(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def write(self, *, deferred: bool, retry_at: int, **extra) -> None:
+    def write(self, *, deferred: bool, retry_at: int, cause: str = "rate_limit", **extra) -> None:
         payload = {
             "version": 2,
             "declares": True,
@@ -370,6 +416,7 @@ class DeferredBatchTest(unittest.TestCase):
             "collected": 10,
             "rate_limit": {
                 "deferred": deferred,
+                "cause": cause,
                 "retry_at": retry_at,
                 "retry_at_text": "2026-11-11 15:00:00+09:00",
             },
@@ -391,9 +438,16 @@ class DeferredBatchTest(unittest.TestCase):
         deferred, reason = priority.reiki_rate_limit_deferral(self.target, now=now)
         self.assertTrue(deferred)
         self.assertIn("2026-11-11 15:00:00+09:00 まで待機", reason)
+        self.assertIn("取りすぎの制限", reason)
         deferred, reason = priority.reiki_rate_limit_deferral(self.target, now=now + 3601)
         self.assertTrue(deferred)
         self.assertEqual(reason, "")
+
+    def test_maintenance_is_named_in_the_reason(self) -> None:
+        now = time.time()
+        self.write(deferred=True, retry_at=int(now) + 3600, cause="maintenance")
+        self.assertIn("メンテナンスで止めたため", priority.reiki_rate_limit_deferral(self.target, now=now)[1])
+        self.assertEqual(scrape_all_reiki.scrape_completion_error(self.target, None), "")
 
     def test_a_new_walk_no_longer_waits(self) -> None:
         self.write(deferred=True, retry_at=int(time.time()) + 3600, walk_started_at="20261111_130000")

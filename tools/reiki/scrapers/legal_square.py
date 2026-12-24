@@ -90,6 +90,12 @@ def _cell_after_title(cells: list[str]) -> tuple[str, str, str]:
 
 def open_search(page, source_url: str, timeout_ms: int) -> None:
     page.goto(source_url, wait_until="networkidle", timeout=timeout_ms)
+    try:
+        shown = page.evaluate(SOURCE_ERROR_EVAL) or {}
+    except PlaywrightError:
+        shown = {}
+    if host_rate_limit.is_maintenance_text(shown.get("text")):
+        raise host_rate_limit.SourceInMaintenance()
     # 詳細タブ → 検索（条件空＝全件）
     page.click("#detailSearch", timeout=timeout_ms)
     page.wait_for_timeout(1200)
@@ -889,6 +895,9 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
             time.sleep(SESSION_RENEW_WAIT_SECONDS * (1 + renew_failures))
             try:
                 start_session()
+            except host_rate_limit.RateLimitDeferred as exc:
+                defer_rest(exc)
+                return False
             except PlaywrightError as exc:
                 renew_failures += 1
                 print(f"[WARN] 入り直しましたが検索画面を開けませんでした: {str(exc)[:120]}", flush=True)
@@ -903,6 +912,9 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                 seen = len(rate_limit_responses)
                 try:
                     start_session()
+                    return
+                except host_rate_limit.RateLimitDeferred as exc:
+                    defer_rest(exc)
                     return
                 except PlaywrightError:
                     hits = rate_limit_responses[seen:]
@@ -990,6 +1002,7 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
             取得元が取りすぎの制限（429）を返したら、Retry-After と指数的な
             待ちを守って同じ本文を開き直す（開き直しの回数には数えない）。
             待ちきれないときは host_rate_limit.RateLimitDeferred を投げる。
+            メンテナンスの断りが出たときも、開き直さずに同じ例外（SourceInMaintenance）を投げる。
             本文を開く間隔は pacer が保つ。
             """
             nonlocal empty_body_reports, bodies_in_session
@@ -1001,6 +1014,7 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                 snippet = ""
                 source_error = False
                 rate_limited = False
+                in_maintenance = False
                 fresh_session = bodies_in_session == 0
                 pacer.wait_turn()
                 seen = len(rate_limit_responses)
@@ -1018,6 +1032,7 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                                 text = str(shown.get("text") or "")
                                 source_error = is_source_error_page(str(shown.get("id") or ""), text)
                                 rate_limited = host_rate_limit.is_rate_limited_text(text)
+                                in_maintenance = host_rate_limit.is_maintenance_text(text)
                                 snippet = re.sub(r"\s+", " ", text)[:120]
                             except Exception:
                                 snippet = ""
@@ -1030,6 +1045,8 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                     return ""
                 if body_html.strip():
                     return body_html
+                if in_maintenance:
+                    raise host_rate_limit.SourceInMaintenance()
                 if source_error:
                     print(
                         f"[WARN] 本文を開くと取得元が処理エラーを返しました {title[:30]}: {popup_url[:80]}",
@@ -1103,10 +1120,15 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                         print(f"[WARN] {label}: 画面操作がタイムアウトしたので諦めます", flush=True)
                         return None
                     if not renew_session(f"{label}: 画面操作がタイムアウトした"):
+                        if deferral is not None:
+                            return None
                         # 作り直せないときは、これまでどおり同じ画面で開き直す。
                         print(f"[WARN] {label}: 検索画面を開き直します", flush=True)
                         try:
                             open_search(page, source_url, timeout_ms)
+                        except host_rate_limit.RateLimitDeferred as exc:
+                            defer_rest(exc)
+                            return None
                         except PlaywrightTimeoutError:
                             pass
                     continue
@@ -1731,6 +1753,8 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
         "remembered_at_start": rate_remembered,
         # 待ちきれずに止めたか。止めたら残りは後で取り直す（失敗に数えない）。
         "deferred": deferral is not None,
+        # 止めたわけ。rate_limit（HTTP 429）か maintenance（取得元のメンテナンス）。
+        "cause": deferral.cause if deferral is not None else "",
         "reason": deferral.reason if deferral is not None else "",
         "retry_at": None,
         "retry_at_text": "",
@@ -1828,8 +1852,9 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
         },
     )
     if deferral is not None:
+        why = "取得元のメンテナンス" if deferral.cause == "maintenance" else "取りすぎの制限（HTTP 429）"
         print(
-            f"[WARN] 取りすぎの制限（HTTP 429）で走査を途中で止めました（{deferral.reason}）。"
+            f"[WARN] {why}で走査を途中で止めました（{deferral.reason}）。"
             f"残りは {rate_limit_record['retry_at_text']} より後に取り直します。失敗には数えません。",
             flush=True,
         )

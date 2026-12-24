@@ -888,7 +888,7 @@ function homepage_reiki_acquisition_status(
                 : 0;
             $missingAtSource = max(0, (int)($coverage['missing_at_source'] ?? 0));
             $shareExceeded = !empty($coverage['missing_share_exceeded']);
-            // 取得元の取りすぎの制限（HTTP 429）で途中で止めた走査。失敗ではなく
+            // 取得元の取りすぎの制限（HTTP 429）かメンテナンスで途中で止めた走査。失敗ではなく
             // 後で取り直す（tools/reiki/reiki_io.py の rate_limit_deferral と同じ読み方）。
             $rateLimit = is_array($coverage['rate_limit'] ?? null) ? $coverage['rate_limit'] : [];
             $rateLimitDeferred = ($rateLimit['deferred'] ?? null) === true;
@@ -897,7 +897,10 @@ function homepage_reiki_acquisition_status(
                     . ' 件が、元のサイトから消えています。元のサイトが作り替えられたのかもしれません。';
             } elseif ($rateLimitDeferred && !$rewalking) {
                 $retryAtText = trim((string)($rateLimit['retry_at_text'] ?? ''));
-                $detail = '元のサイトから「アクセスが多すぎる」と断られた（HTTP 429）ので、新しい分の確認を途中でやめました。'
+                $why = ($rateLimit['cause'] ?? '') === 'maintenance'
+                    ? '元のサイトがメンテナンス中だった'
+                    : '元のサイトから「アクセスが多すぎる」と断られた（HTTP 429）';
+                $detail = $why . 'ので、新しい分の確認を途中でやめました。'
                     . ($retryAtText !== '' ? '残りは ' . substr($retryAtText, 0, 16) . ' 以降に' : '残りは後で')
                     . '集め直します。検索できるのは、前回までに集めた分と今回集めた分です。';
             } elseif ($rewalking) {

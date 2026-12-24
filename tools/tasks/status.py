@@ -396,7 +396,9 @@ def write_state(task_name: str, state: dict[str, Any]) -> Path:
     root = status_root()
     root.mkdir(parents=True, exist_ok=True)
     path = status_path(task_name)
-    temp_path = path.with_suffix(".json.tmp")
+    # 手で流した取り直しと定期の収集が同時に書くので、一時ファイルの名前をプロセスごとに分ける
+    # （同じ名前だと、片方が置き換えた直後にもう片方の置き換えが「無い」で落ちる。2026-12-25）。
+    temp_path = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     touch_heartbeat(state)
     # 自治体数ぶんの items を数秒おきに書くため、整形なしの compact JSON にする。
     payload = json.dumps(state, ensure_ascii=False, separators=(",", ":")) + "\n"
