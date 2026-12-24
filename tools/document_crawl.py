@@ -27,11 +27,13 @@ import csv
 import hashlib
 import io
 import json
+import os
 import posixpath
 import re
 import threading
 import time
 import zipfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from xml.etree import ElementTree
 from datetime import datetime, timedelta, timezone
@@ -221,6 +223,39 @@ def organization_domain(host: str) -> str:
     return ""
 
 
+class SiteOwners:
+    """ホストがどの自治体のものかを、公式ホームページの一覧から引く。
+
+    上尾市の議会の頁には埼玉県議会へのリンクがあり、政務活動費の入口探しがそこへ
+    入って、県の文書 2,692 件を市の文書として取っていた（2026-12）。よその自治体の
+    サイトと分かっているホストを外すために使う。
+    """
+
+    def __init__(self, homepages: dict[str, str]) -> None:
+        self._codes: dict[str, set[str]] = {}
+        for code, homepage in homepages.items():
+            host = self._host(homepage)
+            for key in {host, organization_domain(host)} - {""}:
+                self._codes.setdefault(key, set()).add(code)
+
+    @staticmethod
+    def _host(url: str) -> str:
+        return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+
+    def codes_of(self, url: str) -> set[str]:
+        host = self._host(url)
+        found = set(self._codes.get(host, ())) | set(self._codes.get(organization_domain(host), ()))
+        labels = host.split(".")
+        for index in range(1, len(labels) - 2):
+            found |= self._codes.get(".".join(labels[index:]), set())
+        return found
+
+    def belongs_to_other(self, url: str, code: str) -> bool:
+        """別の自治体のサイトと分かっている URL か。持ち主が分からないホストは False。"""
+        codes = self.codes_of(url)
+        return bool(codes) and code not in codes
+
+
 # ─────────────────────────────────────
 # 台帳
 # ─────────────────────────────────────
@@ -292,6 +327,48 @@ def write_bytes(path: Path, raw: bytes) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_bytes(raw)
     temporary.replace(path)
+
+
+@contextmanager
+def file_lock(work_dir: Path, name: str, *, wait: bool = True):
+    """自治体の置き場（`work_dir`）の鍵 `.{name}.lock` を取る。取れたかどうかを返す。
+
+    取得と OCR は別のプロセス（別の容器）で同じ manifest を書く。manifest を読んで書き戻す間だけ
+    `manifest` の鍵を持ち、同じ自治体を二重に取りに行かないように、取得の間は `scrape` の鍵を持つ。
+    鍵は OS のもの（flock）なので、途中で落ちても残らない。
+    """
+    work_dir.mkdir(parents=True, exist_ok=True)
+    handle = open(work_dir / f".{name}.lock", "a+b")
+    held = False
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            while not held:
+                handle.seek(0)
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    held = True
+                except OSError:
+                    if not wait:
+                        break
+                    time.sleep(0.05)
+        else:
+            import fcntl
+
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+                held = True
+            except BlockingIOError:
+                pass
+        yield held
+    finally:
+        if held and os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        handle.close()
 
 
 def load_manifest(work_dir: Path) -> dict:

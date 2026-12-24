@@ -41,6 +41,7 @@ import io
 import re
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,7 +53,7 @@ WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = WORKSPACE_ROOT / "data" / "municipalities"
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from document_crawl import page_links, page_title, same_organization  # noqa: E402
+from document_crawl import SiteOwners, page_links, page_title, same_organization  # noqa: E402
 
 USER_AGENT = "Mozilla/5.0 (compatible; miyabe-tools/1.0; +https://tools.miya.be/)"
 
@@ -433,8 +434,13 @@ def homepage_variants(homepage: str) -> list[str]:
     return found
 
 
-def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_depth: int) -> tuple[KindResult, str]:
-    """1 つの種類を、ホームページから言葉でリンクを選んで探す。"""
+def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_depth: int,
+               is_foreign: Callable[[str], bool] = lambda url: False) -> tuple[KindResult, str]:
+    """1 つの種類を、ホームページから言葉でリンクを選んで探す。
+
+    is_foreign は、別の自治体のサイトと分かっている URL かを答える。市議会の頁の
+    「埼玉県議会」のリンクから、県の頁へ入らないために使う。
+    """
     host = urlsplit(entry).netloc.lower()
     # 議会のサイトなど、off_site_label のリンクで入った別のドメインのホスト。
     allowed_hosts = {host}
@@ -474,6 +480,8 @@ def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_dept
             continue
         final_url, html = page
         visited.add(final_url)
+        if is_foreign(final_url):
+            continue
 
         found = score_page(kind, final_url, html, label)
         if found.score > best.score:
@@ -503,6 +511,8 @@ def crawl_kind(pages: Pages, entry: str, kind: Kind, *, max_pages: int, max_dept
             if priority <= 0:
                 continue
             if target_host not in allowed_hosts:
+                if is_foreign(target):
+                    continue
                 if kind.off_site_label and re.search(kind.off_site_label, link.label.strip()):
                     allowed_hosts.add(target_host)
                 elif not same_organization(host, target_host) or priority < 40:
@@ -529,6 +539,7 @@ def discover_one(
     timeout: float,
     page_delay: float,
     budget_seconds: float,
+    owners: SiteOwners | None = None,
 ) -> Finding:
     result = Finding(jis_code=code, name=name, pref=pref, homepage=homepage)
     result.results = {kind.key: KindResult() for kind in kinds}
@@ -553,7 +564,9 @@ def discover_one(
     entry = probe[0]
     notes = []
     for kind in kinds:
-        found, note = crawl_kind(pages, entry, kind, max_pages=max_pages, max_depth=max_depth)
+        found, note = crawl_kind(
+            pages, entry, kind, max_pages=max_pages, max_depth=max_depth,
+            is_foreign=lambda url: owners is not None and owners.belongs_to_other(url, code))
         result.results[kind.key] = found
         if note:
             notes.append(f"{kind.key}:{note}")
@@ -584,6 +597,7 @@ def main() -> int:
     args = build_parser().parse_args()
     master = load_master()
     homepages = load_homepages()
+    owners = SiteOwners(homepages)
     kinds = [KIND_BY_KEY[key.strip()] for key in args.kinds.split(",") if key.strip()]
     if args.codes:
         codes = list(args.codes)
@@ -612,6 +626,7 @@ def main() -> int:
                 session, code, name, pref, homepages.get(code, ""),
                 kinds=kinds, max_pages=args.max_pages, max_depth=args.max_depth,
                 timeout=args.timeout, page_delay=args.page_delay, budget_seconds=args.budget_seconds,
+                owners=owners,
             )
         except Exception as error:  # 1 団体の失敗で全体を止めない
             finding = Finding(jis_code=code, name=name, pref=pref, homepage=homepages.get(code, ""),

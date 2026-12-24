@@ -41,7 +41,7 @@ import heapq
 import io
 import re
 import sys
-from collections import defaultdict
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -55,13 +55,14 @@ DEFAULT_WORK_ROOT = WORKSPACE_ROOT / "work" / "municipal_docs"
 sys.path.append(str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from discover_docs import KIND_BY_KEY, KINDS, Kind, has_strong, names_kind  # noqa: E402
+from discover_docs import KIND_BY_KEY, KINDS, Kind, has_strong, load_homepages, names_kind  # noqa: E402
 from document_crawl import (  # noqa: E402
     DEFAULT_DELAY_SECONDS,
     DEFAULT_REFRESH_DAYS,
     JST,
     MIN_TEXT_CHARS,
     Fetcher,
+    SiteOwners,
     HostBlocked,
     HostGuard,
     archive_previous_version,
@@ -70,6 +71,7 @@ from document_crawl import (  # noqa: E402
     extract_pdf_text,
     extract_xlsx_text,
     fetch_document,
+    file_lock,
     fiscal_year,
     load_manifest,
     load_master,
@@ -90,12 +92,14 @@ from document_crawl import (  # noqa: E402
 MANIFEST_VERSION = 1
 DEFAULT_MAX_PAGES = 60
 DEFAULT_MAX_DEPTH = 2
-# 予算書は款ごと・会計ごとに分けて置く団体があり、10 年分で数百本になる。
-DEFAULT_MAX_DOCUMENTS = 3000
+# 予算書は款ごと・会計ごとに分けて置く団体があり、10 年分で数百本、県では数千本になる（香川県 3,689 本）。
+DEFAULT_MAX_DOCUMENTS = 6000
 MAX_DOCUMENT_BYTES = 200 * 1024 * 1024
 
 DOCUMENT_URL_RE = re.compile(r"\.(pdf|xlsx?|xlsm|docx?)(?:$|[?#])", re.I)
 ASSET_RE = re.compile(r"\.(jpg|jpeg|png|gif|svg|css|js|ico|mp4|mp3|zip|csv|txt|rss|xml)(?:$|\?)", re.I)
+# 「令和6年度予算書（PDF）」と書いてあっても、先が HTML の記事なら文書ではなく頁（熊本市・長与町・練馬区）。
+HTML_PAGE_RE = re.compile(r"\.html?$", re.I)
 FILE_NOTE_RE = re.compile(
     r"[（(\[［【]\s*(?:PDF|ＰＤＦ|Excel|エクセル|Word|ワード|xlsx?|docx?)[^）)\]］】]*[）)\]］】]"
     r"|(?:PDF|ＰＤＦ)\s*(?:ファイル|形式)?\s*[：:／/]?\s*[\d.,]+\s*[KMG]?B"
@@ -114,6 +118,8 @@ JUMIN_NOT_RESULT_WORDS = ("請求書", "手引", "手続", "Ｑ＆Ａ", "Q&A", "
 # 号ごとの PDF（東京都公報の「（８２～１０８ページ）」など）を丸ごと取ってしまう。
 # ここでは、文書の名前が種類を名乗るものだけ取る。
 GAZETTE_TITLE_RE = re.compile(r"公報|広報")
+# 情報公開・個人情報保護の審査会の頁。題名に「答申」が無くても、答申と名乗る文書はこの審査会のもの（青梅市）。
+REVIEW_BOARD_RE = re.compile(r"(?:情報公開|個人情報|公文書)[^。\n]{0,20}審査会")
 YEAR_LABEL_RE = re.compile(r"(令和|平成|R|H)\s*[0-9０-９元]+\s*年度?|20[0-9]{2}\s*年度?|[0-9]{4}年度")
 # 年度のほかに「分」「版」くらいしか無いリンク文字（「令和5年度」「2024年度分」）。
 YEAR_ONLY_REST_RE = re.compile(r"^[\s　・:：()（）［］\[\]【】]*(?:分|版|の分)?[\s　・:：()（）［］\[\]【】]*$")
@@ -163,7 +169,7 @@ def is_document_link(url: str, label: str) -> bool:
     path = urlsplit(url).path
     if DOCUMENT_URL_RE.search(path):
         return True
-    if ASSET_RE.search(path):
+    if ASSET_RE.search(path) or HTML_PAGE_RE.search(path):
         return False
     if FILE_NOTE_RE.search(label or ""):
         return True
@@ -183,8 +189,15 @@ def classify_document(label: str, url: str, heading: str, title: str, page_kind:
     clean = strip_file_note(label)
     if any(word in clean for word in NOT_DOCUMENT_WORDS):
         return ""
-    kind = kind_named(clean) or kind_named(heading) or kind_named(title) or page_kind
+    kind = kind_named(clean)
+    if not kind and "答申" in clean and REVIEW_BOARD_RE.search(f"{heading} {title}"):
+        kind = "toshin"
+    named = bool(kind)
+    kind = kind or kind_named(heading) or kind_named(title) or page_kind
     if not kind:
+        return ""
+    if kind in ("yosan", "kessan") and not named and GAZETTE_TITLE_RE.search(clean):
+        # 予算特集の号の「広報もがみ 全ページ」。見出しが予算でも、予算書ではない（政務活動費の「広聴広報費」は別）。
         return ""
     spec = KIND_BY_KEY[kind]
     text = f"{clean} {heading}"
@@ -238,6 +251,10 @@ def descend_priority(label: str, url: str, page_kind: str) -> int:
     if under_kind_url(url, page_kind):
         # 会派・議員の名前だけのリンク。
         return 70
+    if (page_kind and KIND_BY_KEY[page_kind].pass_down and FILE_NOTE_RE.search(label)
+            and HTML_PAGE_RE.search(urlsplit(url).path)):
+        # 種類の頁の「歳入（PDF：1MB）」のリンクの先が、PDF を 1 本置いた記事のことがある。
+        return 65
     if page_kind and YEAR_LABEL_RE.search(clean):
         # 種類の頁の「令和5年度」「過去の年度」へのリンク。
         return 60
@@ -246,8 +263,11 @@ def descend_priority(label: str, url: str, page_kind: str) -> int:
     return 0
 
 
-def load_seeds(path: Path, confidences: set[str]) -> dict[str, list[Seed]]:
-    """探索の CSV から、自治体ごとの起点を読む。候補の列の頁も起点に加える。"""
+def load_seeds(path: Path, confidences: set[str], owners: SiteOwners | None = None) -> dict[str, list[Seed]]:
+    """探索の CSV から、自治体ごとの起点を読む。候補の列の頁も起点に加える。
+
+    owners を渡すと、別の自治体のサイトの頁を起点から外す。
+    """
     seeds: dict[str, list[Seed]] = defaultdict(list)
     with io.open(path, encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):
@@ -257,6 +277,9 @@ def load_seeds(path: Path, confidences: set[str]) -> dict[str, list[Seed]]:
             if not code or kind not in KIND_BY_KEY:
                 continue
             urls: list[tuple[str, str]] = []
+            if confidence == "low" and any(word in str(row.get("title", "")) for word in KIND_BY_KEY[kind].negative):
+                # 「決算特別委員会」の会議結果など、別のものと名乗る頁。
+                continue
             if confidence in confidences and row.get("url"):
                 urls.append((str(row["url"]).strip(), confidence))
             for item in str(row.get("candidates", "")).split(" ; "):
@@ -264,9 +287,14 @@ def load_seeds(path: Path, confidences: set[str]) -> dict[str, list[Seed]]:
                 if len(parts) >= 3 and parts[0] in confidences:
                     urls.append((parts[-1].strip(), parts[0]))
             for url, level in urls:
+                if url and owners is not None and owners.belongs_to_other(url, code):
+                    continue
                 if url and not any(seed.url == url and seed.kind == kind for seed in seeds[code]):
                     seeds[code].append(Seed(kind=kind, url=url, confidence=level))
     return seeds
+
+
+SEED_PRIORITY = {"high": 1000, "medium": 900, "low": 800}
 
 
 def collect_candidates(fetcher: Fetcher, seeds: list[Seed], *, max_pages: int, max_depth: int,
@@ -279,7 +307,10 @@ def collect_candidates(fetcher: Fetcher, seeds: list[Seed], *, max_pages: int, m
     for seed in seeds:
         order += 1
         host = (urlsplit(seed.url).hostname or "").lower()
-        heapq.heappush(queue, (-1000 if seed.confidence == "high" else -900, order, seed.url, 0, seed.kind, host))
+        # low は「財政状況」「監査」など、入口までは来たが種類の頁とは言い切れない頁。種類を引き継がず、
+        # リンク文字・見出し・頁の題名が種類を名乗る文書と頁だけを拾う。
+        heapq.heappush(queue, (-SEED_PRIORITY.get(seed.confidence, 800), order, seed.url, 0,
+                               "" if seed.confidence == "low" else seed.kind, host))
     queued = {seed.url for seed in seeds}
     visited: set[str] = set()
     candidates: dict[str, Candidate] = {}
@@ -352,7 +383,43 @@ def extract_text(raw: bytes, file_type: str) -> tuple[str, int]:
     return "", 0
 
 
+# 向こうの混雑や回線で起きる失敗。その自治体の最後にもう一度だけ試す。
+TRANSIENT_ERRORS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
+# 途中で止められても取った分が台帳に残るように、この本数を取るごとに manifest を書く。
+CHECKPOINT_EVERY = 100
+OCR_KEYS = ("text_status", "text_file", "text_chars", "text_source", "ocr_at")
+
+
+def is_transient(error: Exception | None) -> bool:
+    return isinstance(error, TRANSIENT_ERRORS) and not isinstance(error, requests.exceptions.SSLError)
+
+
+def carry_ocr_results(documents: dict[str, dict], saved: dict[str, dict]) -> int:
+    """取得の間に OCR（`ocr_docs.py`）が書いた本文の印を、これから書く台帳に引き継ぐ。"""
+    carried = 0
+    for doc_id, current in saved.items():
+        entry = documents.get(doc_id)
+        if not isinstance(entry, dict) or not isinstance(current, dict):
+            continue
+        if (entry.get("text_status") == "needs_ocr" and current.get("text_status") == "ok"
+                and current.get("text_source") and entry.get("sha256") == current.get("sha256")):
+            entry.update({key: current[key] for key in OCR_KEYS if key in current})
+            carried += 1
+    return carried
+
+
 def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetcher, work_root: Path, *,
+               dry_run: bool = False, **options) -> RunResult:
+    """1 自治体を取る。同じ自治体を別の取得が扱っている間は手を出さない。"""
+    if dry_run:
+        return scrape_locked(code, slug, name, seeds, fetcher, work_root, dry_run=True, **options)
+    with file_lock(work_root / slug, "scrape", wait=False) as held:
+        if not held:
+            return RunResult(slug=slug, status="busy", errors=["別の取得が同じ自治体を扱っている"])
+        return scrape_locked(code, slug, name, seeds, fetcher, work_root, **options)
+
+
+def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetcher, work_root: Path, *,
                max_pages: int = DEFAULT_MAX_PAGES, max_depth: int = DEFAULT_MAX_DEPTH,
                max_documents: int = DEFAULT_MAX_DOCUMENTS, refresh_days: int = DEFAULT_REFRESH_DAYS,
                dry_run: bool = False, max_fetch: int = 0, kinds: set[str] | None = None) -> RunResult:
@@ -402,9 +469,46 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
                   f"<{candidate.url}>", flush=True)
         return result
 
+    def save(status: str) -> None:
+        with file_lock(work_dir, "manifest"):
+            carry_ocr_results(documents, load_manifest(work_dir).get("documents") or {})
+            write_json(work_dir / "manifest.json", {
+                "version": MANIFEST_VERSION,
+                "slug": slug,
+                "jis_code": code,
+                "name": name,
+                # 種類を絞った回（政務活動費だけ、など）でも、ほかの種類の起点は残す。
+                "seeds": [seed.__dict__ for seed in seeds] + [
+                    item for item in manifest.get("seeds") or []
+                    if kinds and isinstance(item, dict) and item.get("kind") not in kinds
+                ],
+                "updated_at": now_text(),
+                "last_run": {
+                    "started_at": started_at,
+                    "finished_at": now_text(),
+                    "status": status,
+                    "pages": result.pages,
+                    "found": result.found,
+                    "kinds": result.kinds,
+                    "downloaded": result.downloaded,
+                    "updated": result.updated,
+                    "unchanged": result.unchanged,
+                    "skipped_recent": result.skipped_recent,
+                    "failed": result.failed,
+                    "needs_ocr": result.needs_ocr,
+                    "missing": result.missing,
+                    "skipped_links": result.skipped,
+                    "errors": result.errors[:50],
+                },
+                "documents": dict(sorted(documents.items())),
+            })
+
     now = datetime.now(JST)
     seen_ids: set[str] = set()
-    for candidate in candidates:
+    pending = deque((candidate, False) for candidate in candidates)
+    saved_at = 0
+    while pending:
+        candidate, retried = pending.popleft()
         doc_id = doc_id_for(candidate.url)
         seen_ids.add(doc_id)
         entry = dict(documents.get(doc_id) or {})
@@ -442,6 +546,9 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
             documents[doc_id] = entry
             continue
         if fetched.state == "failed":
+            if not retried and is_transient(fetched.error):
+                pending.append((candidate, True))
+                continue
             result.failed += 1
             note_failure(entry, fetched.error)
             result.errors.append(f"{candidate.url}: {type(fetched.error).__name__}")
@@ -478,6 +585,9 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
             "pages": pages,
             "text_chars": len(body),
         })
+        # 前の版を OCR した印。中身が変わったので消す。
+        entry.pop("text_source", None)
+        entry.pop("ocr_at", None)
         if len(body) >= MIN_TEXT_CHARS:
             write_bytes(work_dir / relative_text, gzip.compress(text_document(entry, body).encode("utf-8")))
             entry["text_file"] = relative_text
@@ -491,6 +601,9 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
         else:
             result.downloaded += 1
         documents[doc_id] = entry
+        if result.downloaded + result.updated - saved_at >= CHECKPOINT_EVERY:
+            saved_at = result.downloaded + result.updated
+            save("running")
 
     # 見つからなくなった文書。起点が 1 つも開けなかった回は判断しない。
     if result.status == "ok" and result.seeds_opened and not kinds:
@@ -500,36 +613,7 @@ def scrape_one(code: str, slug: str, name: str, seeds: list[Seed], fetcher: Fetc
     elif result.failed and result.status == "ok":
         result.status = "partial"
 
-    write_json(work_dir / "manifest.json", {
-        "version": MANIFEST_VERSION,
-        "slug": slug,
-        "jis_code": code,
-        "name": name,
-        # 種類を絞った回（政務活動費だけ、など）でも、ほかの種類の起点は残す。
-        "seeds": [seed.__dict__ for seed in seeds] + [
-            item for item in manifest.get("seeds") or []
-            if kinds and isinstance(item, dict) and item.get("kind") not in kinds
-        ],
-        "updated_at": now_text(),
-        "last_run": {
-            "started_at": started_at,
-            "finished_at": now_text(),
-            "status": result.status,
-            "pages": result.pages,
-            "found": result.found,
-            "kinds": result.kinds,
-            "downloaded": result.downloaded,
-            "updated": result.updated,
-            "unchanged": result.unchanged,
-            "skipped_recent": result.skipped_recent,
-            "failed": result.failed,
-            "needs_ocr": result.needs_ocr,
-            "missing": result.missing,
-            "skipped_links": result.skipped,
-            "errors": result.errors[:50],
-        },
-        "documents": dict(sorted(documents.items())),
-    })
+    save(result.status)
     return result
 
 
@@ -537,7 +621,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="予算書・決算書・住民監査請求・情報公開審査会の答申・政務活動費を取得して保存する。")
     parser.add_argument("--discovery", required=True, nargs="+",
                         help="discover_docs.py の結果 CSV（複数可。種類ごとに探した CSV をまとめて使う）")
-    parser.add_argument("--confidence", default="high,medium", help="起点にする確信度のカンマ区切り")
+    parser.add_argument("--confidence", default="high,medium,low",
+                        help="起点にする確信度のカンマ区切り。low の頁からは、種類を名乗る文書と頁だけを拾う")
     parser.add_argument("--code", action="append", default=[], help="自治体コード（複数可）")
     parser.add_argument("--all", action="store_true", help="起点のある全自治体")
     parser.add_argument("--kinds", default="", help="取る種類のカンマ区切り（既定は全部）")
@@ -560,8 +645,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     confidences = {v.strip() for v in args.confidence.split(",") if v.strip()}
     seeds: dict[str, list[Seed]] = defaultdict(list)
+    owners = SiteOwners(load_homepages())
     for path in args.discovery:
-        for code, items in load_seeds(Path(path), confidences).items():
+        for code, items in load_seeds(Path(path), confidences, owners).items():
             for seed in items:
                 if not any(seed.url == old.url and seed.kind == old.kind for old in seeds[code]):
                     seeds[code].append(seed)

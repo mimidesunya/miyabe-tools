@@ -52,7 +52,7 @@ sys.path.append(str(WORKSPACE_ROOT / "tools"))
 sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 
 import pdf_ocr  # noqa: E402
-from document_crawl import load_manifest, now_text, text_document, write_json  # noqa: E402
+from document_crawl import file_lock, load_manifest, now_text, text_document, write_json  # noqa: E402
 
 OCR_SOURCE = "ocr:ndlocr-lite"
 # 1 本に許す時間は頁数に比例させる（事務事業評価と同じ。CPU だと 1 頁 9〜16 秒かかる）。
@@ -188,7 +188,8 @@ class Runner:
         body, reason = self.ocr(source, timeout_seconds=seconds, max_pages=MAX_PAGES)
         elapsed = time.monotonic() - started
 
-        with self.slug_lock(candidate.slug):
+        # 取得（scrape_docs.py）が同じ manifest を書くので、読んで書き戻す間はファイルの鍵も持つ。
+        with self.slug_lock(candidate.slug), file_lock(work_dir, "manifest"):
             if not body:
                 pdf_ocr.record_attempt(work_dir, candidate.doc_id, digest, status="failed", reason=reason)
                 self.fail(reason)

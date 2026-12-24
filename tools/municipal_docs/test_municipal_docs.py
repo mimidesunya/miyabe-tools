@@ -12,10 +12,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from discover_docs import KIND_BY_KEY, link_priority, names_kind, score_page  # noqa: E402
-from document_crawl import same_organization  # noqa: E402
+import requests  # noqa: E402
+import scrape_docs  # noqa: E402
+from discover_docs import KIND_BY_KEY, crawl_kind, link_priority, names_kind, score_page  # noqa: E402
+from document_crawl import (  # noqa: E402
+    FetchedDocument,
+    file_lock,
+    load_manifest,
+    SiteOwners,
+    same_organization,
+    write_json,
+)
 from scrape_docs import (  # noqa: E402
+    RunResult,
+    Seed,
+    carry_ocr_results,
     classify_document,
+    collect_candidates,
     descend_priority,
     is_document_link,
     load_seeds,
@@ -190,3 +203,187 @@ def test_council_expense_kind_is_not_passed_to_unrelated_pages():
     # ほかの種類は今までどおり引き継ぐ
     assert next_page_kind("【令和8年度】年末年始の資源・ごみ収集日のお知らせ", "yosan") == "yosan"
     assert descend_priority("公明党神戸市会議員団", kobe, "yosan") == 0
+
+
+# ---- 取り方（頁の辿り方・やり直し・OCR との同時の書き込み） ----
+
+class FakeFetcher:
+    def __init__(self, pages: dict[str, str]):
+        self.pages = pages
+        self.opened: list[str] = []
+
+    def html(self, url: str):
+        self.opened.append(url)
+        return (url, self.pages[url]) if url in self.pages else None
+
+
+def crawl(pages: dict[str, str], seed: Seed):
+    result = RunResult(slug="x")
+    found = collect_candidates(FakeFetcher(pages), [seed], max_pages=20, max_depth=2, result=result)
+    return {candidate.url.rsplit("/", 1)[-1]: candidate.kind for candidate in found}
+
+
+def test_html_article_behind_a_pdf_note_is_a_page():
+    # 熊本市・長与町: 「（PDF）」と書いたリンクの先が、PDF を 1 本置いた HTML の記事
+    label = "歳入（PDF：1.2MB）"
+    url = "https://www.city.example.jp/kiji001/index.html"
+    assert not is_document_link(url, label)
+    assert descend_priority(label, url, "yosan") > 0
+    assert is_document_link("https://www.city.example.jp/dl/123/", label)
+    pages = {
+        "https://www.city.example.jp/yosan.html":
+            f"<title>令和6年度当初予算書</title><a href='/kiji001/index.html'>{label}</a>",
+        url: "<title>歳入</title><a href='a.pdf'>歳入（PDF：1.2MB）</a>",
+    }
+    assert crawl(pages, Seed("yosan", "https://www.city.example.jp/yosan.html", "high")) == {"a.pdf": "yosan"}
+
+
+def test_low_seed_takes_only_what_names_the_kind():
+    # 「財政」までは来たが言い切れない頁。種類を名乗る文書と頁だけを拾う
+    pages = {
+        "https://www.city.example.jp/zaisei.html":
+            "<title>財政のページ</title><a href='a.pdf'>令和6年度一般会計予算書</a>"
+            "<a href='b.pdf'>財政状況資料集</a><a href='/kessan.html'>令和5年度決算の概要</a>",
+        "https://www.city.example.jp/kessan.html": "<title>令和5年度決算の概要</title><a href='c.pdf'>一般会計</a>",
+    }
+    assert crawl(pages, Seed("yosan", "https://www.city.example.jp/zaisei.html", "low")) == {
+        "a.pdf": "yosan", "c.pdf": "kessan"}
+
+
+def test_low_seed_naming_another_thing_is_not_used(tmp_path):
+    path = tmp_path / "d.csv"
+    path.write_text(
+        "jis_code,kind,confidence,url,title,candidates\n"
+        "28100,kessan,low,https://a.example.jp/tokubetsu.html,神戸市会 決算特別委員会,\n"
+        "14150,kessan,low,https://b.example.jp/kessan.html,決算,\n", encoding="utf-8")
+    assert list(load_seeds(path, {"high", "medium", "low"})) == ["14150"]
+    assert not load_seeds(path, {"high", "medium"})
+
+
+def run_with(monkeypatch, tmp_path, answers):
+    """answers: URL の末尾 -> 返すもの（bytes か例外）の列。"""
+    names = list(answers)
+    page = "<title>令和6年度予算書</title>" + "".join(f"<a href='{name}'>予算書 {name}</a>" for name in names)
+    calls: list[str] = []
+
+    def fake_fetch(_fetcher, url, entry, work_dir, **_options):
+        name = url.rsplit("/", 1)[-1]
+        calls.append(name)
+        answer = answers[name].pop(0)
+        answer = answer(work_dir) if callable(answer) else answer
+        if isinstance(answer, Exception):
+            return FetchedDocument("failed", error=answer)
+        return FetchedDocument("fetched", raw=answer, headers={"Content-Type": "application/pdf"})
+
+    monkeypatch.setattr(scrape_docs, "fetch_document", fake_fetch)
+    monkeypatch.setattr(scrape_docs, "extract_text", lambda raw, _type: ("", 3))
+    result = scrape_docs.scrape_one(
+        "00000", "00000-x", "例", [Seed("yosan", "https://www.city.example.jp/yosan.html", "high")],
+        FakeFetcher({"https://www.city.example.jp/yosan.html": page}), tmp_path)
+    return result, calls, load_manifest(tmp_path / "00000-x")
+
+
+def test_a_dropped_connection_is_tried_once_more_at_the_end(monkeypatch, tmp_path):
+    result, calls, manifest = run_with(monkeypatch, tmp_path, {
+        "a.pdf": [requests.ReadTimeout("slow"), b"%PDF-1.4 a"],
+        "b.pdf": [requests.HTTPError("HTTP 404")],
+        "c.pdf": [requests.ConnectionError("x"), requests.ConnectionError("x")],
+    })
+    assert calls == ["a.pdf", "b.pdf", "c.pdf", "a.pdf", "c.pdf"]
+    assert (result.downloaded, result.failed, result.status) == (1, 2, "partial")
+    assert len(manifest["documents"]) == 3
+
+
+def test_ocr_written_while_scraping_is_kept(monkeypatch, tmp_path):
+    def ocr_meanwhile(work_dir):
+        # a を取って途中の台帳が書かれたあと、別の容器の OCR が a を本文にした
+        manifest = load_manifest(work_dir)
+        for entry in manifest["documents"].values():
+            entry.update({"text_status": "ok", "text_file": "text/a.txt.gz", "text_source": "ocr:ndlocr-lite",
+                          "text_chars": 500, "ocr_at": "2026-12-24T00:00:00+09:00"})
+        write_json(work_dir / "manifest.json", manifest)
+        return b"%PDF-1.4 b"
+
+    monkeypatch.setattr(scrape_docs, "CHECKPOINT_EVERY", 1)
+    _result, _calls, manifest = run_with(monkeypatch, tmp_path, {"a.pdf": [b"%PDF-1.4 a"], "b.pdf": [ocr_meanwhile]})
+    status = {entry["source_url"][-5:]: entry["text_status"] for entry in manifest["documents"].values()}
+    assert status == {"a.pdf": "ok", "b.pdf": "needs_ocr"}
+
+
+def test_ocr_of_an_older_version_is_not_carried_over():
+    documents = {"d": {"text_status": "needs_ocr", "sha256": "new"}}
+    saved = {"d": {"text_status": "ok", "text_source": "ocr:ndlocr-lite", "sha256": "old"}}
+    assert carry_ocr_results(documents, saved) == 0
+    assert documents["d"]["text_status"] == "needs_ocr"
+
+
+def test_the_same_municipality_is_not_scraped_twice_at_once(tmp_path):
+    with file_lock(tmp_path / "00000-x", "scrape") as held:
+        assert held
+        result = scrape_docs.scrape_one("00000", "00000-x", "例", [], FakeFetcher({}), tmp_path)
+    assert result.status == "busy"
+    assert not (tmp_path / "00000-x" / "manifest.json").exists()
+
+
+def test_gazette_issue_is_not_a_budget_book():
+    assert classify_document("広報もがみ 全ページ", "/a.pdf", "令和6年度予算", "広報もがみ 5月号", "") == ""
+    assert classify_document("広報もがみ 令和6年度当初予算", "/a.pdf", "", "", "") == "yosan"
+
+
+def test_review_board_page_without_the_word_report_in_its_title():
+    # 青梅市: 題名は審査会の名前だけで、文書が「答申第3号」と名乗る
+    title = "青梅市情報公開・個人情報保護審査会"
+    assert classify_document("答申第3号（令和5年度）", "/a.pdf", "", title, "") == "toshin"
+    assert classify_document("委員名簿", "/b.pdf", "", title, "") == ""
+    assert classify_document("答申第3号", "/a.pdf", "", "総合計画審議会", "") == ""
+
+
+OWNERS = SiteOwners({
+    "11000": "https://www.pref.saitama.lg.jp/", "11219": "https://www.city.ageo.lg.jp/",
+    "13101": "https://www.city.chiyoda.lg.jp/", "28000": "https://web.pref.hyogo.lg.jp/",
+})
+
+
+def test_site_owners_know_other_municipalities():
+    seimu = "https://www.pref.saitama.lg.jp/f1603/seimukatsudouhi/index.html"
+    assert OWNERS.belongs_to_other(seimu, "11219")
+    assert not OWNERS.belongs_to_other(seimu, "11000")
+    assert OWNERS.belongs_to_other("https://gikai.pref.saitama.lg.jp/a.html", "11219")
+    assert not OWNERS.belongs_to_other("https://gikai.city.ageo.lg.jp/a.html", "11219")
+    # 持ち主の分からない議会のサイトは止めない。
+    assert not OWNERS.belongs_to_other("https://gikai-chiyoda-tokyo.jp/", "13101")
+
+
+def test_seeds_on_another_municipality_are_dropped(tmp_path):
+    path = tmp_path / "d.csv"
+    path.write_text(
+        "jis_code,kind,confidence,url,title,candidates\n"
+        "11219,seimu,high,https://www.pref.saitama.lg.jp/seimu.html,政務活動費,"
+        "high|政務活動費|https://www.city.ageo.lg.jp/seimu.html\n", encoding="utf-8")
+    assert [seed.url for seed in load_seeds(path, {"high"}, OWNERS)["11219"]] == ["https://www.city.ageo.lg.jp/seimu.html"]
+
+
+def test_discovery_does_not_enter_the_prefectural_assembly():
+    pages = {
+        "https://www.city.ageo.lg.jp/": "<a href='/gikai/'>上尾市議会</a>",
+        "https://www.city.ageo.lg.jp/gikai/": "<title>市議会</title>"
+            "<a href='https://www.pref.saitama.lg.jp/gikai/'>埼玉県議会</a><a href='https://ageo-gikai.example.jp/'>市議会</a>",
+        "https://www.pref.saitama.lg.jp/gikai/": "<title>政務活動費</title><a href='a.pdf'>政務活動費収支報告書</a>",
+        "https://ageo-gikai.example.jp/": "<title>市議会</title>",
+    }
+    opened = []
+
+    class FakePages:
+        fetched = 0
+
+        def expired(self):
+            return False
+
+        def get(self, url):
+            opened.append(url)
+            return (url, pages[url]) if url in pages else None
+
+    crawl_kind(FakePages(), "https://www.city.ageo.lg.jp/", SEIMU, max_pages=20, max_depth=6,
+               is_foreign=lambda url: OWNERS.belongs_to_other(url, "11219"))
+    assert "https://www.pref.saitama.lg.jp/gikai/" not in opened
+    assert "https://ageo-gikai.example.jp/" in opened
