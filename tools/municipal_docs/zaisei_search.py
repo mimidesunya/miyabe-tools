@@ -39,6 +39,7 @@ for extra in (WORKSPACE_ROOT, WORKSPACE_ROOT / "tools", WORKSPACE_ROOT / "tools"
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
+from council_expense import is_other_council_document  # noqa: E402
 from document_crawl import file_lock, load_master  # noqa: E402
 from ocr_docs import TIER_RECEIPTS, tier_of  # noqa: E402
 from opensearch_client import OpenSearchClient, OpenSearchRequestError  # noqa: E402
@@ -49,6 +50,10 @@ ALIAS = "miyabe-zaisei-current"
 INDEX_PREFIX = "miyabe-zaisei-v"
 # 索引に入れる形を変えたら上げる。次の更新で全部の文書が入れ直しになる。
 SCHEMA = 1
+# 種類ごとの選び方の版。選び方を変えたら上げると、その種類の文書だけが次の --update で入れ直される。
+KIND_RULES = {"seimu": 1}
+# --update で、これだけ続けて自治体が失敗したら止める（1 自治体の台帳の傷みではなく、置き場か OpenSearch の故障）。
+MAX_FAILED_IN_A_ROW = 10
 BULK_DOCS = 400
 BULK_CHARS = 1_500_000
 REFRESH_INTERVAL = "30s"
@@ -185,11 +190,15 @@ OTHER_AUDIT = re.compile("定期監査|行政監査|外部監査|財政援助|�
 
 
 def kind_of(entry: dict, head: str) -> str:
-    """索引での種類。住民監査請求のほかの監査は `kansa`。監査の文書と言える手がかりが無ければ空文字（入れない）。
+    """索引での種類。住民監査請求のほかの監査は `kansa`。監査・政務活動費の文書と言えなければ空文字（入れない）。
 
     `head` は本文の頭。題と見出しを先に見て、決まらなければ掲載ページの題、本文の順に見る。
     """
     kind = str(entry.get("kind") or "")
+    if kind == "seimu":
+        names = [clean_label(entry.get(key)) for key in ("title", "heading", "page_title")]
+        urls = [str(entry.get(key) or "") for key in ("source_url", "page_url")]
+        return "" if is_other_council_document(names, urls) else kind
     if kind != "jumin_kansa":
         return kind
     named = f"{clean_label(entry.get('title'))} {clean_label(entry.get('heading'))}"
@@ -265,7 +274,8 @@ def revision(entry: dict, stat: tuple[int, int] | None) -> str:
     """文書の版。索引に入る中身が変わりうるものを全部混ぜる。"""
     keys = ("title", "heading", "page_title", "kind", "fiscal_year", "year_label", "source_url", "page_url",
             "file_type", "sha256", "pages", "text_status", "text_source", "missing_since")
-    raw = json.dumps([SCHEMA, *[entry.get(key) for key in keys], stat], ensure_ascii=False)
+    rule = KIND_RULES.get(str(entry.get("kind") or ""))
+    raw = json.dumps([SCHEMA, *([rule] if rule else []), *[entry.get(key) for key in keys], stat], ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -300,7 +310,7 @@ def place_of(slug: str, manifest: dict, master: dict[str, dict[str, str]]) -> di
 
 
 def build_documents(work_dir: Path, doc_id: str, entry: dict, place: dict[str, str], rev: str) -> list[tuple[str, dict]]:
-    """文書 1 つを、索引の文書（_id と中身。分かち書きの前）の並びにする。監査の頁にあった無関係の文書は空。"""
+    """文書 1 つを、索引の文書（_id と中身。分かち書きの前）の並びにする。監査・議会の頁にあった無関係の文書は空。"""
     parts: list[tuple[int, str]] = []
     unit = "page"
     status = "receipts" if is_receipts(entry) else str(entry.get("text_status") or "unreadable")
@@ -475,10 +485,13 @@ def log(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
-def sync_all(client: OpenSearchClient, index: str, dirs: list[Path], *, workers: int, report_every: int = 50) -> Counter:
+def sync_all(client: OpenSearchClient, index: str, dirs: list[Path], *, workers: int, report_every: int = 50,
+             keep_going: bool = False) -> Counter:
+    """`keep_going` なら、読めない自治体を飛ばして次へ進み、`failed` に数える（毎晩の更新が、傷んだ 1 自治体で止まり続けないように）。"""
     master = load_master()
     total: Counter = Counter()
     started = time.monotonic()
+    failed_in_a_row = 0
     pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
 
     def run(function: Callable, jobs: list) -> Iterable:
@@ -486,7 +499,15 @@ def sync_all(client: OpenSearchClient, index: str, dirs: list[Path], *, workers:
 
     try:
         for done, work_dir in enumerate(dirs, start=1):
-            total.update(sync_municipality(client, index, work_dir, master, run))
+            try:
+                total.update(sync_municipality(client, index, work_dir, master, run))
+                failed_in_a_row = 0
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                failed_in_a_row += 1
+                if not keep_going or failed_in_a_row >= MAX_FAILED_IN_A_ROW:
+                    raise
+                total["failed"] += 1
+                log(f"[ERROR] {work_dir.name}: {type(exc).__name__}: {exc}")
             if done % report_every == 0 or done == len(dirs):
                 log(f"[ZAISEI] {done}/{len(dirs)} {work_dir.name} {json.dumps(dict(total))} {round(time.monotonic() - started)}秒")
     finally:
@@ -530,7 +551,10 @@ def update(client: OpenSearchClient, work_root: Path, *, alias: str = ALIAS, cod
     found = aliased_indices(client, alias)
     if len(found) != 1:
         raise RuntimeError(f"{alias} の指す索引が 1 つに決まりません: {found}（先に --rebuild）")
-    total = sync_all(client, found[0], municipality_dirs(work_root, codes), workers=workers)
+    dirs = municipality_dirs(work_root, codes)
+    if not dirs:
+        raise RuntimeError(f"{work_root} に文書がありません（置き場を確かめてください）")
+    total = sync_all(client, found[0], dirs, workers=workers, keep_going=True)
     return {"index": found[0], **total}
 
 
@@ -567,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             result = update(client, args.work_root, alias=args.alias, codes=args.code, workers=max(1, args.workers))
     print(json.dumps(result, ensure_ascii=False))
-    return 0
+    return 1 if result.get("failed") else 0
 
 
 if __name__ == "__main__":

@@ -159,6 +159,27 @@ def test_update_touches_only_what_changed(tmp_path):
     assert f"{key}c3:2" in docs
 
 
+def test_update_skips_a_broken_municipality(tmp_path, monkeypatch):
+    sample(tmp_path)
+    client = FakeClient()
+    zs.rebuild(client, tmp_path, build_id="t1")
+    broken = tmp_path / "01100-sapporo-shi"
+    broken.mkdir()
+    write_bytes(broken / "manifest.json", b'{"documents": {')
+    # 毎晩の更新は、台帳の傷んだ自治体を飛ばしてほかを入れる。作り直しは、欠けたまま切り替えないように止まる。
+    result = zs.update(client, tmp_path)
+    assert (result["failed"], result["same"]) == (1, 5)
+    with pytest.raises(ValueError):
+        zs.rebuild(client, tmp_path, build_id="t2")
+    assert client.targets(zs.ALIAS) == ["miyabe-zaisei-vt1"]
+    # 続けて失敗するときは、置き場か相手の故障なので止める。置き場が空のときも、黙って終わらない。
+    monkeypatch.setattr(zs, "MAX_FAILED_IN_A_ROW", 1)
+    with pytest.raises(ValueError):
+        zs.update(client, tmp_path)
+    with pytest.raises(RuntimeError, match="文書がありません"):
+        zs.update(client, tmp_path / "none")
+
+
 def test_rebuild_resumes_and_guards_the_alias(tmp_path):
     sample(tmp_path)
     client = FakeClient()
@@ -209,6 +230,31 @@ def test_prefecture_is_not_repeated_in_the_municipality_name():
     assert name("40421-keisen-cho", "福岡県 桂川町") == "桂川町"
     assert name("40421-keisen-cho", "桂川町") == "桂川町"
     assert name("38000-ehime-ken", "愛媛県") == "愛媛県"
+
+
+def test_council_documents_are_not_council_expenses():
+    page = {"kind": "seimu", "title": "", "heading": "", "page_title": "",
+            "source_url": "https://example.jp/uploaded/1.pdf", "page_url": "https://example.jp/site/gikai/8210.html"}
+    kind = lambda **over: zs.kind_of({**page, **over}, "")
+    # 美濃加茂市・長崎県・釧路町・当別町
+    assert kind(title="提出議案・議決結果", heading="令和4年 第1回定例会") == ""
+    assert kind(title="令和9年2月定例会の会期日程（案）について", heading="新着情報") == ""
+    assert kind(title="第3回", page_url="https://example.jp/gikai/gijiroku/2015.html") == ""
+    assert kind(title="P1-7", heading="令和５年とうべつ議会だより") == ""
+    # 政務活動費と名乗るもの、視察の報告、会派ごとの支出（安城市）、議員の名前だけのもの（浜田市）は残す。
+    assert kind(title="第1回定例会の分", page_title="政務活動費の収支報告書") == "seimu"
+    assert kind(title="領収書", heading="令和4年 第1回定例会") == "seimu"
+    assert kind(title="議案の調査 視察報告書") == "seimu"
+    assert kind(title="令和4年度", heading="会派別支出状況", page_url="https://example.jp/kousaihi/") == "seimu"
+    assert kind(title="芦谷 英夫", heading="≪個人≫") == "seimu"
+
+
+def test_a_new_kind_rule_reindexes_only_that_kind(monkeypatch):
+    entries = [{"kind": kind, "title": "a"} for kind in ("seimu", "yosan")]
+    before = [zs.revision(entry, None) for entry in entries]
+    monkeypatch.setitem(zs.KIND_RULES, "seimu", 99)
+    after = [zs.revision(entry, None) for entry in entries]
+    assert before[0] != after[0] and before[1] == after[1]
 
 
 def test_audits_are_told_apart():

@@ -30,6 +30,7 @@ from document_crawl import (  # noqa: E402
     write_json,
 )
 from scrape_docs import (  # noqa: E402
+    NotADocument,
     RunResult,
     Seed,
     carry_ocr_results,
@@ -192,6 +193,9 @@ def test_council_expense_documents():
     # 会派の名前と費目だけの PDF も、題名が政務活動費と名乗る頁にあれば取る
     assert classify_document("（開明）広報費", "u.pdf", "", "政務活動費（令和5年）", "seimu") == "seimu"
     assert classify_document("収支報告書様式", "u.xlsx", "", "政務活動費", "seimu") == ""
+    # 議会の頁に並ぶ議案・日程は、種類が政務活動費の頁から来ても取らない（美濃加茂市）
+    assert classify_document("提出議案", "u.pdf", "令和4年 第1回定例会", "議会", "seimu") == ""
+    assert classify_document("（開明）広報費", "u.pdf", "第1回定例会", "政務活動費（令和5年）", "seimu") == "seimu"
 
 
 def test_council_expense_kind_is_not_passed_to_unrelated_pages():
@@ -305,10 +309,19 @@ def test_a_dropped_connection_is_tried_once_more_at_the_end(monkeypatch, tmp_pat
 def test_dead_links_on_the_source_page_are_not_our_failure(monkeypatch, tmp_path):
     # 北海道池田町は、頁に残っている切れたリンク 53 本で毎回「一部失敗」になっていた
     result, _calls, manifest = run_with(monkeypatch, tmp_path, {
-        "a.pdf": [b"%PDF-1.4 a"], "b.pdf": [requests.HTTPError("HTTP 404")], "c.pdf": [requests.HTTPError("HTTP 410")]})
-    assert (result.failed, result.dead_links, result.status) == (0, 2, "ok")
-    assert manifest["last_run"]["dead_links"] == 2
-    assert sum("last_error" in entry for entry in manifest["documents"].values()) == 2
+        "a.pdf": [b"%PDF-1.4 a"], "b.pdf": [requests.HTTPError("HTTP 404")], "c.pdf": [requests.HTTPError("HTTP 410")],
+        "d.pdf": [NotADocument("文書ではない応答: 'text/html'")]})
+    assert (result.failed, result.dead_links, result.status) == (0, 3, "ok")
+    assert manifest["last_run"]["dead_links"] == 3
+    assert sum("last_error" in entry for entry in manifest["documents"].values()) == 3
+
+
+def test_a_site_that_answers_every_file_with_a_page_is_a_failure(monkeypatch, tmp_path):
+    # 締め出しや工事中の頁が 200 で返ると、どのファイルも「文書ではない応答」になる。リンク切れと数えて隠さない。
+    names = [f"{letter}.pdf" for letter in "abcde"]
+    result, _calls, manifest = run_with(monkeypatch, tmp_path, {name: [NotADocument("html")] for name in names})
+    assert (result.failed, result.dead_links, result.status) == (5, 0, "partial")
+    assert manifest["last_run"]["failed"] == 5
 
 
 def test_a_resting_host_does_not_stop_the_other_hosts(monkeypatch, tmp_path):

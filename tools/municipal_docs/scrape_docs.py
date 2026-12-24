@@ -55,6 +55,7 @@ DEFAULT_WORK_ROOT = WORKSPACE_ROOT / "work" / "municipal_docs"
 sys.path.append(str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+from council_expense import is_other_council_document  # noqa: E402
 from discover_docs import KIND_BY_KEY, KINDS, Kind, has_strong, load_homepages, names_kind  # noqa: E402
 from document_crawl import (  # noqa: E402
     DEFAULT_DELAY_SECONDS,
@@ -152,7 +153,7 @@ class RunResult:
     unchanged: int = 0
     skipped_recent: int = 0
     failed: int = 0
-    # 載っている頁のリンクが切れている（404・410）。取得元の側の話で、やり直しても取れない。
+    # 載っている頁のリンクが切れている（404・410、または 200 で「見つかりません」の頁）。取得元の側の話で、やり直しても取れない。
     dead_links: int = 0
     needs_ocr: int = 0
     missing: int = 0
@@ -207,6 +208,8 @@ def classify_document(label: str, url: str, heading: str, title: str, page_kind:
     if any(word in clean for word in spec.negative) and not has_strong(spec, clean):
         return ""
     if kind == "jumin_kansa" and any(word in clean for word in JUMIN_NOT_RESULT_WORDS):
+        return ""
+    if kind == "seimu" and is_other_council_document((clean, heading, title), (url,)):
         return ""
     if kind == "toshin":
         # 答申の頁には諮問の状況・委員名簿・運営状況なども並ぶ。答申と名乗るものだけ。
@@ -372,11 +375,15 @@ def collect_candidates(fetcher: Fetcher, seeds: list[Seed], *, max_pages: int, m
     return list(candidates.values())
 
 
+class NotADocument(ValueError):
+    """文書のアドレスで、200 のまま「見つかりません」の頁や空の中身が返った。"""
+
+
 def check_document_response(response, raw: bytes) -> None:
     file_type = sniff_document_type(raw, response.url, response.headers.get("Content-Type", ""),
                                     response.headers.get("Content-Disposition", ""))
     if file_type not in ("pdf", "xlsx", "xlsm", "xls", "docx", "doc"):
-        raise ValueError(f"文書ではない応答: {response.headers.get('Content-Type', '')!r}")
+        raise NotADocument(f"文書ではない応答: {response.headers.get('Content-Type', '')!r}")
 
 
 def text_length(body: str) -> int:
@@ -410,6 +417,9 @@ def is_transient(error: Exception | None) -> bool:
 
 
 def is_dead_link(error: Exception | None) -> bool:
+    if isinstance(error, NotADocument):
+        # 羽幌町・富良野市・大仙市など。404 と同じで、やり直しても取れない（2026-12-25 に 31 件）。
+        return True
     return isinstance(error, requests.HTTPError) and str(error) in ("HTTP 404", "HTTP 410")
 
 
@@ -520,6 +530,7 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
 
     now = datetime.now(JST)
     seen_ids: set[str] = set()
+    not_documents: list[str] = []
     pending = deque((candidate, False) for candidate in candidates)
     saved_at = 0
     while pending:
@@ -571,6 +582,8 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
             note_failure(entry, fetched.error)
             if is_dead_link(fetched.error):
                 result.dead_links += 1
+                if isinstance(fetched.error, NotADocument):
+                    not_documents.append(candidate.url)
                 documents[doc_id] = entry
                 continue
             result.failed += 1
@@ -630,6 +643,13 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
         if result.downloaded + result.updated - saved_at >= CHECKPOINT_EVERY:
             saved_at = result.downloaded + result.updated
             save("running")
+
+    answered = result.downloaded + result.updated + result.unchanged
+    if len(not_documents) >= 5 and len(not_documents) > answered:
+        # どのファイルにも頁が返るのは、切れたリンクではなく、締め出しか工事中。
+        result.dead_links -= len(not_documents)
+        result.failed += len(not_documents)
+        result.errors += [f"{url}: {NotADocument.__name__}" for url in not_documents]
 
     # 見つからなくなった文書。起点が 1 つも開けなかった回は判断しない。起点に無い種類
     # （予算・決算の CSV だけで流した回の政務活動費など）は見に行っていないので、消えたと言わない。
