@@ -605,9 +605,13 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
             saved_at = result.downloaded + result.updated
             save("running")
 
-    # 見つからなくなった文書。起点が 1 つも開けなかった回は判断しない。
+    # 見つからなくなった文書。起点が 1 つも開けなかった回は判断しない。起点に無い種類
+    # （予算・決算の CSV だけで流した回の政務活動費など）は見に行っていないので、消えたと言わない。
     if result.status == "ok" and result.seeds_opened and not kinds:
-        result.missing += len(mark_missing(documents, seen_ids | listed_ids))
+        walked = {seed.kind for seed in seeds}
+        result.missing += len(mark_missing(
+            {doc_id: entry for doc_id, entry in documents.items() if entry.get("kind") in walked},
+            seen_ids | listed_ids))
     if not result.seeds_opened and result.status == "ok":
         result.status = "seeds_unreachable"
     elif result.failed and result.status == "ok":

@@ -294,6 +294,18 @@ def test_a_dropped_connection_is_tried_once_more_at_the_end(monkeypatch, tmp_pat
     assert len(manifest["documents"]) == 3
 
 
+def test_kinds_not_walked_are_not_called_missing(monkeypatch, tmp_path):
+    # 予算の入口だけで流した回。前の回に取った政務活動費は見に行っていない。
+    write_json(tmp_path / "00000-x" / "manifest.json", {"documents": {
+        "s": {"kind": "seimu", "source_url": "https://www.city.example.jp/s.pdf"},
+        "y": {"kind": "yosan", "source_url": "https://www.city.example.jp/old.pdf"},
+    }})
+    result, _calls, manifest = run_with(monkeypatch, tmp_path, {"a.pdf": [b"%PDF-1.4 a"]})
+    assert (result.status, result.missing) == ("ok", 1)
+    assert "missing_since" in manifest["documents"]["y"]
+    assert "missing_since" not in manifest["documents"]["s"]
+
+
 def test_ocr_written_while_scraping_is_kept(monkeypatch, tmp_path):
     def ocr_meanwhile(work_dir):
         # a を取って途中の台帳が書かれたあと、別の容器の OCR が a を本文にした

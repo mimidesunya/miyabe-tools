@@ -22,8 +22,8 @@
   また試す。
 - manifest は 1 本読むたびに読み直して書き戻す（止めても続きから。読んでいる間に原典が
   差し替わっていたら書かない）。
-- **取得器と同時に走らせない。** どちらも manifest を書くので、同じ自治体で重なると
-  片方の書き込みが消える。
+- 取得器（`scrape_docs.py`）と同時に走らせてよい。manifest を書くときは両方が
+  `document_crawl.file_lock` を取り、取得器は OCR の結果を拾い直してから書く。
 - GPU は `MIYABE_NDLOCR_DEVICE=cuda` で使う。同時に GPU で読むのは会議録の索引 worker と
   合わせて `MIYABE_NDLOCR_GPU_SLOTS` 本（既定 2）までで、あふれた分は CPU で読む。
   なので `--workers` は 2 までがよい。
