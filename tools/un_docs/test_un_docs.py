@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
 
 import pytest
 
-HERE =Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.append(str(HERE.parent))
 
@@ -92,7 +93,11 @@ def test_iter_json_array_stops_at_truncated_end(tmp_path):
 
 # ---- 公開用の束（build_public.py）と索引（un_search.py） ----
 
-import build_public  # noqa: E402
+# tools/gyosei にも同じ名前の build_public.py がある。先に読まれた方が import で返るので、場所を決めて読む。
+_spec = importlib.util.spec_from_file_location("un_docs_build_public", HERE / "build_public.py")
+build_public = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = build_public
+_spec.loader.exec_module(build_public)
 import un_search  # noqa: E402
 
 

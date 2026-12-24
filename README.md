@@ -103,6 +103,7 @@ python tools/search/build_opensearch_index.py --mode update --doc-type minutes -
 
 ```bash
 python dev/run_tests.py            # pytest・php -l・PHP のテスト・MCP の型検査をまとめて
+python dev/run_tests.py --serial   # 1 つずつ順に（既定は 4 つを同時に。pytest は pytest-xdist があれば並列）
 python dev/run_tests.py --only pytest
 ```
 
