@@ -241,6 +241,12 @@ def test_council_documents_are_not_council_expenses():
     assert kind(title="令和9年2月定例会の会期日程（案）について", heading="新着情報") == ""
     assert kind(title="第3回", page_url="https://example.jp/gikai/gijiroku/2015.html") == ""
     assert kind(title="P1-7", heading="令和５年とうべつ議会だより") == ""
+    # 鹿児島市の調査時報（政務調査課のフォルダ）・別府市の名簿
+    jiho = "https://example.jp/gikai/seimuchousa/shigikai/koho/chosajiho/documents/01hyoshi.pdf"
+    assert kind(title="表紙", heading="内容", source_url=jiho) == ""
+    assert kind(title="会派別名簿", heading="市議会の日程") == ""
+    assert kind(title="令和6年度", source_url="https://example.jp/gikai/koho/seimuchousahi/r6.pdf") == "seimu"
+    assert kind(title="日本共産党", source_url="https://example.jp/gikai/seimuchousa/r6.pdf") == "seimu"
     # 政務活動費と名乗るもの、視察の報告、会派ごとの支出（安城市）、議員の名前だけのもの（浜田市）は残す。
     assert kind(title="第1回定例会の分", page_title="政務活動費の収支報告書") == "seimu"
     assert kind(title="領収書", heading="令和4年 第1回定例会") == "seimu"

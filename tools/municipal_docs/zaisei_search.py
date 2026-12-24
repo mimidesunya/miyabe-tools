@@ -51,7 +51,7 @@ INDEX_PREFIX = "miyabe-zaisei-v"
 # 索引に入れる形を変えたら上げる。次の更新で全部の文書が入れ直しになる。
 SCHEMA = 1
 # 種類ごとの選び方の版。選び方を変えたら上げると、その種類の文書だけが次の --update で入れ直される。
-KIND_RULES = {"seimu": 1}
+KIND_RULES = {"seimu": 2}
 # --update で、これだけ続けて自治体が失敗したら止める（1 自治体の台帳の傷みではなく、置き場か OpenSearch の故障）。
 MAX_FAILED_IN_A_ROW = 10
 BULK_DOCS = 400
