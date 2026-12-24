@@ -2,9 +2,10 @@
 """取得元 URL が空の自治体を、少しずつ自動で探索して埋める。
 
 登録した入口が死んだ自治体も探し直す。会議録は、前は取れていたのに会議候補 0 件が
-続くもの。例規は、走査を始めても取り切れない日が続き、入口のサーバーの名前が引けないか
-404 になっているもの（2026-12-24、joureikun.jp が legalcrud.com へ移り、14 自治体が
-10 月から止まっていた）。見つかった入口は、登録簿の URL がその死んだ入口のままの
+続くもの。それと会議録・例規とも、失敗や取り切れない走査が 14 日続き、入口が開けなく
+なっているもの（名前が引けない・つながらない・404・D1-Law の「システムエラー」の画面。
+2026-12-24、joureikun.jp が legalcrud.com へ移った 14 自治体と、g-reiki.net へ移った
+寝屋川市・大田市・みやき町が 10 月から止まっていた）。見つかった入口は、登録簿の URL がその死んだ入口のままの
 間だけ重ねる（`discovered_sources.apply_to_row`）。
 
 登録簿に URL が無い自治体は `crawl_status=unresolved` で、巡回のキューに
@@ -42,6 +43,7 @@ sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 sys.path.append(str(WORKSPACE_ROOT / "tools" / "reiki"))
 
 import discovered_sources  # noqa: E402
+from tools.tasks import status as batch_status  # noqa: E402
 
 DATA_ROOT = WORKSPACE_ROOT / "data"
 REGISTRY = {
@@ -51,8 +53,8 @@ REGISTRY = {
 # 1 回の実行で探索する自治体数。相手のサイトを 1 自治体あたり十数ページ
 # 開くので、まとめて回さない。
 DEFAULT_LIMIT = 20
-# 例規の走査を始めても取り切れない日がこれだけ続いたら、入口が生きているかを見る。
-REIKI_STALL_DAYS = 14
+# 失敗や取り切れない走査がこれだけ続いたら、入口が生きているかを見る。
+STALL_DAYS = 14
 # 名前が引けないのがこちらの回線のせいでないかを見る相手。
 CONTROL_HOST = "www.digital.go.jp"
 
@@ -87,22 +89,25 @@ def dead_entries(task_name: str) -> dict[str, str]:
     （`gijiroku_storage.entry_looks_dead`）。取得元がサイトを作り直した形で、
     URL が空ではないので `unresolved_codes` には入らず、誰も探し直さなかった
     （美深町・興部町・えりも町など、2026-10-08 に 6 自治体）。
-    例規は 0 件を記録していないので、走査の記録と入口の応答で見る（`dead_reiki_entries`）。
+    0 件にもならず落ち続けるものは、失敗の記録と入口の応答で見る（`entry_is_gone`）。
     """
     if task_name == "reiki":
         return dead_reiki_entries()
     if task_name != "gijiroku":
         return {}
+    failing = failing_days(task_name)
     import gijiroku_storage
     import gijiroku_targets
 
     entries: dict[str, str] = {}
     for target in gijiroku_targets.iter_scrapeable_gijiroku_targets():
-        if gijiroku_storage.entry_looks_dead(Path(target["work_dir"])) is None:
-            continue
         code = str(target.get("code") or "").strip()
         url = str(target.get("source_url") or "").strip()
-        if code and url:
+        if not code or not url:
+            continue
+        if gijiroku_storage.entry_looks_dead(Path(target["work_dir"])) is not None or (
+            failing.get(str(target.get("slug") or ""), 0) >= STALL_DAYS and entry_is_gone(url)
+        ):
             entries[code] = url
     return entries
 
@@ -115,19 +120,46 @@ def host_resolves(host: str) -> bool:
     return True
 
 
+def host_connects(host: str, port: int = 443) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=15):
+            return True
+    except OSError:
+        return False
+
+
+def is_moved_page(host: str, text: str) -> bool:
+    """200 で返る「もう無い」の画面か。D1-Law は、よそへ移った自治体にシステムエラーの画面を返す。"""
+    if not host.endswith("d1-law.com"):
+        return False
+    import discover_reiki_urls
+
+    return discover_reiki_urls.looks_like_error_page(text)
+
+
 def entry_is_gone(url: str) -> bool:
-    """入口のサーバーの名前が引けないか、404・410 か。混雑・遮断・時間切れは「死んだ」に数えない。"""
-    host = urlsplit(url).hostname or ""
+    """入口が開けなくなっているか。
+
+    名前が引けない・つながらない・404・410・「システムエラー」の画面を数える。混雑（503 など）・
+    遮断（403・途中で切られる）・返事の時間切れは数えない。名前もつながらないも、こちらの回線の
+    せいでないことを、確かめ用の相手で見る。
+    """
+    parts = urlsplit(url)
+    host = parts.hostname or ""
     if not host:
         return False
     if not host_resolves(host):
         return host_resolves(CONTROL_HOST)
+    if not host_connects(host, parts.port or (80 if parts.scheme == "http" else 443)):
+        return host_connects(CONTROL_HOST)
     import requests
 
     try:
         with requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; miyabe-tools/1.0)"},
                           timeout=15, stream=True) as response:
-            return response.status_code in (404, 410)
+            if response.status_code in (404, 410):
+                return True
+            return response.status_code == 200 and is_moved_page(host, response.text)
     except requests.RequestException:
         return False
 
@@ -142,16 +174,41 @@ def stalled_days(coverage: dict) -> int:
     return max(0, (started - finished).days)
 
 
+def failing_days(task_name: str) -> dict[str, int]:
+    """最後に取れてから、まだ失敗し続けている日数（slug → 日数）。
+
+    走査の記録だけでは足りない。入口が開けないと走査を始めた印も書かれない系統があり
+    （taikei・g-reiki、800 自治体余り）、寝屋川市と大田市は 10 月から失敗していたのに
+    0 日と数えていた。
+    """
+    snapshot = batch_status.read_state(f"{task_name}_snapshot").get("items") or {}
+    days: dict[str, int] = {}
+    for slug, item in (batch_status.read_state(task_name).get("items") or {}).items():
+        if not isinstance(item, dict) or str(item.get("status") or "") != "failed":
+            continue
+        failed = discovered_sources.parse_time(str(item.get("finished_at") or ""))
+        succeeded = [
+            parsed
+            for source in (item, snapshot.get(slug) or {})
+            if (parsed := discovered_sources.parse_time(str(source.get("last_checked_at") or ""))) is not None
+        ]
+        if failed is not None and succeeded:
+            days[slug] = max(0, (failed - max(succeeded)).days)
+    return days
+
+
 def dead_reiki_entries() -> dict[str, str]:
     import reiki_targets
 
+    failing = failing_days("reiki")
     entries: dict[str, str] = {}
     for target in reiki_targets.iter_reiki_targets():
         try:
             coverage = json.loads((Path(target["work_root"]) / "source_coverage.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            continue
-        if not isinstance(coverage, dict) or stalled_days(coverage) < REIKI_STALL_DAYS:
+            coverage = {}
+        stalled = stalled_days(coverage) if isinstance(coverage, dict) else 0
+        if max(stalled, failing.get(str(target.get("slug") or ""), 0)) < STALL_DAYS:
             continue
         code = str(target.get("code") or "").strip()
         url = str(target.get("source_url") or "").strip()
@@ -245,14 +302,21 @@ def run(task_name: str, *, limit: int = DEFAULT_LIMIT, retry_days: int = 14,
     if task_name not in REGISTRY:
         raise ValueError(f"未対応の task: {task_name}")
 
-    codes = discovered_sources.due_codes(
-        task_name, unresolved_codes(task_name), retry_days=retry_days, limit=limit
-    )
+    # 入口が死んだ自治体を先に。前は取れていたので、見つかればすぐ戻る。URL の無い自治体は
+    # 何度探しても見つからないものが多く、そちらを先にすると枠が残らない。
     dead = dead_entries(task_name)
-    if dead and (not limit or len(codes) < limit):
-        room = (limit - len(codes)) if limit else 0
-        dead_codes = [code for code in due_dead_entries(task_name, dead, retry_days=retry_days) if code not in codes]
-        codes += dead_codes[:room] if room else dead_codes
+    codes = due_dead_entries(task_name, dead, retry_days=retry_days)
+    if limit:
+        codes = codes[:limit]
+    if not limit or len(codes) < limit:
+        codes += [
+            code
+            for code in discovered_sources.due_codes(
+                task_name, unresolved_codes(task_name), retry_days=retry_days,
+                limit=(limit - len(codes)) if limit else 0,
+            )
+            if code not in codes
+        ]
     if not codes:
         print(f"[INFO] {task_name}: 探索する自治体はありません", flush=True)
         return {"task": task_name, "checked": 0, "registered": 0}

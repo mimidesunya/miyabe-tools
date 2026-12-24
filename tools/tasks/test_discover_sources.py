@@ -96,20 +96,67 @@ class DeadReikiEntryTest(unittest.TestCase):
         ):
             self.assertEqual(discover_sources.dead_entries("reiki"), {"40341": "https://gone.example.jp/40341/reiki/"})
 
-    def test_our_own_dns_outage_does_not_kill_entries(self) -> None:
+    def test_a_failing_entry_without_a_walk_record_is_dead(self) -> None:
+        # 27215 寝屋川市: 入口につながらないと、taikei は走査を始めた印を書かない
+        target = {**self.target("27215", "20261006_110000", ""), "slug": "27215-neyagawa-shi"}
+        state = {"27215-neyagawa-shi": {
+            "status": "failed", "finished_at": "2026-12-24 05:00:00", "last_checked_at": "2026-10-06 11:00:00"}}
+        import reiki_targets
+
+        with mock.patch.object(reiki_targets, "iter_reiki_targets", return_value=[target]), mock.patch.object(
+            discover_sources.batch_status, "read_state",
+            side_effect=lambda name: {"items": state} if name == "reiki" else {},
+        ), mock.patch.object(discover_sources, "host_resolves", return_value=True), mock.patch.object(
+            discover_sources, "host_connects", side_effect=lambda host, _port=443: host == discover_sources.CONTROL_HOST
+        ):
+            self.assertEqual(discover_sources.failing_days("reiki"), {"27215-neyagawa-shi": 78})
+            self.assertEqual(list(discover_sources.dead_entries("reiki")), ["27215"])
+
+    def test_dead_entries_are_searched_before_empty_rows(self) -> None:
+        searched: list[str] = []
+
+        def discover(_session, code, *_rest):
+            searched.append(code)
+            return {"url": "", "system_type": "", "confidence": "none", "note": ""}
+
+        with mock.patch.object(discover_sources, "unresolved_codes", return_value=["01001", "01002"]), mock.patch.object(
+            discover_sources, "dead_entries", return_value={"27215": "http://gone.example.jp/"}
+        ), mock.patch.object(discover_sources, "load_names_and_homepages", return_value=(
+            {}, {code: "https://example.jp/" for code in ("01001", "01002", "27215")}
+        )), mock.patch.object(discover_sources.discovered_sources, "WORK_ROOT", self.root), mock.patch.dict(
+            discover_sources.DISCOVERERS, {"reiki": discover}
+        ):
+            discover_sources.run("reiki", limit=2)
+        self.assertEqual(searched, ["27215", "01001"])
+
+    def test_our_own_outage_does_not_kill_entries(self) -> None:
         with mock.patch.object(discover_sources, "host_resolves", return_value=False):
             self.assertFalse(discover_sources.entry_is_gone("https://gone.example.jp/reiki/"))
+        with mock.patch.object(discover_sources, "host_resolves", return_value=True), mock.patch.object(
+            discover_sources, "host_connects", return_value=False
+        ):
+            self.assertFalse(discover_sources.entry_is_gone("https://gone.example.jp/reiki/"))
 
-    def test_only_not_found_counts_as_gone(self) -> None:
+    def test_what_counts_as_gone(self) -> None:
         import requests
 
-        for status, gone in ((404, True), (410, True), (403, False), (503, False), (200, False)):
-            response = mock.MagicMock(status_code=status)
+        error_page = "<title>システムエラー</title>"
+        for url, status, text, gone in (
+            ("https://example.jp/reiki/", 404, "", True),
+            ("https://example.jp/reiki/", 410, "", True),
+            ("https://example.jp/reiki/", 403, "", False),
+            ("https://example.jp/reiki/", 503, "", False),
+            ("https://example.jp/reiki/", 200, error_page, False),
+            # みやき町: D1-Law は移った自治体にも 200 で返す
+            ("https://ops-jg.d1-law.com/opensearch/x/init", 200, error_page, True),
+            ("https://ops-jg.d1-law.com/opensearch/x/init", 200, "<title>例規集</title>", False),
+        ):
+            response = mock.MagicMock(status_code=status, text=text)
             response.__enter__.return_value = response
             with mock.patch.object(discover_sources, "host_resolves", return_value=True), mock.patch.object(
-                requests, "get", return_value=response
-            ):
-                self.assertEqual(discover_sources.entry_is_gone("https://example.jp/reiki/"), gone, status)
+                discover_sources, "host_connects", return_value=True
+            ), mock.patch.object(requests, "get", return_value=response):
+                self.assertEqual(discover_sources.entry_is_gone(url), gone, (url, status))
 
 
 if __name__ == "__main__":

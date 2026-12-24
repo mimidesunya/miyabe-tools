@@ -1159,7 +1159,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail
 27212	https://ops-jg.d1-law.com/opensearch/SrMjF01/init?jctcd=8A85C0D651	d1-law	enabled		
 27213	https://www1.g-reiki.net/city.izumisano/reiki_menu.html	g-reiki	enabled		
 27214	https://www1.g-reiki.net/tondabayashi/reiki_menu.html	g-reiki	enabled		
-27215	http://www2.city.neyagawa.osaka.jp/reiki/reiki_menu.html	taikei	enabled		
+27215	https://www1.g-reiki.net/city.neyagawa.osaka/reiki_menu.html	g-reiki	enabled		
 27216	https://www.city.kawachinagano.lg.jp/static/reiki/reiki_menu.html	taikei	enabled		
 27217	https://en3-jg.d1-law.com/matsubara/d1w_reiki/reiki.html	d1-law	enabled		
 27218	https://www.city.daito.lg.jp/reiki_int/reiki_menu.html	taikei	enabled		
@@ -1325,7 +1325,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail
 32202	https://ops-jg.d1-law.com/opensearch/SrFeF01/init?jctcd=8A8B78EA9C	d1-law	enabled		
 32203	https://public2.legalcrud.com/izumo_city/reiki/	legalcrud	enabled		
 32204	https://www1.g-reiki.net/masuda/reiki_menu.html	g-reiki	enabled		
-32205	http://www.iwamigin.jp/ohda/reiki/index.html	taikei	enabled		
+32205	https://www1.g-reiki.net/city.ohda/reiki_menu.html	g-reiki	enabled		
 32206	https://www1.g-reiki.net/city.yasugi/reiki_menu.html	g-reiki	enabled		
 32207	https://www1.g-reiki.net/city.gotsu/reiki_menu.html	g-reiki	enabled		
 32209	https://www1.g-reiki.net/unnan/reiki_menu.html	g-reiki	enabled		
@@ -1586,7 +1586,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail
 41327	https://www.town.yoshinogari.lg.jp/section/reiki_int/	taikei	enabled		
 41341	https://www.town.kiyama.lg.jp/static/reiki/reiki.html	reiki.html	enabled		
 41345	https://www1.g-reiki.net/town.kamimine/reiki_menu.html	g-reiki	enabled		
-41346	https://ops-jg.d1-law.com/opensearch/SrMjF01/init?jctcd=8A9170542E	d1-law	enabled		
+41346	https://www1.g-reiki.net/town.miyaki/reiki_menu.html	g-reiki	enabled		
 41387	https://www1.g-reiki.net/genkai/reiki_menu.html	g-reiki	enabled		
 41401	https://www.town.arita.lg.jp/reiki_int/reiki_menu.html	taikei	enabled		
 41423	https://www.town.omachi.lg.jp/joureikun/	joureikun	enabled		

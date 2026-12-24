@@ -275,6 +275,8 @@ def incomplete_wait_reason(
         # 失敗の待ちと同じく、台帳を直す前の入力での結果は持ち越さない。飯島町は
         # 古い入口で 0 件が続いたあと入口を差し替えたが、新しい入口を 1 日試せなかった。
         return ""
+    if input_generation.scraper_code_changed(item, WORKSPACE_ROOT):
+        return ""
     if str(item.get("message") or "").strip().startswith("停止"):
         return ""
     try:
@@ -315,6 +317,15 @@ FAILED_RETRY_DAYS = 7
 # 1 日 1 回の入口確認に留まる。
 FAILED_QUICK_RETRY_DAYS = 1
 FAILED_QUICK_RUN_SECONDS = 120
+
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
+
+# 前の巡回が時間の区切りで終わり、順番が回らなかった自治体の印（batch.defer_targets）。
+CYCLE_DEFERRED_KEY = "cycle_deferred_at"
+# 先に回す自治体に足す点。priority_score の group の差（10 億）より大きくする。
+# 登録簿か取得器を直した自治体は、直しが効くかを早く知りたいので 1 番先に試す。
+FIXED_INPUT_BOOST = 20_000_000_000
+CYCLE_DEFERRED_BOOST = 10_000_000_000
 
 
 def failure_is_retryable(finished_at: str, started_at: str = "") -> bool:
@@ -726,6 +737,7 @@ class PriorityCalculator:
         elif previous_item_failed_with_error(self.reflect_task_name, slug):
             failed_task_name = self.reflect_task_name
 
+        fixed_since_failure = False
         if failed_task_name:
             failed_item = task_item(failed_task_name, slug)
             if not input_generation.fingerprint_matches_observed_input(
@@ -736,15 +748,20 @@ class PriorityCalculator:
                 # registryを直した後まで旧URLの失敗待ちを引き継ぐと、修正した入力を
                 # 最大7日試せない。入力世代が変わった失敗は現在世代を止めない。
                 failed_task_name = ""
+                fixed_since_failure = True
 
         freshness = freshness_metadata.item_freshness(self.task_name, target)
         retry_after_failure = False
         if failed_task_name:
             failed_item = task_item(failed_task_name, slug)
             failed_at = failure_reference_time(failed_task_name, slug, failed_item)
-            if not failure_is_retryable(
-                failed_at, str(failed_item.get("started_at") or "")
-            ) and not shrink_confirmation_pending(target, failed_at):
+            # 取得器の側を直したあとも同じ。直す前の失敗では待たせない。
+            fixed_since_failure = input_generation.scraper_code_changed(failed_item, WORKSPACE_ROOT)
+            if (
+                not fixed_since_failure
+                and not failure_is_retryable(failed_at, str(failed_item.get("started_at") or ""))
+                and not shrink_confirmation_pending(target, failed_at)
+            ):
                 return {
                     "priority_group": 5,
                     "priority_score": 0,
@@ -833,6 +850,11 @@ class PriorityCalculator:
             freshness_date=freshness_date,
             last_checked_at=str(freshness.get("last_checked_at") or ""),
         )
+        if score > 0:
+            if fixed_since_failure:
+                score += FIXED_INPUT_BOOST
+            elif task_item(self.task_name, slug).get(CYCLE_DEFERRED_KEY):
+                score += CYCLE_DEFERRED_BOOST
 
         return {
             "priority_group": priority_group,

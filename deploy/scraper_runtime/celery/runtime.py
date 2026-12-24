@@ -310,6 +310,13 @@ def _iter_supported_target_slugs(task_name: str) -> list[str]:
 def task_has_remaining_work(task_name: str) -> bool:
     # 「対象が未登録」「失敗」「総数不明」「取得数が総数未満」は残作業あり。
     # 残作業がある場合は通常周期より短い間隔で再投入を許可する。
+    # 時間の区切りで次の回へ回した自治体（tools/tasks/batch.py の defer_targets）も残作業。
+    # 完了済みの確認だけが残ると、件数では残作業に見えず 1 日 1 区切りしか進まない。
+    items = load_background_task_status(task_name).get("items")
+    if isinstance(items, dict) and any(
+        isinstance(item, dict) and item.get("cycle_deferred_at") for item in items.values()
+    ):
+        return True
     known_items = _known_status_items(task_name)
     target_slugs = _iter_supported_target_slugs(task_name)
     if target_slugs:

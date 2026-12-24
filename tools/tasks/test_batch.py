@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import argparse
+import json
+import sys
 import unittest
+from datetime import timedelta
 from pathlib import Path
 import time
 import tempfile
 from types import SimpleNamespace
+from unittest import mock
 
 from tools.tasks import batch
 
@@ -176,6 +181,86 @@ class PreservePreviousFailedItemsTest(unittest.TestCase):
         items = self._preserve({"20417-ooshika-mura"})
         self.assertNotIn("20417-ooshika-mura", items)
         self.assertIn("01234-test-shi", items)
+
+
+class CycleTimeLimitTest(unittest.TestCase):
+    """長い巡回は時間で区切り、残りを次の回へ回す。"""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        script = self.root / "tools" / "reiki" / "scrapers" / "fake.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("import time\ntime.sleep(1.2)\nprint('done')\n", encoding="utf-8")
+        batch.batch_status.configure_status_root(self.root / "status")
+        self.addCleanup(batch.batch_status.configure_status_root, None)
+        for patcher in (
+            mock.patch.object(batch.batch_status, "management_db", None),
+            mock.patch.object(batch.batch_status, "invalidate_runtime_caches"),
+            mock.patch.object(batch.task_backfill, "previous_failed_items", return_value={}),
+            mock.patch.object(batch, "install_stop_signal_handlers", return_value=SimpleNamespace(
+                should_stop=lambda: False, returncode=lambda: 143)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        batch.scraping_priority._TASK_STATUS_CACHE.clear()
+        self.addCleanup(batch.scraping_priority._TASK_STATUS_CACHE.clear)
+        self.targets = [
+            {"slug": slug, "code": slug[:5], "name": slug, "system_type": "g-reiki", "source_url": "https://same.example/"}
+            for slug in ("01001-a", "01002-b", "01003-c")
+        ]
+
+    def run_batch(self, *arguments: str) -> dict:
+        parser = argparse.ArgumentParser()
+        batch.add_common_arguments(parser)
+        args = parser.parse_args(["--parallel", "2", "--per-host-start-interval", "0", "--no-build-index", *arguments])
+        spec = batch.BatchSpec(
+            task_name="reiki", progress_unit="ordinance", index_doc_type="reiki",
+            batch_dir=self.root / "batch", project_root=self.root,
+            priority=SimpleNamespace(
+                target_priority_info=lambda _target: {"priority_score": 1, "priority_label": "stale_complete"},
+                sort_targets_by_priority=lambda targets: targets,
+                priority_queue_key=lambda target: target["slug"],
+            ),
+            build_child_command=lambda _args, _target: [sys.executable, "tools/reiki/scrapers/fake.py"],
+            scrape_state_path=lambda target: self.root / f"{target['slug']}.json",
+            actual_scrape_progress=lambda _target: (1, 1),
+            scrape_completion_error=lambda _target, _progress: "",
+            target_freshness=lambda _target: {"freshness_date": "", "freshness_basis": ""},
+        )
+        self.assertEqual(batch.run_batch(spec, args, [dict(target) for target in self.targets]), 0)
+        return batch.batch_status.read_state("reiki")["items"]
+
+    def test_the_rest_is_deferred_and_the_running_one_finishes(self) -> None:
+        items = self.run_batch("--max-cycle-seconds", "1")
+        self.assertEqual([items[t["slug"]]["status"] for t in self.targets], ["ok", "pending", "pending"])
+        self.assertEqual(items["01002-b"]["message"], batch.CYCLE_DEFERRED_MESSAGE)
+        self.assertTrue(items["01002-b"][batch.scraping_priority.CYCLE_DEFERRED_KEY])
+        self.assertNotIn(batch.scraping_priority.CYCLE_DEFERRED_KEY, items["01001-a"])
+        # どの版の取得器で走らせたかも残る。
+        self.assertEqual(items["01001-a"]["scraper_script"], "tools/reiki/scrapers/fake.py")
+
+    def test_long_unconfirmed_municipalities_are_written_down(self) -> None:
+        now = batch.freshness_metadata.now_tokyo()
+        checked = {"01001-a": 3, "01002-b": 78}
+        items = {
+            slug: {"last_checked_at": (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")}
+            for slug, days in checked.items()
+        }
+        with mock.patch.object(batch.scraping_priority, "task_item",
+                               side_effect=lambda name, slug: items.get(slug, {}) if name == "reiki_snapshot" else {}):
+            batch.write_unconfirmed(SimpleNamespace(task_name="reiki"), self.targets)
+        written = json.loads((self.root / "status" / "reiki_unconfirmed.json").read_text(encoding="utf-8"))
+        self.assertEqual((written["count"], written["days"]), (2, batch.UNCONFIRMED_DAYS))
+        self.assertEqual([(row["slug"], row["days"]) for row in written["items"]], [("01003-c", None), ("01002-b", 78)])
+
+    def test_filtered_runs_and_zero_are_not_limited(self) -> None:
+        args = SimpleNamespace(max_cycle_seconds=1, filter="")
+        self.assertTrue(batch.cycle_time_is_up(args, time.monotonic() - 2))
+        self.assertFalse(batch.cycle_time_is_up(args, time.monotonic()))
+        self.assertFalse(batch.cycle_time_is_up(SimpleNamespace(max_cycle_seconds=1, filter="x"), time.monotonic() - 2))
+        self.assertFalse(batch.cycle_time_is_up(SimpleNamespace(max_cycle_seconds=0, filter=""), time.monotonic() - 2))
 
 
 if __name__ == "__main__":

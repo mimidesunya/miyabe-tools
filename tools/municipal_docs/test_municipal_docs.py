@@ -20,6 +20,7 @@ import reread_pdf_text  # noqa: E402
 import scrape_docs  # noqa: E402
 from discover_docs import KIND_BY_KEY, crawl_kind, link_priority, names_kind, score_page  # noqa: E402
 from document_crawl import (  # noqa: E402
+    HostBlocked,
     FetchedDocument,
     file_lock,
     load_manifest,
@@ -276,6 +277,8 @@ def run_with(monkeypatch, tmp_path, answers):
         calls.append(name)
         answer = answers[name].pop(0)
         answer = answer(work_dir) if callable(answer) else answer
+        if isinstance(answer, HostBlocked):
+            raise answer
         if isinstance(answer, Exception):
             return FetchedDocument("failed", error=answer)
         return FetchedDocument("fetched", raw=answer, headers={"Content-Type": "application/pdf"})
@@ -295,8 +298,43 @@ def test_a_dropped_connection_is_tried_once_more_at_the_end(monkeypatch, tmp_pat
         "c.pdf": [requests.ConnectionError("x"), requests.ConnectionError("x")],
     })
     assert calls == ["a.pdf", "b.pdf", "c.pdf", "a.pdf", "c.pdf"]
-    assert (result.downloaded, result.failed, result.status) == (1, 2, "partial")
+    assert (result.downloaded, result.failed, result.dead_links, result.status) == (1, 1, 1, "partial")
     assert len(manifest["documents"]) == 3
+
+
+def test_dead_links_on_the_source_page_are_not_our_failure(monkeypatch, tmp_path):
+    # 北海道池田町は、頁に残っている切れたリンク 53 本で毎回「一部失敗」になっていた
+    result, _calls, manifest = run_with(monkeypatch, tmp_path, {
+        "a.pdf": [b"%PDF-1.4 a"], "b.pdf": [requests.HTTPError("HTTP 404")], "c.pdf": [requests.HTTPError("HTTP 410")]})
+    assert (result.failed, result.dead_links, result.status) == (0, 2, "ok")
+    assert manifest["last_run"]["dead_links"] == 2
+    assert sum("last_error" in entry for entry in manifest["documents"].values()) == 2
+
+
+def test_a_resting_host_does_not_stop_the_other_hosts(monkeypatch, tmp_path):
+    # 北斗市は、つながらない古い ftp. のホストの文書が先に来て、本体の文書を 1 本も取らなかった
+    result, calls, _manifest = run_with(monkeypatch, tmp_path, {
+        "a.pdf": [HostBlocked("ftp.city.example.jp")], "b.pdf": [HostBlocked("ftp.city.example.jp")], "c.pdf": [b"%PDF-1.4 c"]})
+    assert calls == ["a.pdf", "b.pdf", "c.pdf"]
+    assert (result.downloaded, result.status) == (1, "host_blocked")
+    assert result.errors == ["ホストを休止中: ftp.city.example.jp"]
+
+
+def test_a_resting_page_does_not_stop_the_other_seeds():
+    class Resting(FakeFetcher):
+        def html(self, url):
+            if "old." in url:
+                raise HostBlocked("old.example.jp")
+            return super().html(url)
+
+    result = scrape_docs.RunResult(slug="x")
+    page = "https://www.city.example.jp/yosan.html"
+    found = scrape_docs.collect_candidates(
+        Resting({page: "<title>令和6年度予算書</title><a href='a.pdf'>予算書</a>"}),
+        [Seed("yosan", "https://old.example.jp/y.html", "high"), Seed("yosan", page, "high")],
+        max_pages=5, max_depth=1, result=result)
+    assert [candidate.url for candidate in found] == ["https://www.city.example.jp/a.pdf"]
+    assert result.status == "host_blocked"
 
 
 def test_kinds_not_walked_are_not_called_missing(monkeypatch, tmp_path):

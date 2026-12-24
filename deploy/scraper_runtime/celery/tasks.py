@@ -687,14 +687,18 @@ def sweep_pdf_ocr(limit: int = 0) -> dict[str, object]:
 # 会議録と例規集で別のタスクにする。**作業領域の mount が worker ごとに違う。**
 # 例規の worker には work/gijiroku が無いので、そこで会議録側を回すと
 # 何も見つからないまま「対象なし」で終わる。書き込みも消える。
+#
+# 巡回と同じく別のプロセスで走らせる。常駐の worker の中で読むと、配備しても
+# 再起動するまで古いコードのまま探す（2026-12-24 の直しがこれで効いていなかった）。
 def _run_source_discovery(task_name: str, limit: int) -> dict[str, object]:
-    from tools.tasks import discover_sources
-
-    batch = int(limit or 0) or discover_sources.DEFAULT_LIMIT
+    command = _python_command() + ["tools/tasks/discover_sources.py", "--task", task_name]
+    if int(limit or 0) > 0:
+        command += ["--limit", str(int(limit))]
     try:
-        return discover_sources.run(task_name, limit=batch)
+        _run_command(f"{task_name} source discovery", command)
     except Exception as exc:
         return {"task": task_name, "error": str(exc)}
+    return {"task": task_name, "ok": True}
 
 
 @app.task(name="deploy.scraper_runtime.celery.tasks.sweep_gijiroku_source_discovery")

@@ -4619,6 +4619,10 @@ function homepage_task_status_summary(
     if (in_array($taskKey, ['gijiroku', 'reiki'], true)) {
         $fullCycle = background_task_full_cycle_state(background_task_full_cycle($taskKey));
         $stats[] = ['label' => '全体の巡回', 'value' => $fullCycle['value'], 'warning' => $fullCycle['overdue']];
+        $unconfirmed = background_task_unconfirmed($taskKey);
+        if ($unconfirmed !== null) {
+            $stats[] = ['label' => $unconfirmed['days'] . '日以上取れていない', 'value' => (string)$unconfirmed['count']];
+        }
     }
 
     return [

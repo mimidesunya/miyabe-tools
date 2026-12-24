@@ -8,12 +8,15 @@
 「OCR の順番」）:
 
 1. **一覧・概要・収支報告書・手引など**（領収書の束でない物）。薄くて、誰がいくら何に
-   使ったかが分かる。試しでは全体の 1〜2 割。
-2. **領収書・証拠書類の束**。試しでは 86%（神戸市だけで 79%）。
+   使ったかが分かる。
+2. **政務活動費の厚い物**（11 頁以上）。議員・会派ごとの収支報告書だが、1〜2 頁目のあとは
+   綴じ込んだ領収書や請求書が続く（2026-12-24 に福井県・愛知県・さいたま市・島根県・松山市・
+   奈良市の 6 本を開いて、6 本ともこの形）。
+3. **領収書・証拠書類の束**。
 
-どちらの段も新しい年度から、同じ年度の中は頁の少ない物から読む。多くの団体が早く
+どの段も新しい年度から、同じ年度の中は頁の少ない物から読む。多くの団体が早く
 検索に載り、神戸市のような大きい束は後ろに回る。領収書を本格的に読む前に、
-`--tier 2 --code 28100 --limit-docs 3` などで、店名・金額・日付が取れるかを確かめる。
+`--tier 3 --code 28100 --limit-docs 3` などで、店名・金額・日付が取れるかを確かめる。
 
 - 原典のファイルは変えない。本文 `text/<doc_id>.txt.gz` と manifest の印だけを書く
   （`text_status: ok`・`text_source: ocr:ndlocr-lite`）。
@@ -65,13 +68,20 @@ MAX_PAGES = 2000
 # 一緒に綴じた束も、中身の大半は領収書なのでこちらに入れる。
 RECEIPT_RE = re.compile(r"領収|証拠|証憑|支出伝票|添付書類")
 TIER_SUMMARY = 1
-TIER_RECEIPTS = 2
-TIER_NAMES = {TIER_SUMMARY: "一覧・報告書など", TIER_RECEIPTS: "領収書の束"}
+TIER_THICK = 2
+TIER_RECEIPTS = 3
+TIER_NAMES = {TIER_SUMMARY: "一覧・報告書など", TIER_THICK: "領収書も綴じた厚い報告書", TIER_RECEIPTS: "領収書の束"}
+# 政務活動費でこれより厚い物は、領収書も一緒に綴じてある見込みで後に回す。
+SUMMARY_MAX_PAGES = 10
 
 
 def tier_of(entry: dict) -> int:
     label = " ".join(str(entry.get(key) or "") for key in ("heading", "title", "page_title"))
-    return TIER_RECEIPTS if RECEIPT_RE.search(label) else TIER_SUMMARY
+    if RECEIPT_RE.search(label):
+        return TIER_RECEIPTS
+    if entry.get("kind") == "seimu" and int(entry.get("pages") or 0) > SUMMARY_MAX_PAGES:
+        return TIER_THICK
+    return TIER_SUMMARY
 
 
 def needs_ocr(entry: dict) -> bool:
@@ -270,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kinds", nargs="+", default=[], help="種類（seimu・yosan など）。省くと全部")
     parser.add_argument("--code", action="append", default=[], help="団体コード（複数可）。省くと全国")
     parser.add_argument("--tier", type=int, action="append", choices=sorted(TIER_NAMES), default=[],
-                        help="1: 一覧・報告書など、2: 領収書の束。省くと両方（1 が先）")
+                        help="1: 一覧・報告書など、2: 政務活動費の 11 頁以上、3: 領収書の束。省くと全部（1 が先）")
     parser.add_argument("--limit-docs", type=int, default=0, help="読む本数の上限（並べた順の先頭から。0 は無制限）")
     parser.add_argument("--workers", type=int, default=1, help="同時に読む本数（GPU は 2 本まで）")
     parser.add_argument("--reread-unpaged", action="store_true",

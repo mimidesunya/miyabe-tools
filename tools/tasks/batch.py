@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import os
 import re
 import shlex
 import subprocess
@@ -19,6 +21,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import freshness_metadata
 from tools.gijiroku import build_locks
 from tools.tasks import backfill as task_backfill
 from tools.tasks import index_outbox
@@ -53,6 +56,24 @@ INDEX_DONE_RE = re.compile(r"^\[DONE\]\s+.*\bcount=(?P<count>\d+)\b")
 
 # index 更新の build lock をこの秒数まで待ち、取れなければスキップして次回に回す。
 INDEX_LOCK_WAIT_SECONDS = 600.0
+
+# 1 回の巡回で、新しい自治体を起動し続ける時間の上限（秒）。
+#
+# 対象と順番は巡回の頭で 1 度だけ決まる。g-reiki.net のように 1 つのサーバーに
+# 何十自治体もあると、1 件ずつしか回せないので巡回が何日も続き、その間に直した
+# 取得元や取得器は順番に入れない（2026-12-24、例規の巡回が 69 自治体で 50 時間
+# かかる見込みになり、朝に直した 16 自治体が待ったままだった）。ここで区切れば、
+# 次の巡回が登録簿とコードを読み直して選び直す。起動済みの自治体は最後まで走る。
+MAX_CYCLE_SECONDS = 6 * 60 * 60
+MAX_CYCLE_SECONDS_ENV = "SCRAPER_MAX_CYCLE_SECONDS"
+CYCLE_DEFERRED_MESSAGE = "巡回の時間の区切りで次の回へ"
+
+
+def default_max_cycle_seconds() -> int:
+    try:
+        return max(0, int(str(os.getenv(MAX_CYCLE_SECONDS_ENV, "")).strip()))
+    except ValueError:
+        return MAX_CYCLE_SECONDS
 
 
 @dataclass(frozen=True)
@@ -137,6 +158,13 @@ def add_common_arguments(parser: argparse.ArgumentParser) -> None:
         help="子プロセスがこの秒数まったく出力しなければ打ち切る（0 は無制限）",
     )
     parser.add_argument(
+        "--max-cycle-seconds",
+        type=int,
+        default=default_max_cycle_seconds(),
+        help="この秒数を過ぎたら新しい自治体を起動せず、残りを次の巡回へ回す"
+        f"（0 は無制限。既定は {MAX_CYCLE_SECONDS_ENV} か {MAX_CYCLE_SECONDS}。--filter のときは効かない）",
+    )
+    parser.add_argument(
         "--refresh-seconds",
         type=float,
         default=5.0,
@@ -195,6 +223,72 @@ def validate_common_args(args: argparse.Namespace) -> str:
     if getattr(args, "ignore_wait", False) and not str(args.filter or "").strip():
         return "--ignore-wait は --filter と一緒に指定してください。"
     return ""
+
+
+def cycle_time_is_up(args: argparse.Namespace, started_at: float) -> bool:
+    """巡回の時間の区切りに来たか。自治体を絞った回は区切らない。"""
+    limit = int(getattr(args, "max_cycle_seconds", 0) or 0)
+    if limit <= 0 or str(getattr(args, "filter", "") or "").strip():
+        return False
+    return time.monotonic() - started_at >= limit
+
+
+# 完了済みの自治体は 30 日おきに確かめ直す。順番待ちを見込んでも、これを過ぎたら止まっている。
+UNCONFIRMED_DAYS = 35
+
+
+def write_unconfirmed(spec: BatchSpec, targets: list[dict]) -> list[dict]:
+    """取得対象なのに `UNCONFIRMED_DAYS` 日以上取れていない自治体を書き出す（状況の頁に件数を出す）。
+
+    「取得失敗」の数は毎日入れ替わるので、同じ自治体が何か月も失敗し続けても目立たない。
+    寝屋川市・大田市・みやき町の例規集は 10 月から取れていなかったが、誰も気づかなかった。
+    """
+    now = freshness_metadata.now_tokyo()
+    rows: list[dict] = []
+    for target in targets:
+        slug = str(target["slug"])
+        items = [scraping_priority.task_item(name, slug) for name in (spec.task_name, f"{spec.task_name}_snapshot")]
+        checked = max((str(item.get("last_checked_at") or "") for item in items), default="")
+        parsed = freshness_metadata.parse_datetime_text(checked)
+        days = (now - parsed).days if parsed is not None else None
+        if days is not None and days < UNCONFIRMED_DAYS:
+            continue
+        rows.append({
+            "slug": slug,
+            "name": str(target.get("full_name") or target.get("name") or ""),
+            "system_type": str(target.get("system_type") or ""),
+            "last_checked_at": checked,
+            "days": days,
+            "message": str(items[0].get("message") or "")[:200],
+        })
+    rows.sort(key=lambda row: (row["days"] is not None, -(row["days"] or 0), row["slug"]))
+    path = batch_status.status_path(f"{spec.task_name}_unconfirmed")
+    payload = {"generated_at": batch_status.now_text(), "days": UNCONFIRMED_DAYS, "count": len(rows), "items": rows}
+    temporary = path.with_suffix(".json.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        temporary.replace(path)
+    except OSError as exc:  # 見張りの控えが書けなくても取得は続ける
+        print(f"[WARN] 長く取れていない自治体の控えを書けませんでした: {exc}", flush=True)
+    return rows
+
+
+def defer_targets(status_state: dict, targets: list[dict]) -> None:
+    """起動しなかった自治体に「次の回へ」の印を付ける。
+
+    次の回は、この印の付いた自治体を先に回す（`priority.CYCLE_DEFERRED_KEY`）。先に
+    回さないと、取りかけの自治体が毎回先頭に来て、後ろの自治体に順番が回らない。
+    """
+    deferred_at = batch_status.now_text()
+    for target in targets:
+        batch_status.update_item(
+            status_state,
+            str(target["slug"]),
+            status="pending",
+            message=CYCLE_DEFERRED_MESSAGE,
+            extra_fields={scraping_priority.CYCLE_DEFERRED_KEY: deferred_at},
+        )
 
 
 # --filter の部分一致で対象自治体を絞り込む。
@@ -327,13 +421,16 @@ def launch_worker(
     stderr_path = run_logs_dir / f"{slug}.err.log"
     state_path = spec.scrape_state_path(target)
     remove_stale_scrape_state(state_path)
+    command = spec.build_child_command(args, target)
+    # 結果と一緒に、どの版の取得器で走らせたかを残す（失敗の待ちを、直したあとまで持ち越さない）。
+    target["scraper_code"] = input_generation.scraper_code(command, spec.project_root)
 
     stdout_handle = stdout_path.open("w", encoding="utf-8", newline="")
     stderr_handle = None
     try:
         stderr_handle = stderr_path.open("w", encoding="utf-8", newline="")
         process = subprocess.Popen(
-            spec.build_child_command(args, target),
+            command,
             cwd=str(spec.project_root),
             stdout=stdout_handle,
             stderr=stderr_handle,
@@ -590,6 +687,7 @@ def record_target_result(
         "scrape_input_fingerprint": input_generation.input_fingerprint(
             spec.index_doc_type, target
         ),
+        **(target.get("scraper_code") or {}),
     }
     if overall_status == "ok":
         extra_fields["last_checked_at"] = finished_at
@@ -918,6 +1016,9 @@ def run_batch(
     TARGET_OUTCOMES["failed"] = 0
 
     targets = filter_targets(targets, args.filter)
+    if targets and not args.list_targets and not str(args.filter or "").strip():
+        unconfirmed = write_unconfirmed(spec, targets)
+        print(f"[INFO] {UNCONFIRMED_DAYS}日以上取れていない自治体: {len(unconfirmed)}", flush=True)
     targets = select_runnable_targets(
         spec,
         targets,
@@ -972,6 +1073,7 @@ def run_batch(
         last_status_at = 0.0
         host_last_start_at: dict[str, float] = {}
         shutdown_started = False
+        cycle_started_at = time.monotonic()
 
         # スクレイピング枠と index 枠を分けて state に書き、画面でも別々に見せる。
         def write_status_state() -> None:
@@ -1234,6 +1336,17 @@ def run_batch(
                 handle_completed_scrape_worker(worker, returncode)
             for index_worker, returncode in completed_index_workers:
                 handle_completed_index_worker(index_worker, returncode)
+
+            if pending_targets and not shutdown_started and cycle_time_is_up(args, cycle_started_at):
+                deferred = pending_targets.remaining_targets()
+                pending_targets.clear()
+                defer_targets(status_state, deferred)
+                write_status_state()
+                made_progress = True
+                print(
+                    f"[INFO] 巡回を始めて {args.max_cycle_seconds} 秒たったので、残り {len(deferred)} 自治体を次の回へ回します",
+                    flush=True,
+                )
 
             # 空いた枠に、優先度順で起動可能な自治体を割り当てる。
             host_active_counts = count_active_by_host(active_workers)

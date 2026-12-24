@@ -65,19 +65,23 @@ class OcrDocsTest(unittest.TestCase):
     def manifest(self, work_dir: Path) -> dict:
         return json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))
 
-    def test_receipt_bundles_go_to_the_second_tier(self) -> None:
+    def test_receipt_bundles_and_thick_reports_go_later(self) -> None:
         self.assertEqual(o.tier_of({"heading": "会派別の領収書"}), o.TIER_RECEIPTS)
         self.assertEqual(o.tier_of({"heading": "各会派の収入・支出報告書、支出調書、整理簿、領収書"}), o.TIER_RECEIPTS)
         self.assertEqual(o.tier_of({"heading": "政務活動費", "title": "証拠書類"}), o.TIER_RECEIPTS)
         self.assertEqual(o.tier_of({"heading": "収支報告書", "title": "令和7年度"}), o.TIER_SUMMARY)
         self.assertEqual(o.tier_of({"heading": "政務活動費の手引"}), o.TIER_SUMMARY)
+        # 政務活動費の厚い報告書は、2 頁目あたりから領収書が綴じてある。予算書・決算書は厚くても本文。
+        self.assertEqual(o.tier_of({"heading": "収支報告書", "kind": "seimu", "pages": 10}), o.TIER_SUMMARY)
+        self.assertEqual(o.tier_of({"heading": "収支報告書", "kind": "seimu", "pages": 11}), o.TIER_THICK)
+        self.assertEqual(o.tier_of({"heading": "決算書", "kind": "kessan", "pages": 300}), o.TIER_SUMMARY)
 
     def test_order_is_summaries_first_then_newest_year_then_fewest_pages(self) -> None:
         candidates = o.collect_candidates(self.root, kinds={"seimu"})
         self.assertEqual([c.doc_id for c in candidates], [
             # 1 段目: 新しい年度から、同じ年度は頁の少ない物から。年度不明は後ろ。
             "k_report", "g_list", "k_old_report", "g_unknown_year",
-            # 2 段目: 領収書の束も同じ並べ方。大きい束は後ろ。
+            # 領収書の束も同じ並べ方。大きい束は後ろ。
             "k_receipt_small", "k_receipt_big", "g_bundle",
         ])
 

@@ -45,6 +45,7 @@ $dispatchedOnly = background_task_full_cycle_state(['dispatched_at' => '2026-12-
 check('積んだだけでは回ったことにしない', $dispatchedOnly['overdue'] === true);
 
 check('task 名で外へ出ない', background_task_full_cycle('../../config') === []);
+check('長く取れていない自治体の控えが無ければ出さない', background_task_unconfirmed('../../no-such-task') === null);
 
 if ($failures > 0) {
     fwrite(STDERR, "{$failures} failure(s)\n");

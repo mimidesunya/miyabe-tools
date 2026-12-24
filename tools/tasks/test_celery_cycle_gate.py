@@ -192,6 +192,18 @@ class FullCycleGateTest(unittest.TestCase):
         self._write_status(running=True, started_at=self._stamp(60), heartbeat_at=self._stamp(10))
         self.assertFalse(self._due())
 
+    def test_targets_left_by_the_time_limit_count_as_remaining_work(self) -> None:
+        # 完了済みの確認だけが残っても、24 時間待たずに続きを回す。
+        mock.patch.stopall()
+        with mock.patch.object(celery_runtime, "ROOT", Path(self._tmpdir.name)), mock.patch.object(
+            celery_runtime, "_iter_supported_target_slugs", return_value=["x"]
+        ):
+            done = {"status": "ok", "progress_current": 3, "progress_total": 3}
+            self._write_status(items={"x": done})
+            self.assertFalse(celery_runtime.task_has_remaining_work("gijiroku"))
+            self._write_status(items={"x": {**done, "cycle_deferred_at": self._stamp(60)}})
+            self.assertTrue(celery_runtime.task_has_remaining_work("gijiroku"))
+
     def test_mark_keeps_other_events_and_writes_tokyo_time(self) -> None:
         at = datetime(2026, 12, 4, 13, 30, 5, tzinfo=ZoneInfo("Asia/Tokyo")).timestamp()
         celery_runtime.mark_full_cycle("gijiroku", "started", now=at)

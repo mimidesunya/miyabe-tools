@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+from pathlib import Path
 from typing import Any
 
 from tools.gijiroku import crawl_policy
@@ -98,6 +100,71 @@ def input_fingerprint(
     )
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+# 直した取得器を、失敗の待ちに関わらず試すための印。
+#
+# 失敗した自治体は最長 7 日待つ。登録の URL を直すと待ちは消えるが、取得器の
+# コードを直しても消えなかった。2026-12-24 の朝に dbsr.py を直した鳥取県・
+# 国分寺市・鹿児島県は、直す前の失敗の待ちが残り、直しが効くかを年末まで
+# 試せない形だった。走らせた取得器のファイルとその中身の印を結果に残し、
+# 中身が変わっていれば待たない。試し直せば新しい印が付くので、繰り返さない。
+SCRAPER_CODE_KEYS = ("scraper_script", "scraper_digest")
+_PYTHON_IMPORT_RE = re.compile(
+    r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+([\w, \t]+)|import[ \t]+([\w.]+))", re.MULTILINE
+)
+
+
+def _script_files(path: Path, root: Path) -> list[Path]:
+    """取得器と、それが直接読む自前の部品。部品の側を直したときも分かるように数える。"""
+    files = [path]
+    if path.suffix == ".py":
+        folders = (path.parent, path.parent.parent, root / "tools", root)
+        for package, members, module in _PYTHON_IMPORT_RE.findall(path.read_text(encoding="utf-8")):
+            names = [module] if module else [package, *(f"{package}.{name.split()[0]}" for name in members.split(",") if name.split())]
+            for name in names:
+                parts = name.replace(".", "/") + ".py"
+                found = next((folder / parts for folder in folders if (folder / parts).is_file()), None)
+                if found is not None and found not in files:
+                    files.append(found)
+    return files
+
+
+def _script_digest(path: Path, root: Path) -> str:
+    digest = hashlib.sha256()
+    for file in _script_files(path, root):
+        # 改行の違い（手元は CRLF、本番は LF）で別物にしない。
+        digest.update(file.name.encode("utf-8") + b"\0" + file.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()[:16]
+
+
+def scraper_code(command: list[str], root: Path) -> dict[str, str]:
+    """起動するコマンドから、取得器のファイル（root からの相対）と中身の印を返す。無ければ空。"""
+    for part in command[1:]:
+        text = str(part)
+        if text.startswith("-") or not text.endswith((".py", ".php")):
+            continue
+        path = Path(text) if Path(text).is_absolute() else root / text
+        try:
+            relative = path.resolve().relative_to(root.resolve()).as_posix()
+            return dict(zip(SCRAPER_CODE_KEYS, (relative, _script_digest(path, root))))
+        except (OSError, ValueError):
+            return {}
+    return {}
+
+
+def scraper_code_changed(item: dict[str, Any], root: Path) -> bool:
+    """その結果を出した取得器のコードが、いまは変わっているか。印の無い古い結果は変わっていない扱い。"""
+    script, digest = (str(item.get(key) or "").strip() for key in SCRAPER_CODE_KEYS)
+    if not script or not digest:
+        return False
+    try:
+        path = (root / script).resolve()
+        path.relative_to(root.resolve())
+        return _script_digest(path, root) != digest
+    except (OSError, ValueError):
+        # 取得器のファイルが無くなった。系統が変わったなら入力の印の方で分かる。
+        return False
 
 
 # 索引を「まだ載っていない」と読むのはこの値のときだけ。

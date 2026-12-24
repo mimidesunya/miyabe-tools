@@ -401,5 +401,50 @@ class IncompleteWaitTest(unittest.TestCase):
             self.assertTrue(priority.incomplete_wait_reason("gijiroku", "20384-iijima-cho", 0, old_target))
 
 
+class FixedInputAndDeferredTest(unittest.TestCase):
+    """直した取得器はすぐ試し、時間の区切りで回らなかった自治体は次の回で先に回す。"""
+
+    TARGET = {"slug": "13214-kokubunji-shi", "source_url": "https://example.test/", "system_type": "dbsr"}
+
+    def info(self, item: dict, *, code_changed: bool = False) -> dict:
+        item = {
+            **self.TARGET,
+            "returncode": 1,
+            "scrape_input_fingerprint": priority.input_generation.input_fingerprint("minutes", self.TARGET),
+            **item,
+        }
+        calculator = priority.PriorityCalculator("gijiroku", count_field="count")
+        snapshot = {"status": "snapshot", "returncode": 0, "progress_current": 10, "progress_total": 10}
+        with mock.patch.object(
+            priority, "task_item", side_effect=lambda name, _slug: {"gijiroku": item, "gijiroku_snapshot": snapshot}.get(name, {})
+        ), mock.patch.object(priority.input_generation, "scraper_code_changed", return_value=code_changed):
+            return calculator.target_priority_info(self.TARGET)
+
+    def failed(self, days: int = 2) -> dict:
+        now = priority.freshness_metadata.now_tokyo()
+        return {
+            "status": "failed",
+            "started_at": (now - timedelta(days=days, hours=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            "finished_at": (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S"),
+        }
+
+    def test_failure_waits_until_the_scraper_is_fixed(self) -> None:
+        self.assertEqual(self.info(self.failed())["priority_label"], "previous_failed")
+        fixed = self.info(self.failed(), code_changed=True)
+        self.assertEqual(fixed["priority_label"], "failed_retry")
+        self.assertGreater(fixed["priority_score"], priority.FIXED_INPUT_BOOST)
+
+    def test_a_corrected_url_is_tried_first(self) -> None:
+        info = self.info({**self.failed(), "scrape_input_fingerprint": "old"})
+        self.assertGreater(info["priority_score"], priority.FIXED_INPUT_BOOST)
+
+    def test_deferred_targets_come_before_unfinished_ones(self) -> None:
+        deferred = self.info({"status": "pending", priority.CYCLE_DEFERRED_KEY: "2026-12-24 20:00:00"})
+        plain = self.info({"status": "pending"})
+        self.assertEqual(deferred["priority_score"] - plain["priority_score"], priority.CYCLE_DEFERRED_BOOST)
+        self.assertGreater(priority.CYCLE_DEFERRED_BOOST, 3_000_000_000)
+        self.assertGreater(self.info(self.failed(8))["priority_score"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

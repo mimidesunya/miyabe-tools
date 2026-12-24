@@ -152,6 +152,8 @@ class RunResult:
     unchanged: int = 0
     skipped_recent: int = 0
     failed: int = 0
+    # 載っている頁のリンクが切れている（404・410）。取得元の側の話で、やり直しても取れない。
+    dead_links: int = 0
     needs_ocr: int = 0
     missing: int = 0
     skipped: int = 0
@@ -321,8 +323,13 @@ def collect_candidates(fetcher: Fetcher, seeds: list[Seed], *, max_pages: int, m
         visited.add(url)
         try:
             fetched = fetcher.html(url)
-        except HostBlocked:
-            raise
+        except HostBlocked as exc:
+            # 休んでいるホストの頁だけを飛ばす。別のホストの起点と頁は続ける。
+            result.status = "host_blocked"
+            message = f"ホストを休止中: {exc}"
+            if message not in result.errors:
+                result.errors.append(message)
+            continue
         except requests.RequestException as exc:
             result.pages += 1
             result.errors.append(f"page {url}: {type(exc).__name__}")
@@ -402,6 +409,10 @@ def is_transient(error: Exception | None) -> bool:
     return isinstance(error, TRANSIENT_ERRORS) and not isinstance(error, requests.exceptions.SSLError)
 
 
+def is_dead_link(error: Exception | None) -> bool:
+    return isinstance(error, requests.HTTPError) and str(error) in ("HTTP 404", "HTTP 410")
+
+
 def carry_ocr_results(documents: dict[str, dict], saved: dict[str, dict]) -> int:
     """取得の間に OCR（`ocr_docs.py`）が書いた本文の印を、これから書く台帳に引き継ぐ。"""
     carried = 0
@@ -438,22 +449,17 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
     documents: dict[str, dict] = dict(manifest.get("documents") or {})
     if kinds:
         seeds = [seed for seed in seeds if seed.kind in kinds]
-    try:
-        # 頁の上限は種類ごと。4 種類で取り合うと、予算の頁で使い切って決算に番が来ない
-        # （川崎市の決算書が 0 件だった）。
-        merged: dict[str, Candidate] = {}
-        for kind in KIND_BY_KEY:
-            kind_seeds = [seed for seed in seeds if seed.kind == kind]
-            if not kind_seeds:
-                continue
-            for candidate in collect_candidates(fetcher, kind_seeds, max_pages=max_pages,
-                                                max_depth=max_depth, result=result):
-                merged.setdefault(candidate.url, candidate)
-        candidates = list(merged.values())
-    except HostBlocked as exc:
-        result.status = "host_blocked"
-        result.errors.append(f"ホストを休止中: {exc}")
-        candidates = []
+    # 頁の上限は種類ごと。4 種類で取り合うと、予算の頁で使い切って決算に番が来ない
+    # （川崎市の決算書が 0 件だった）。
+    merged: dict[str, Candidate] = {}
+    for kind in KIND_BY_KEY:
+        kind_seeds = [seed for seed in seeds if seed.kind == kind]
+        if not kind_seeds:
+            continue
+        for candidate in collect_candidates(fetcher, kind_seeds, max_pages=max_pages,
+                                            max_depth=max_depth, result=result):
+            merged.setdefault(candidate.url, candidate)
+    candidates = list(merged.values())
     if kinds:
         candidates = [candidate for candidate in candidates if candidate.kind in kinds]
     result.found = len(candidates)
@@ -503,6 +509,7 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
                     "unchanged": result.unchanged,
                     "skipped_recent": result.skipped_recent,
                     "failed": result.failed,
+                    "dead_links": result.dead_links,
                     "needs_ocr": result.needs_ocr,
                     "missing": result.missing,
                     "skipped_links": result.skipped,
@@ -540,10 +547,14 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
                 max_bytes=MAX_DOCUMENT_BYTES, check=check_document_response,
             )
         except HostBlocked as exc:
+            # 休ませるのはそのホストの文書だけ。北斗市は、つながらない古い ftp. のホストが
+            # 先に来て、本体のサイトの文書まで 1 本も取りに行かずに終わっていた。
             result.status = "host_blocked"
-            result.errors.append(f"ホストを休止中: {exc}")
+            message = f"ホストを休止中: {exc}"
+            if message not in result.errors:
+                result.errors.append(message)
             documents[doc_id] = entry
-            break
+            continue
         if fetched.state == "recent":
             result.skipped_recent += 1
             documents[doc_id] = entry
@@ -557,8 +568,12 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
             if not retried and is_transient(fetched.error):
                 pending.append((candidate, True))
                 continue
-            result.failed += 1
             note_failure(entry, fetched.error)
+            if is_dead_link(fetched.error):
+                result.dead_links += 1
+                documents[doc_id] = entry
+                continue
+            result.failed += 1
             result.errors.append(f"{candidate.url}: {type(fetched.error).__name__}")
             documents[doc_id] = entry
             continue
@@ -710,7 +725,7 @@ def main(argv: list[str] | None = None) -> int:
             kinds_text = " ".join(f"{key}{value}" for key, value in sorted(result.kinds.items()))
             print(f"[{index}/{len(codes)}] {slug} {name} -> {result.status} 頁{result.pages} 候補{result.found} "
                   f"({kinds_text}) 取得{result.downloaded} 更新{result.updated} 変化なし{result.unchanged} "
-                  f"失敗{result.failed} OCR待ち{result.needs_ocr} 消えた{result.missing}", flush=True)
+                  f"失敗{result.failed} リンク切れ{result.dead_links} OCR待ち{result.needs_ocr} 消えた{result.missing}", flush=True)
             for error in result.errors[:3]:
                 print(f"     {error}", flush=True)
             summary.append({**result.__dict__, "name": name})

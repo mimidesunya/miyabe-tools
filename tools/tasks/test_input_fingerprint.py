@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tools.tasks import input_fingerprint as fingerprints
@@ -86,6 +88,56 @@ class InputFingerprintTest(unittest.TestCase):
         target = {"source_url": "https://example.test/", "system_type": "d1-law"}
         with mock.patch.dict("os.environ", {"MIYABE_REIKI_SCRAPER_GENERATION": "2"}):
             self.assertFalse(fingerprints.fingerprint_matches_published("reiki", target, dict(target)))
+
+
+class ScraperCodeTest(unittest.TestCase):
+    """直した取得器を、直す前の失敗の待ちに関わらず試せるようにする印。"""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        scrapers = self.root / "tools" / "gijiroku" / "scrapers"
+        scrapers.mkdir(parents=True)
+        self.script = scrapers / "dbsr.py"
+        self.script.write_text("import re\nimport gijiroku_storage\nfrom tools.tasks import status as s\n", encoding="utf-8")
+        self.shared = self.root / "tools" / "gijiroku" / "gijiroku_storage.py"
+        self.shared.write_text("A = 1\n", encoding="utf-8")
+        self.command = ["python3", "-u", str(Path("tools") / "gijiroku" / "scrapers" / "dbsr.py"), "--slug", "x"]
+        self.item = fingerprints.scraper_code(self.command, self.root)
+
+    def changed(self) -> bool:
+        return fingerprints.scraper_code_changed(self.item, self.root)
+
+    def test_the_script_is_recorded_and_unchanged_code_waits(self) -> None:
+        self.assertEqual(self.item["scraper_script"], "tools/gijiroku/scrapers/dbsr.py")
+        self.assertFalse(self.changed())
+
+    def test_changing_the_scraper_or_its_own_part_is_noticed(self) -> None:
+        self.shared.write_text("A = 2\n", encoding="utf-8")
+        self.assertTrue(self.changed())
+        self.shared.write_text("A = 1\n", encoding="utf-8")
+        self.assertFalse(self.changed())
+        self.script.write_text("import re\n", encoding="utf-8")
+        self.assertTrue(self.changed())
+
+    def test_line_endings_are_not_a_change(self) -> None:
+        self.shared.write_bytes(b"A = 1\r\n")
+        self.assertFalse(self.changed())
+
+    def test_results_without_the_mark_keep_waiting(self) -> None:
+        self.assertFalse(fingerprints.scraper_code_changed({"status": "failed"}, self.root))
+        self.assertFalse(fingerprints.scraper_code_changed({**self.item, "scraper_script": "../../etc/passwd"}, self.root))
+
+    def test_every_real_scraper_can_be_marked(self) -> None:
+        from tools.gijiroku import scrape_all_minutes
+        from tools.reiki import scrape_all_reiki
+
+        root = Path(fingerprints.__file__).resolve().parents[2]
+        scripts = {f"tools/reiki/{script}" for _kind, script in scrape_all_reiki.SUPPORTED_SYSTEMS.values()}
+        scripts |= {f"tools/gijiroku/{script}" for script in scrape_all_minutes.SUPPORTED_SYSTEMS.values()}
+        for script in sorted(scripts):
+            self.assertTrue(fingerprints.scraper_code(["python3", script], root), script)
 
 
 if __name__ == "__main__":

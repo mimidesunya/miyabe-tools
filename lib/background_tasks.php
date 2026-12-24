@@ -91,6 +91,20 @@ function background_task_full_cycle(string $task): array
     return is_array($decoded) ? $decoded : [];
 }
 
+// 取得対象なのに長く取れていない自治体の控え（tools/tasks/batch.py の write_unconfirmed）。
+// 控えがまだ無ければ null。
+//
+// @return array{count: int, days: int}|null
+function background_task_unconfirmed(string $task): ?array
+{
+    $path = data_path('background_tasks/' . basename(trim($task)) . '_unconfirmed.json');
+    $decoded = is_file($path) ? json_decode((string)@file_get_contents($path), true) : null;
+    if (!is_array($decoded) || !isset($decoded['count'], $decoded['days'])) {
+        return null;
+    }
+    return ['count' => max(0, (int)$decoded['count']), 'days' => (int)$decoded['days']];
+}
+
 // 全体の周回の様子を、状況の頁の 1 行に直す。遅れていれば overdue。
 //
 // @return array{started_at: string, finished_at: string, running: bool, overdue: bool, value: string}
