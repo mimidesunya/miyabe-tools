@@ -138,6 +138,14 @@ def build_parser() -> argparse.ArgumentParser:
 # 元号だけを見ていたころは、西暦（岐南町）と元号の略記（東峰村）で
 # 1 件も見つけられなかった。
 YEAR_ONLY_LINK = YEAR_ONLY_ANCHOR_RE
+# 年の棚を「令和8年 会議結果」と名づけ、その中に会議録の PDF を置く取得元がある（月形町）。
+# 結果の一覧の PDF は題名と本文で落とすので、入口からたどるだけなら混ざらない。
+YEAR_RESULTS_LINK = re.compile(r"^\s*(?:令和|平成)\s*[0-9０-９元]+\s*年度?\s*会議結果\s*$")
+
+
+def is_year_shelf_link(label: str) -> bool:
+    """入口の頁にある、年の棚へのリンクか。"""
+    return bool(YEAR_ONLY_LINK.match(label) or YEAR_RESULTS_LINK.match(label))
 
 
 # 舟橋村は定例会ごとに「〔目次から見る〕」と「〔質問者から見る〕」の 2 通りで
@@ -301,7 +309,7 @@ def crawl_pdf_items(
                 and _is_followable_html(start_netloc, absolute)
                 and (
                     looks_like_generic_minutes_page(text, absolute)
-                    or (depth == 0 and YEAR_ONLY_LINK.match(clean_label(text)))
+                    or (depth == 0 and is_year_shelf_link(clean_label(text)))
                 )
             ):
                 queue.append((absolute, depth + 1))

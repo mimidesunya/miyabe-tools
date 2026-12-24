@@ -73,6 +73,17 @@ class GijirokuFreshnessTest(unittest.TestCase):
             info = self.freshness(target, "2026-02-17")
             self.assertEqual(info["freshness_date"], "2026-08-20")
 
+    def test_a_date_that_has_not_come_yet_is_not_the_newest_minutes(self) -> None:
+        # にかほ市は 5018 年、松田町は「令和９年度から16年度まで」から 2027 年になっていた。
+        # 記録に残った先の日付も、次の実行で消える。
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(
+            freshness_metadata, "today_tokyo", return_value=freshness_metadata.date(2026, 12, 24)
+        ):
+            target = self.build_target(directory, "2027-01-01")
+            (Path(directory) / "missing.json").write_text(
+                json.dumps([{"held_on": "2026-09-10"}, {"held_on": "2027-09-15"}]), encoding="utf-8")
+            self.assertEqual(self.freshness(target, "5018-01-01")["freshness_date"], "2026-09-10")
+
     def test_no_record_and_no_plan_leaves_it_empty(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             target = self.build_target(directory, "")

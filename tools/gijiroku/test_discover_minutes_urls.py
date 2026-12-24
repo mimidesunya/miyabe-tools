@@ -605,18 +605,19 @@ def test_vendor_search_system_behind_the_minutes_page() -> None:
 
 
 def test_single_year_page_the_scraper_cannot_leave_stays_low() -> None:
-    # 月形町: 会議録は「令和8年 会議結果」の年の頁にあるが、年のリンクの名前に会議録の語が
+    # 会議録は「令和8年 議会のうごき」の年の頁にあるが、年のリンクの名前に会議録の語が
     # 無いので、取得側は議会トップからも年の頁からも他の年へ辿れない。年の頁を入口にすると
-    # その年の分しか取れないので、取得の対象にはせず人に回す。
+    # その年の分しか取れないので、取得の対象にはせず人に回す。月形町の「令和8年 会議結果」が
+    # この形だったが、取得側が辿るようになったので、ここでは別の名前にしてある。
     home = "https://www.town.example16.lg.jp/"
     top = home + "life/6/23/111/"
     year8 = home + "page/6952.html"
     pdfs = [(f"/uploaded/attachment/{n}.pdf", f"3月{n}日 [PDFファイル／367KB]") for n in (3, 4, 13)]
-    years = [("/page/6952.html", "令和8年 会議結果"), ("/page/4071.html", "令和7年 会議結果")]
+    years = [("/page/6952.html", "令和8年 議会のうごき"), ("/page/4071.html", "令和7年 議会のうごき")]
     pages = {
         home: _page("例町", [("/life/6/23/111/", "町議会")]),
         top: _page("町議会 - 例町", years),
-        year8: _page("令和8年 会議結果 - 例町", pdfs + years + [("/life/6/23/111/", "町議会")]),
+        year8: _page("令和8年 議会のうごき - 例町", pdfs + years + [("/life/6/23/111/", "町議会")]),
     }
     original_probe = disc.probe_minutes_pdfs
     original_body = disc.check_minutes_body

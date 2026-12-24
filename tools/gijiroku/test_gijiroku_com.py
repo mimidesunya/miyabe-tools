@@ -114,6 +114,46 @@ class Act203FallbackTest(unittest.TestCase):
         self.assertEqual(gijiroku_com.act203_url_from_act200_page(OTA_ACT200, "<html>busy</html>"), "")
 
 
+class _Frame:
+    def __init__(self, url: str, meetings: int) -> None:
+        self.url = url
+        self.meetings = meetings
+
+    def locator(self, selector: str) -> "_Frame":
+        assert selector == "a[href*='FINO=']"
+        return self
+
+    def count(self) -> int:
+        return self.meetings
+
+
+class _FramedPage:
+    def __init__(self, named: _Frame | None, frames: list[_Frame]) -> None:
+        self.main_frame = _Frame("https://example.gijiroku.com/voices/viewh.html", 0)
+        self.frames = [self.main_frame, *frames]
+        self.named = named
+
+    def frame(self, name: str) -> _Frame | None:
+        assert name == "BOTTOM"
+        return self.named
+
+
+class MeetingListFrameTest(unittest.TestCase):
+    def test_blank_bottom_frame_is_skipped(self) -> None:
+        # 遠賀町の新しい版。BOTTOM が 2 つあり、名前で引くと空のほうが返る。
+        blank = _Frame("about:blank", 0)
+        listing = _Frame("https://onga.gijiroku.com/gikai/voices/cgi/voiweb.exe?ACT=100", 8)
+        self.assertIs(gijiroku_com.meeting_list_frame(_FramedPage(blank, [blank, listing])), listing)
+
+    def test_named_frame_is_used_even_when_the_year_has_no_meeting(self) -> None:
+        empty_year = _Frame("https://example.gijiroku.com/voices/CGI/voiweb.exe?ACT=100", 0)
+        self.assertIs(gijiroku_com.meeting_list_frame(_FramedPage(empty_year, [empty_year])), empty_year)
+
+    def test_frame_of_another_name_is_found_by_its_meetings(self) -> None:
+        listing = _Frame("https://example.gijiroku.com/voices/CGI/voiweb.exe?ACT=100", 3)  # 富士市
+        self.assertIs(gijiroku_com.meeting_list_frame(_FramedPage(None, [listing])), listing)
+
+
 class FakeResponse:
     def __init__(self, raw_html: str | None) -> None:
         self.ok = raw_html is not None

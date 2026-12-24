@@ -129,8 +129,10 @@ def read_json_maybe_gzip(path: Path) -> Any:
     return None
 
 
-def max_normalized_date(values: list[Any]) -> str:
+def max_normalized_date(values: list[Any], *, not_after: date | None = None) -> str:
     dates = [parsed for parsed in (parse_date(value) for value in values) if parsed is not None]
+    if not_after is not None:
+        dates = [parsed for parsed in dates if parsed <= not_after]
     return max(dates).isoformat() if dates else ""
 
 
@@ -188,12 +190,15 @@ def gijiroku_target_freshness(target: dict[str, Any]) -> dict[str, str]:
     # いちばん新しい文書より古い日付に置き換わる（仙台市が 2026-02-17 の
     # 文書を検索できるのに 1991-01-14 と表示されていた）。
     candidates: list[Any] = [recorded_freshness_date("gijiroku", str(target.get("slug") or "").strip())]
+    # まだ開かれていない会議の会議録は無い。題名の「令和９年度重要事業要望書」などから読んだ
+    # 先の日付（にかほ市は 5018 年）を最新日付にすると、以後ずっと直らない。
+    today = today_tokyo()
 
     summary = state.get("plan_summary") if isinstance(state, dict) else None
     if isinstance(summary, dict):
         candidates.append(normalize_date_text(summary.get("date_max")))
 
-    if not max_normalized_date(candidates):
+    if not max_normalized_date(candidates, not_after=today):
         # 計画にも記録にも無いときだけ、索引を読み直す（重い）。
         rows = read_json_maybe_gzip(Path(str(target.get("index_json_path") or "")))
         if isinstance(rows, list):
@@ -212,7 +217,7 @@ def gijiroku_target_freshness(target: dict[str, Any]) -> dict[str, str]:
                     except Exception:
                         pass
 
-    date_max = max_normalized_date(candidates)
+    date_max = max_normalized_date(candidates, not_after=today)
     if date_max:
         return {"freshness_date": date_max, "freshness_basis": "latest_document"}
 

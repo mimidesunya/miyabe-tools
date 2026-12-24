@@ -941,6 +941,145 @@ class ListWalkResumeTest(unittest.TestCase):
         self.assertNotIn("https://x/old", [row.url for row in rows])
 
 
+class _NextButton(_Locator):
+    def __init__(self, page) -> None:
+        super().__init__([_Node("次へ")])
+        self.page = page
+
+    @property
+    def first(self) -> "_NextButton":
+        return self
+
+    def is_disabled(self, timeout=None) -> bool:
+        return False
+
+    def click(self, timeout=None) -> None:
+        self.page.click_next()
+
+
+class _PostedWalkPage(_WalkPage):
+    """「次へ」のボタンで送ると、条件の無い URL のトップページ（0 件）へ落ちる一覧。
+
+    `first_url` に条件が無ければ、フォームで送った結果をいま開いているだけで、
+    どの URL を開いてもトップページになる（国分寺市・鹿児島県）。
+    """
+
+    def __init__(self, url: str, rows_per_page: dict[int, list], *, ignores_page: bool = False) -> None:
+        self.ignores_page = ignores_page
+        self.clicked = 0
+        super().__init__(url, rows_per_page)
+        self.is_top = False
+
+    def goto(self, url: str, **kwargs) -> None:
+        super().goto(url, **kwargs)
+        self.is_top = "Template=" not in url
+        if self.ignores_page:
+            self.current = 1
+
+    def title(self) -> str:
+        return "トップページ | 鳥取県議会"
+
+    def click_next(self) -> None:
+        self.clicked += 1
+        self.goto("https://www.pref.tottori.dbsr.jp/994511")
+
+    def locator(self, selector: str) -> _Locator:
+        if self.is_top:
+            return _Locator([])
+        if selector == ".pagination button[aria-label='次のページ']" and self.current < max(self.rows_per_page):
+            return _NextButton(self)
+        return super().locator(selector)
+
+
+class PostedPagerTest(unittest.TestCase):
+    """2026-12、鳥取県・国分寺市・鹿児島県が「取りこぼし」のまま毎回止まっていた。"""
+
+    URL = "https://www.pref.tottori.dbsr.jp/index.php/2298900?Template=list&Cabinet=1"
+    ROWS = {n: [_fukuoka_item(n, f"2026-03-0{n}")] for n in (1, 2, 3)}
+
+    def setUp(self) -> None:
+        for name in (
+            "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS",
+            "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+        ):
+            getattr(dbsr, name).clear()
+            self.addCleanup(getattr(dbsr, name).clear)
+        self.sleep = mock.patch.object(dbsr.time, "sleep").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_pager_button_that_drops_to_the_top_page_is_replaced_by_the_url(self) -> None:
+        page = _PostedWalkPage(self.URL, self.ROWS)
+
+        rows = dbsr.collect_document_rows_from_open_list(page, 1_000)
+
+        self.assertEqual([row.url.split("Id=")[1] for row in rows], ["1", "2", "3"])
+        self.assertEqual(dbsr.ABANDONED_LIST_PAGES, [])
+        # 一度分かれば、残りのページではボタンを押さず、待ちもしない。
+        self.assertEqual(page.clicked, 1)
+        self.sleep.assert_called_once()
+
+    def test_a_source_that_ignores_page_is_a_failure_not_the_end(self) -> None:
+        page = _PostedWalkPage(self.URL, self.ROWS, ignores_page=True)
+
+        rows = dbsr.collect_document_rows_from_open_list(page, 1_000)
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(dbsr.ABANDONED_LIST_PAGES), 1)
+
+    def test_a_posted_result_is_not_resumed_by_url(self) -> None:
+        # 前回 3 ページ目まで歩いた記録があっても、いま開いている結果をそのまま先頭から読む。
+        url = "https://www.city.kokubunji.tokyo.dbsr.jp/index.php/100000"
+        page = _PostedWalkPage(url, {1: self.ROWS[1], 2: self.ROWS[2]})
+        dbsr.LIST_WALK_RESUME[dbsr.list_walk_key(url)] = 2
+        page.click_next = lambda: setattr(page, "current", page.current + 1)
+
+        rows = dbsr.collect_document_rows_from_open_list(page, 1_000)
+
+        self.assertEqual([row.url.split("Id=")[1] for row in rows], ["1", "2"])
+        self.assertEqual(page.opened, [1])
+        self.assertEqual(dbsr.ABANDONED_LIST_PAGES, [])
+
+
+class TottoriViewTemplateTest(unittest.TestCase):
+    """鳥取県が 2026 年に作り直した画面。一覧も本文も前のクラス名では読めない。"""
+
+    def test_row_is_built_from_the_view_link(self) -> None:
+        row = _Node("#21 令和８年２月定例会（第10号）　本文 開催日: 2026-03-18 ヒット発言: なし")
+        anchor = _Node(
+            "令和８年２月定例会（第10号）　本文",
+            {"href": "https://www.pref.tottori.dbsr.jp/index.php/898491?Template=view&Id=2633#all:"},
+            {"xpath=..": [_Node("#21 令和８年２月定例会（第10号）　本文")], "xpath=../..": [row]},
+        )
+        page = _Page("https://www.pref.tottori.dbsr.jp/100000?Template=list&Cabinet=1", {dbsr.DOCUMENT_ANCHOR_SELECTOR: [anchor]})
+
+        rows = dbsr.extract_document_rows_from_page(page)
+
+        self.assertEqual([(item.held_on, item.title) for item in rows], [("2026-03-18", "令和８年２月定例会（第10号）　本文")])
+        self.assertEqual(rows[0].url, "https://www.pref.tottori.dbsr.jp/index.php/898491?Template=view&Id=2633")
+
+    def test_heading_is_the_document_title_not_the_page_name(self) -> None:
+        html = (
+            '<h1 class="visually-hidden">会議録文書閲覧ページ</h1>'
+            '<p class="view__title mb-0">令和８年２月定例会（第10号）　本文</p>'
+        )
+        self.assertEqual(dbsr.extract_document_heading(html), "令和８年２月定例会（第10号） 本文")
+
+
+class FullPeriodUrlLikeSubmittedTest(unittest.TestCase):
+    MENU = "https://www.city.kokubunji.tokyo.dbsr.jp/index.php/100000?Template=search-document"
+
+    def test_only_a_list_as_long_as_the_posted_one_is_used(self) -> None:
+        page = _WalkPage(self.MENU, {n: [_fukuoka_item(n, "2026-03-01")] for n in range(1, 6)})
+
+        found = dbsr.full_period_url_like_submitted(page, self.MENU, 1_000, 1, 5)
+
+        self.assertIn("/index.php/100000?Template=list&", found)
+        self.assertIn("TermStart=1970-01-01", found)
+        # フォームの結果の方が長ければ、期間の外に文書がある。使わない。
+        self.assertEqual(dbsr.full_period_url_like_submitted(page, self.MENU, 1_000, 1, 6), "")
+
+
 class _FlakyWalkPage(_WalkPage):
     """決まったページだけ、開くときに時間切れになる一覧。"""
 
@@ -1213,10 +1352,7 @@ class ToyamaContentsAsListTest(unittest.TestCase):
     """
 
     BASE = "https://www.pref.toyama.dbsr.jp/index.php/100000"
-    ANCHORS = (
-        "a[href*='Template=doc-one-frame' i], a[href*='Template=doc-all-frame' i], "
-        "a[href*='Template=document' i]"
-    )
+    ANCHORS = dbsr.DOCUMENT_ANCHOR_SELECTOR
 
     def day_link(self, cabinet: str, day: str) -> _Node:
         href = f"{self.BASE}?QueryType=new&Template=document&CabinetName={cabinet}&TermStart={day}&TermEnd={day}"

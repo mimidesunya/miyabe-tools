@@ -483,15 +483,16 @@ def is_year_link(text: str) -> bool:
 def scraper_follows_from_entry(text: str, url: str) -> bool:
     """取得側（gikai_pdf）が入口の頁からこのリンクを辿るか。
 
-    年の棚の見本は、取得側が辿れる年のリンクだけで取る。月形町の「令和7年 会議結果」の
-    ように取得側が辿らない年のリンクで数えると、探索では会議録が見えても取得では 0 件になる。
+    年の棚の見本は、取得側が辿れる年のリンクだけで取る。取得側が辿らない年のリンクで
+    数えると、探索では会議録が見えても取得では 0 件になる（月形町の「令和7年 会議結果」が
+    そうだったが、2026-12 に取得側も辿るようにした）。
     """
     try:
         gikai_pdf = _load_gikai_pdf()
     except Exception:
         return False
     label = gikai_pdf.clean_label(text)
-    return bool(gikai_pdf.looks_like_generic_minutes_page(text, url) or gikai_pdf.YEAR_ONLY_LINK.match(label))
+    return bool(gikai_pdf.looks_like_generic_minutes_page(text, url) or gikai_pdf.is_year_shelf_link(label))
 
 
 def year_link_name(text: str) -> str:

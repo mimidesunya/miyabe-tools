@@ -572,6 +572,31 @@ def legacy_voices_walk_state(walk: dict, discovered: int) -> str:
     return "complete"
 
 
+SECTION_PATHS = (
+    "g08v_viewh.asp", "g08v_views.asp", "g08v_view.asp", "index.asp", "viewh.html", "views.html",
+)
+
+
+def meeting_list_frame(page):
+    """年度ページの中で、会議の一覧を出している枠。無ければ None。"""
+    named = page.frame(name="BOTTOM")
+    if named is not None and str(named.url or "") not in ("", "about:blank"):
+        return named
+    # 会議一覧を `<iframe name="BOTTOM">` ではなく別の名前や順番で埋め込む取得元がある。
+    # 名前で引けないなら、会議へのリンクを持っている枠を探す。富士市はこれで年度を
+    # 1 件も辿れず、旧経路の 14 件（直近の年だけ）に落ちていた。新しい版（遠賀町）は
+    # BOTTOM という名前の枠が 2 つあり、先の 1 つは空のまま使われない。
+    for candidate in page.frames:
+        if candidate == page.main_frame:
+            continue
+        try:
+            if candidate.locator("a[href*='FINO=']").count() > 0:
+                return candidate
+        except Exception:
+            continue
+    return named
+
+
 def discover_meeting_items(
     page,
     base_url: str,
@@ -595,7 +620,8 @@ def discover_meeting_items(
     # 無いページは 404 になるだけなので、どの名前も順に開く。年度リンクは
     # FYY と TYY の両方を持つものだけを拾うので、入口ページを見ても
     # 関係ないリンクは混ざらない。
-    for section_path in ["g08v_viewh.asp", "g08v_views.asp", "g08v_view.asp", "index.asp"]:
+    # 2026 年の新しい版は viewh.html / views.html で、年度の一覧を JavaScript が書く（遠賀町）。
+    for section_path in SECTION_PATHS:
         section_url = urljoin(base_url, section_path)
         page.goto(section_url, wait_until="domcontentloaded", timeout=timeout_ms)
         try:
@@ -634,21 +660,7 @@ def discover_meeting_items(
         except Exception:
             pass
 
-        frame = page.frame(name="BOTTOM")
-        if frame is None:
-            # 会議一覧を `<iframe name="BOTTOM">` ではなく別の名前や順番で
-            # 埋め込む取得元がある。名前で引けないなら、会議へのリンクを
-            # 持っている枠を探す。富士市はこれで年度を 1 件も辿れず、
-            # 旧経路の 14 件（直近の年だけ）に落ちていた。
-            for candidate in page.frames:
-                if candidate == page.main_frame:
-                    continue
-                try:
-                    if candidate.locator("a[href*='FINO=']").count() > 0:
-                        frame = candidate
-                        break
-                except Exception:
-                    continue
+        frame = meeting_list_frame(page)
         if frame is None:
             skipped_years += 1
             continue

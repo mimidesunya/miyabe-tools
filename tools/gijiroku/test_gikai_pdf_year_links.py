@@ -81,6 +81,13 @@ class YearOnlyLinkTest(unittest.TestCase):
         for text in ("令和8年度予算", "会議録", "令和8年第1回定例会"):
             self.assertFalse(gikai_pdf.YEAR_ONLY_LINK.match(text), text)
 
+    def test_year_shelf_named_results_is_followed(self) -> None:
+        # 月形町は年ごとの「会議結果」の頁に会議録の PDF を置いている（2026-12、120 件）。
+        for text in ("令和8年\u3000会議結果", "令和元年会議結果", "令和8年", "2026年"):
+            self.assertTrue(gikai_pdf.is_year_shelf_link(text), text)
+        for text in ("令和8年 9月定例会 会議結果", "会議結果", "令和8年 審議結果", "令和8年 会議結果一覧（委員会）"):
+            self.assertFalse(gikai_pdf.is_year_shelf_link(text), text)
+
     def test_year_written_in_western_or_abbreviated_era(self) -> None:
         # 年の書き方は取得元でばらつく。元号だけを見ていたころは、
         # 岐南町の「2026年」と東峰村の「R8年度」で 1 件も見つけられなかった。

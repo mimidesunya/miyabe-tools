@@ -1031,6 +1031,26 @@ def select_every_search_condition(form, deadline: float | None) -> None:
             continue
 
 
+def full_period_url_like_submitted(
+    page, menu_url: str, timeout_ms: int, posted_rows: int, posted_last_page: int
+) -> str:
+    """フォームで送った検索と同じだけの文書が並ぶ、開き直せる全期間一覧の URL。無ければ空。
+
+    開き直せない一覧は毎回先頭から全ページを歩くしかない（鹿児島県は 731 ページ）。
+    期間を URL に書いた一覧なら続きのページから歩けて、古い順なので増えた分だけで済む。
+    """
+    full_url = full_period_list_url(menu_url, WIDENED_PERIOD_START[:4], str(datetime.date.today().year))
+    try:
+        page.goto(full_url, wait_until="domcontentloaded", timeout=timeout_ms)
+        rows = len(extract_document_rows_from_page(page))
+        last_page = last_page_number(page)
+    except Exception:
+        return ""
+    if rows == 0 or last_page < posted_last_page or (last_page <= 1 and rows < posted_rows):
+        return ""
+    return full_url
+
+
 def submit_all_conditions_search(
     page, menu_url: str, timeout_ms: int, deadline: float | None, items: dict[str, ListPage]
 ) -> bool:
@@ -1078,8 +1098,10 @@ def submit_all_conditions_search(
             continue
         # 「ことばで探す」のように一覧へ繋がらないフォームもあるので、
         # 実際に文書の行が出たときだけ会議一覧として採用する。
-        if not extract_document_rows_from_page(page):
+        posted_rows = len(extract_document_rows_from_page(page))
+        if not posted_rows:
             continue
+        posted_last_page = last_page_number(page)
         list_url = canonicalize_template_url(page.url)
         title = normalize_space(page.title()) or "会議録一覧"
         # 送信結果を後から開き直せる取得元（福岡市など）は、URL だけ控えて
@@ -1093,6 +1115,11 @@ def submit_all_conditions_search(
             raise
         except Exception:
             reopened = False
+        if not reopened:
+            full_url = full_period_url_like_submitted(page, menu_url, timeout_ms, posted_rows, posted_last_page)
+            if full_url:
+                print("[INFO] フォームの結果は開き直せないので、同じ範囲の全期間一覧を使います", flush=True)
+                list_url, reopened = full_url, True
         if not reopened:
             try:
                 page.goto(menu_url, wait_until="domcontentloaded", timeout=timeout_ms)
@@ -1458,6 +1485,12 @@ ANS_TITLE_ANCHOR_SELECTORS = (".ans-title__name a", "a.ans-title__name", ".ans-t
 ANS_TITLE_DATE_SELECTORS = (".ans-title__date", ".ans-title__item--date")
 
 
+DOCUMENT_ANCHOR_SELECTOR = (
+    "a[href*='Template=doc-one-frame' i], a[href*='Template=doc-all-frame' i], "
+    "a[href*='Template=document' i], a[href*='Template=view&' i]"
+)
+
+
 def extract_document_rows_from_page(page) -> list[DocumentRow]:
     rows: list[DocumentRow] = []
     # 行の中身（.ans-title__name / .ans-title__date）は共通だが、外側の
@@ -1558,11 +1591,8 @@ def extract_document_rows_from_page(page) -> list[DocumentRow]:
     # 取得元ごとにクラス名や入れ子が違っても、文書リンクと同じ行に開催日が
     # 出る点は共通なので、リンクを起点に行を組み立てる。
     # 文書を開くテンプレート名は取得元で違う。1 発言ずつ出す doc-one-frame、
-    # 全文を出す doc-all-frame（泉南市）、document のいずれか。
-    anchors = page.locator(
-        "a[href*='Template=doc-one-frame' i], a[href*='Template=doc-all-frame' i], "
-        "a[href*='Template=document' i]"
-    )
+    # 全文を出す doc-all-frame（泉南市）、document、作り直した鳥取県の view のいずれか。
+    anchors = page.locator(DOCUMENT_ANCHOR_SELECTOR)
     seen_urls: set[str] = set()
     undated: list[tuple[str, str]] = []
     for index in range(anchors.count()):
@@ -1851,6 +1881,11 @@ def replace_page_number(url: str, number: int) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(pairs), ""))
 
 
+def carries_list_conditions(url: str) -> bool:
+    """この URL を開き直せば、同じ一覧が返るか。フォームで送った結果の URL には条件が載らない。"""
+    return query_value(url, "Template") != ""
+
+
 def last_page_number(page) -> int:
     """ページ送りが申告する最終ページ番号。読めなければ 0。
 
@@ -1968,7 +2003,9 @@ def collect_document_rows_from_open_list(
         LIST_WALK_RESUME.get(walk_key, 0),
         LIST_WALK_CACHED_ROWS.get(walk_key, []),
     )
-    if final_page > 1 and resume_page > 1:
+    # 条件の載っていない URL に Page= だけ足すとトップページが返り、先頭のページへも戻れない
+    # （国分寺市・鹿児島県。一度歩き切ったあと、毎回ここで一覧を見失っていた）。
+    if final_page > 1 and resume_page > 1 and carries_list_conditions(first_page_url):
         resume_page = min(resume_page, final_page)
         first_rows = extract_document_rows_from_page(page)
         try:
@@ -2005,6 +2042,8 @@ def collect_document_rows_from_open_list(
                 pass
             page_number = 1
 
+    # 「次へ」のボタンを押すとトップページへ落ちる取得元で、URL から次のページを開く。
+    walk_by_url = False
     while True:
         LIST_WALK_REACHED[walk_key] = max(LIST_WALK_REACHED.get(walk_key, 0), page_number)
         # 制限時間で降りるときも、ここまで集めた行は返す。全部捨てて例外を
@@ -2023,7 +2062,17 @@ def collect_document_rows_from_open_list(
             # 返したこともある。0 件をそのまま終端にすると、歩き残したまま
             # complete になる。間を置いて開き直して確かめる。
             retry_url = page.url
+            rebuilt = not carries_list_conditions(retry_url) and carries_list_conditions(first_page_url)
+            if rebuilt:
+                # ボタンで送った後の URL は一覧の条件を持たない。そのまま開き直しても
+                # トップページしか返らない（鳥取県で 279 の一覧のうち 126）。
+                retry_url = canonicalize_template_url(replace_page_number(first_page_url, page_number))
             page_rows, reason = reload_empty_list_page(page, retry_url, timeout_ms, deadline)
+            if rebuilt and page_rows:
+                if (page_rows[0].url, len(page_rows)) in seen_page_signatures:
+                    ABANDONED_LIST_PAGES.append(f"Page= を付けても前のページが返った: {retry_url}")
+                    break
+                walk_by_url = True
             if page_rows is None:
                 LIST_WALK_TIMED_OUT.append(f"{page_number}/{final_page}: {retry_url}")
                 break
@@ -2062,7 +2111,7 @@ def collect_document_rows_from_open_list(
         # ページ送りを nav で囲む取得元と ul のまま置く取得元がある
         # （宮崎市など）。クラス名は共通なのでタグ名は指定しない。
         next_button = page.locator(".pagination button[aria-label='次のページ']").first
-        if next_button.count() > 0 and not is_disabled(next_button):
+        if not walk_by_url and next_button.count() > 0 and not is_disabled(next_button):
             try:
                 next_button.click(timeout=timeout_ms)
                 page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
@@ -2484,6 +2533,8 @@ def discover_meeting_items(
 
 def extract_document_body(page_html: str) -> str:
     voice_paragraphs = re.findall(r'<p[^>]*class="[^"]*voice__text[^"]*"[^>]*>(.*?)</p>', page_html, flags=re.I | re.S)
+    # 印刷のときだけ出る発言の番号（「42: 」）は本文ではない（鳥取県）。
+    voice_paragraphs = [re.sub(r'<span[^>]*d-print-block[^>]*>.*?</span>', "", fragment, flags=re.I | re.S) for fragment in voice_paragraphs]
     voice_sections = [html_to_text(fragment) for fragment in voice_paragraphs]
     voice_sections = [section for section in voice_sections if section]
     if voice_sections:
@@ -2506,6 +2557,10 @@ def extract_document_body(page_html: str) -> str:
 
 
 def extract_document_heading(page_html: str) -> str:
+    # h1 が「会議録文書閲覧ページ」という案内で、題は別の行にある（鳥取県）。
+    titled = re.search(r'<p[^>]*class="[^"]*view__title[^"]*"[^>]*>(.*?)</p>', page_html, flags=re.I | re.S)
+    if titled and html_to_text(titled.group(1)):
+        return normalize_space(html_to_text(titled.group(1)))
     title = title_from_heading_or_filename(page_html, "")
     if title:
         return title
