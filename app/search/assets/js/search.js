@@ -22,6 +22,7 @@
         hyokaFields: document.getElementById('search-hyoka-fields'),
         fiscalYear: document.getElementById('search-fiscal-year'),
         kind: document.getElementById('search-hyoka-kind'),
+        kindLabel: document.getElementById('search-kind-label'),
         sort: document.getElementById('search-sort'),
         tabs: Array.from(document.querySelectorAll('[data-doc-type]')),
         stats: document.getElementById('search-stats'),
@@ -78,7 +79,7 @@
         startDate: initialStartDate,
         endDate: initialEndDate,
         fiscalYear: normalizeFiscalYear(boot.fiscalYear),
-        kind: normalizeHyokaKind(boot.kind),
+        kind: normalizeKind(boot.kind, normalizeDocType(boot.docType)),
         sort: normalizeSort(boot.sort),
         municipalityFilter: '',
         page: normalizePage(boot.page),
@@ -99,7 +100,7 @@
 
     function normalizeDocType(value) {
         const text = String(value || '').trim();
-        return ['reiki', 'hyoka', 'news', 'gyosei'].includes(text) ? text : 'minutes';
+        return ['reiki', 'hyoka', 'news', 'gyosei', 'zaisei'].includes(text) ? text : 'minutes';
     }
 
     function normalizeFiscalYear(value) {
@@ -107,8 +108,14 @@
         return /^[1-9]\d{3}$/.test(text) ? text : '';
     }
 
-    function normalizeHyokaKind(value) {
-        return ['project_evaluation', 'policy_evaluation', 'external_review', 'overview'].includes(value) ? value : '';
+    /* 年度と種類で絞る資料（事務事業評価、予算・決算など）の、種類の鍵と名前。ほかの資料は期間で絞る */
+    function kindsFor(docType) {
+        return (boot.kindsByType && boot.kindsByType[docType]) || null;
+    }
+
+    function normalizeKind(value, docType) {
+        const kinds = kindsFor(docType);
+        return kinds && Object.hasOwn(kinds, String(value || '')) ? String(value) : '';
     }
 
     function hyokaKindLabel(value) {
@@ -208,13 +215,15 @@
                 return 'お知らせ';
             case 'gyosei':
                 return '行政文書';
+            case 'zaisei':
+                return '予算・決算など';
             default:
                 return '会議録';
         }
     }
 
     function resultKindLabel(value) {
-        return { hyoka: '事務事業評価', minutes: '会議録', reiki: '例規集', news: 'お知らせ', gyosei: '行政文書' }[value] || '文書';
+        return { hyoka: '事務事業評価', minutes: '会議録', reiki: '例規集', news: 'お知らせ', gyosei: '行政文書', zaisei: '予算・決算など' }[value] || '文書';
     }
 
     function filteredMunicipalities() {
@@ -342,15 +351,15 @@
             refs.startDate.value = state.startDate;
             refs.endDate.value = state.endDate;
             refs.fiscalYear.value = state.fiscalYear;
-            refs.kind.value = state.kind;
             refs.sort.value = state.sort;
         }
         renderMunicipalityOptions();
-        const isHyoka = state.docType === 'hyoka';
-        refs.dateFields.hidden = isHyoka;
-        refs.hyokaFields.hidden = !isHyoka;
-        [refs.startYear, refs.endYear, refs.startDate, refs.endDate].forEach((control) => { control.disabled = isHyoka; });
-        [refs.fiscalYear, refs.kind].forEach((control) => { control.disabled = !isHyoka; });
+        const kinds = kindsFor(state.docType);
+        refs.dateFields.hidden = Boolean(kinds);
+        refs.hyokaFields.hidden = !kinds;
+        [refs.startYear, refs.endYear, refs.startDate, refs.endDate].forEach((control) => { control.disabled = Boolean(kinds); });
+        [refs.fiscalYear, refs.kind].forEach((control) => { control.disabled = !kinds; });
+        renderKindOptions(kinds, values);
         renderDateStatus(refs.startDateStatus, state.startDate, 'start');
         renderDateStatus(refs.endDateStatus, state.endDate, 'end');
         refs.tabs.forEach((button) => {
@@ -363,14 +372,32 @@
         renderFilterCount();
     }
 
+    /* 種類の選択肢は資料ごとに違う。資料が変わったときだけ入れ替える（選びかけを消さないように） */
+    function renderKindOptions(kinds, restore) {
+        if (!kinds) {
+            return;
+        }
+        if (refs.kind.dataset.kindsFor !== state.docType) {
+            refs.kind.innerHTML = ['<option value="">すべて</option>', ...Object.entries(kinds)
+                .map(([key, label]) => `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`)].join('');
+            refs.kind.dataset.kindsFor = state.docType;
+            refs.kind.value = state.kind;
+            if (refs.kindLabel) {
+                refs.kindLabel.textContent = state.docType === 'zaisei' ? '文書の種類' : '評価の種類';
+            }
+        } else if (restore) {
+            refs.kind.value = state.kind;
+        }
+    }
+
     /* 絞り込みはスマホでは畳んである。いくつ効いているかをボタンに出し、畳んだままでも気づけるようにする */
     function activeFilterCount() {
-        const isHyoka = state.docType === 'hyoka';
+        const byFiscalYear = Boolean(kindsFor(state.docType));
         return [
             state.prefCode,
             state.slug,
-            isHyoka ? state.fiscalYear : (state.startDate || state.startYear),
-            isHyoka ? state.kind : (state.endDate || state.endYear),
+            byFiscalYear ? state.fiscalYear : (state.startDate || state.startYear),
+            byFiscalYear ? state.kind : (state.endDate || state.endYear),
         ].filter(Boolean).length;
     }
 
@@ -406,7 +433,7 @@
     }
 
     function addTypeFilters(params) {
-        if (state.docType === 'hyoka') {
+        if (kindsFor(state.docType)) {
             if (state.fiscalYear) params.set('fiscal_year', state.fiscalYear);
             if (state.kind) params.set('kind', state.kind);
             return;
@@ -465,7 +492,7 @@
             startDate,
             endDate,
             fiscalYear: normalizeFiscalYear(params.get('fiscal_year')),
-            kind: normalizeHyokaKind(params.get('kind')),
+            kind: normalizeKind(params.get('kind'), normalizeDocType(params.get('doc_type') || params.get('type'))),
             sort: normalizeSort(params.get('sort')),
             page: normalizePage(params.get('page')),
             mapView: null,
@@ -502,7 +529,7 @@
         state.startYear = state.startDate ? state.startDate.slice(0, 4) : normalizeYear(snapshot.startYear);
         state.endYear = state.endDate ? state.endDate.slice(0, 4) : normalizeYear(snapshot.endYear);
         state.fiscalYear = normalizeFiscalYear(snapshot.fiscalYear);
-        state.kind = normalizeHyokaKind(snapshot.kind);
+        state.kind = normalizeKind(snapshot.kind, state.docType);
         state.sort = normalizeSort(snapshot.sort);
         state.page = Math.max(1, Number(snapshot.page || 1));
         pendingMapView = snapshot.mapView || null;
@@ -615,6 +642,38 @@
             doc_type: 'gyosei',
             items,
             aggregations: { ...aggs, prefectures, municipalities: municipalitiesBuckets },
+            has_more: page * perPage < total && (page + 1) * perPage <= 10000,
+        };
+    }
+
+    /*
+     * 予算書・決算書・住民監査請求・審査会の答申・政務活動費は /api/zaisei-search.php。集計は都道府県と自治体の slug で
+     * 返ってくるので、そのまま地図に使える。言葉が無くても、自治体を選んでいれば年度の新しい順に並べる。
+     */
+    function zaiseiApiUrl(page = state.page) {
+        const params = new URLSearchParams({
+            page: String(page),
+            per_page: String(state.perPage),
+            sort: state.query ? state.sort : 'date',
+            include_facets: '1',
+        });
+        if (state.query) params.set('q', state.query);
+        if (state.slug) {
+            params.set('slug', state.slug);
+        } else if (state.prefCode) {
+            params.set('pref_code', state.prefCode);
+        }
+        addTypeFilters(params);
+        return `${boot.zaiseiSearchUrl || '/api/zaisei-search.php'}?${params.toString()}`;
+    }
+
+    function normalizeZaiseiPayload(payload, page) {
+        const total = Number(payload.total || 0);
+        const perPage = Number(payload.per_page || state.perPage);
+        return {
+            ...payload,
+            doc_type: 'zaisei',
+            items: (Array.isArray(payload.items) ? payload.items : []).map((item) => ({ ...item, doc_type: 'zaisei' })),
             has_more: page * perPage < total && (page + 1) * perPage <= 10000,
         };
     }
@@ -915,6 +974,52 @@
         `;
     }
 
+    /*
+     * 予算・決算などの文書 1 件。札は文書の種類（予算書・決算書など）。当たった頁（最大 3 つ）の番号と抜粋を出し、
+     * 番号からその頁の文字へ、「原本」から自治体のサイトのその頁へ飛べる。文字の無い文書は、理由を書いて原本へ送る。
+     */
+    function renderZaiseiItem(item) {
+        const url = safeUrl(item.url);
+        const sourceUrl = safeUrl(item.source_url);
+        const place = [...new Set([item.pref_name, item.municipality_name].map((part) => String(part || '').trim()).filter(Boolean))];
+        const title = renderExcerpt(item.title_highlight || item.title || '（題名なし）');
+        const heading = String(item.heading || '').trim();
+        const meta = [
+            heading !== String(item.title || '').trim() ? shortText(heading, 60) : '',
+            item.file_type === 'pdf' && Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}頁` : String(item.file_type || '').toUpperCase(),
+            item.ocr ? '画像から読み取った文字（OCR）' : '',
+            item.missing_since ? '自治体のサイトからは外されました' : '',
+        ].filter(Boolean);
+        const matches = Array.isArray(item.matches) ? item.matches.filter((match) => match && match.excerpt) : [];
+        const withHit = matches.filter((match) => match.excerpt_has_hit);
+        const excerpts = (withHit.length > 0 ? withHit : matches.slice(0, 1)).map((match) => {
+            const pageUrl = safeUrl(match.url);
+            const sourcePage = safeUrl(match.source_page_url);
+            const label = escapeHtml(match.page_label || '');
+            return `
+                <div class="news-match">
+                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${label}</a>` : label}${match.excerpt_has_hit ? '' : '<span>頁の頭</span>'}${sourcePage ? ` <a href="${escapeHtml(sourcePage)}" target="_blank" rel="noopener noreferrer">原本のこの頁</a>` : ''}</p>
+                    <p class="result-excerpt is-joined">${renderExcerpt(match.excerpt)}</p>
+                </div>`;
+        }).join('');
+        return `
+            <article class="result-item" data-doc="zaisei">
+                <div class="result-top">
+                    <span class="doc-badge">${escapeHtml(item.kind_label || '予算・決算など')}</span>
+                    <span class="result-place">${escapeHtml(place.join(' '))}</span>
+                    ${item.year_label ? `<span class="result-date">${escapeHtml(item.year_label)}</span>` : ''}
+                </div>
+                <h2 class="result-title">${url ? `<a href="${escapeHtml(url)}">${title}</a>` : title}</h2>
+                ${meta.length ? `<div class="result-meta">${meta.map((value) => `<span>${escapeHtml(value)}</span>`).join('')}</div>` : ''}
+                ${item.text_note ? `<p class="result-excerpt is-joined">${escapeHtml(item.text_note)}</p>` : excerpts}
+                <div class="result-actions">
+                    ${url && item.has_text ? `<a class="result-link is-main" href="${escapeHtml(url)}">文字を読む</a>` : ''}
+                    ${sourceUrl ? `<a class="result-link${item.has_text ? '' : ' is-main'}" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">自治体のサイトで原本を見る</a>` : ''}
+                </div>
+            </article>
+        `;
+    }
+
     function renderResults(payload = state.lastPayload) {
         if (state.loading) {
             refs.results.innerHTML = '';
@@ -952,6 +1057,9 @@
             }
             if (item.doc_type === 'gyosei') {
                 return renderGyoseiItem(item);
+            }
+            if (item.doc_type === 'zaisei') {
+                return renderZaiseiItem(item);
             }
             const detailUrl = safeUrl(buildDetailUrl(item));
             const sourceUrl = safeUrl((item.doc_type === 'hyoka' ? item.source_page_link : '') || item.source_url || '');
@@ -1013,7 +1121,7 @@
     /* サーバ側の自治体集計の上限（opensearch_search.php の terms size）と合わせる */
     const HIT_MAP_BUCKET_LIMIT = 50;
     /* 円の色は資料の種類の色（assets/css/site.css の --minutes・--reiki・--hyoka・--news と同じ値） */
-    const HIT_MAP_COLORS = { minutes: '#1c4f9c', reiki: '#1a6e45', hyoka: '#a34d0c', news: '#6b3f8f', gyosei: '#0d6672' };
+    const HIT_MAP_COLORS = { minutes: '#1c4f9c', reiki: '#1a6e45', hyoka: '#a34d0c', news: '#6b3f8f', gyosei: '#0d6672', zaisei: '#97304e' };
     const coordinatesByCode = (
         window.MIYABE_MUNICIPALITY_COORDINATES
         && typeof window.MIYABE_MUNICIPALITY_COORDINATES === 'object'
@@ -1219,7 +1327,8 @@
         state.startDate = normalizeDate(refs.startDate.value);
         state.endDate = normalizeDate(refs.endDate.value);
         state.fiscalYear = normalizeFiscalYear(refs.fiscalYear.value);
-        state.kind = normalizeHyokaKind(refs.kind.value);
+        // 種類は資料ごとに別のもの。前の資料で選んだ種類は、ここで落ちる。
+        state.kind = normalizeKind(refs.kind.value, state.docType);
         if (state.startDate && state.endDate && state.startDate > state.endDate) {
             [state.startDate, state.endDate] = [state.endDate, state.startDate];
         }
@@ -1257,9 +1366,11 @@
         state.abortController = controller;
         const isNews = state.docType === 'news';
         const isGyosei = state.docType === 'gyosei';
+        const isZaisei = state.docType === 'zaisei';
         const requestUrl = isNews
             ? newsApiUrl(state.page)
-            : isGyosei ? gyoseiApiUrl(state.page) : `${state.apiUrl}?${apiParams(state.page).toString()}`;
+            : isGyosei ? gyoseiApiUrl(state.page)
+            : isZaisei ? zaiseiApiUrl(state.page) : `${state.apiUrl}?${apiParams(state.page).toString()}`;
         try {
             const response = await fetch(requestUrl, {
                 headers: { Accept: 'application/json' },
@@ -1272,7 +1383,8 @@
             }
             state.lastPayload = isNews
                 ? normalizeNewsPayload(payload, state.page)
-                : isGyosei ? normalizeGyoseiPayload(payload, state.page) : payload;
+                : isGyosei ? normalizeGyoseiPayload(payload, state.page)
+                : isZaisei ? normalizeZaiseiPayload(payload, state.page) : payload;
         } catch (error) {
             if (controller.signal.aborted) {
                 return;

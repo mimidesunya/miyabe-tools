@@ -1,0 +1,144 @@
+/*
+ * 自治体の予算・決算などの文書（/zaisei/）の画面。site.css の後に読む。
+ * 文書を読むための画面なので、飾らない。読む幅は行政文書と同じ 780px。
+ */
+
+.zaisei-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px var(--gutter) 48px;
+}
+
+.zaisei-trail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+.zaisei-head {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--ink);
+}
+
+.zaisei-head h1 {
+    overflow-wrap: anywhere;
+}
+
+.zaisei-heading,
+.zaisei-meta {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+}
+
+.zaisei-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 4px 0 0;
+}
+
+.zaisei-empty {
+    padding: 20px 0;
+    color: var(--ink-soft);
+}
+
+.zaisei-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 14px 0;
+}
+
+.zaisei-pager form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.zaisei-pager input[type="number"] {
+    width: 6em;
+    min-height: 40px;
+}
+
+.zaisei-pages {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.zaisei-pages li {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 12px;
+}
+
+.zaisei-pages li:target .zaisei-page-head h2 {
+    padding: 0 8px;
+    background: var(--marker);
+}
+
+.zaisei-page-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.zaisei-page-head h2 {
+    font-size: 1rem;
+}
+
+.zaisei-page-head a {
+    font-size: 0.875rem;
+}
+
+.zaisei-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+}
+
+/* 入口: 文書の種類と、何が書いてあるか */
+.zaisei-kinds {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.zaisei-kinds li {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.zaisei-kinds a {
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+.zaisei-kinds p {
+    margin: 4px 0 0;
+    color: var(--ink-soft);
+}
+
+.zaisei-notes {
+    display: grid;
+    gap: 10px;
+    padding-top: 24px;
+}
+
+.zaisei-notes ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-left: 1.2em;
+}

@@ -67,6 +67,11 @@ curl -s -X POST http://localhost:8301/mcp -H 'Content-Type: application/json' -H
 
 行政文書の索引・API の作りは [行政文書](gyosei.md) の「全文検索・API・MCP」。
 
+- `search_zaisei_documents`: 全国の自治体の予算書・決算書・住民監査請求・審査会の答申・政務活動費を、頁ごとの文字と題名から探します。自治体・都道府県・種類・年度で絞れ、当たった頁の番号と抜粋を返します（`/api/zaisei-search.php`、索引は `miyabe-zaisei-current`）
+- `get_zaisei_document`: その文書 1 つの題名・原本の URL と、頁の文字を〔N頁〕（Excel・Word などは〔区切りN〕）の印つきで返します（`/api/zaisei-document.php`）
+
+索引・API の作りは [自治体の予算書・決算書など](municipal-docs.md) の「全文検索・API・MCP」。
+
 - `list_un_documents`: 国連の条約機関・UPR・特別報告者が日本について出した文書と一般的意見・一般的勧告を、委員会・主題・出どころ・種類・年・記号や見出しの言葉で一覧にします（`/api/un-documents.php`）
 - `search_un_documents`: 国連の文書の頁と UHRI の勧告の段落を本文の言葉で探します。決まった日本語（部落・ヘイトスピーチなど）は英語に広げます（`/api/un-search.php`、索引は `miyabe-un-current`）
 - `get_un_document`: 国連の文書 1 つの頁の文字を〔N頁〕（Word などは〔N区切り〕）の印つきで、勧告の id なら段落の全文を返します（`/api/un-document.php`）。`lang: ja` で政府の仮訳（内閣府・こども家庭庁のサイトにある日本語訳。女子差別撤廃委員会と子どもの権利委員会の文書の一部）の頁を返します

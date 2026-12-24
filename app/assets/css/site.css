@@ -41,6 +41,9 @@
     --gyosei: #0d6672;
     --gyosei-deep: #094b54;
     --gyosei-tint: #e2f1f3;
+    --zaisei: #97304e;
+    --zaisei-deep: #72223a;
+    --zaisei-tint: #f9e9ee;
 
     /* 押せるもの・いまいる場所は藍 */
     --accent: var(--minutes);
@@ -74,6 +77,7 @@
 [data-doc="hyoka"] { --doc: var(--hyoka); --doc-deep: var(--hyoka-deep); --doc-tint: var(--hyoka-tint); }
 [data-doc="news"] { --doc: var(--news); --doc-deep: var(--news-deep); --doc-tint: var(--news-tint); }
 [data-doc="gyosei"] { --doc: var(--gyosei); --doc-deep: var(--gyosei-deep); --doc-tint: var(--gyosei-tint); }
+[data-doc="zaisei"] { --doc: var(--zaisei); --doc-deep: var(--zaisei-deep); --doc-tint: var(--zaisei-tint); }
 
 html {
     -webkit-text-size-adjust: 100%;

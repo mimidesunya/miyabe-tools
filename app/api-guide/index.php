@@ -182,6 +182,13 @@ function api_guide_h(?string $value): string
                 分野は AI が付けた分類で、役所の分類ではありません。
             </p>
             <p>
+                予算書・決算書・住民監査請求・情報公開などの審査会の答申・政務活動費は <code>search_zaisei_documents</code> で、
+                自治体・都道府県・種類・年度を選んで中の言葉から探します。当たった頁の番号が返るので、<code>get_zaisei_document</code> でその頁から読めます。
+                全国の自治体がサイトで公開しているファイルを集めたもので、まだ集めている途中です。見つからなくても、その自治体に文書が無いとは限りません。
+                画像だけのファイルは、文字にする作業が終わるまで題名だけで探せます。政務活動費の領収書の束は、題名だけで文字は入れていません。
+                数字は表が崩れて取り出されることがあるので、原本の頁で確かめてください。
+            </p>
+            <p>
                 国連の人権文書は <code>list_un_documents</code> で委員会・主題（部落・アイヌ・在日コリアン・ヘイトスピーチなど）・年で一覧にし、
                 <code>search_un_documents</code> で本文と国連の勧告の段落から探し、<code>get_un_document</code> で頁を選んで文字を読みます。
                 条約機関・UPR・特別報告者が日本について出した文書と、委員会の一般的意見・一般的勧告です。本文は英語の原文で、
@@ -337,6 +344,8 @@ GET https://tools.miya.be/api/news-search.php?q=ごみ%20有料化&amp;since=202
 GET https://tools.miya.be/api/gyosei-cases.php?area=14&amp;tag=dowa
 GET https://tools.miya.be/api/gyosei-search.php?q=隣保館%20補助金
 GET https://tools.miya.be/api/gyosei-document.php?id=検索結果のid&amp;page_from=1
+GET https://tools.miya.be/api/zaisei-search.php?q=隣保館%20工事&amp;kind=yosan&amp;fiscal_year=2025
+GET https://tools.miya.be/api/zaisei-document.php?id=検索結果のid&amp;page_from=1
 
 OpenAPI JSON: https://tools.miya.be/openapi.json
 OpenAPI YAML: https://tools.miya.be/openapi.yaml</code></pre>

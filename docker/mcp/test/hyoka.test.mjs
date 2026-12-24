@@ -60,6 +60,14 @@ const liveInfo = {
 const liveSummary = { headline: "議案を審査", overview: "予算の説明", decisions: ["継続審査"],
   topics: [{ start: 120.5, at: "2026-12-10T09:31:09+09:00", title: "予算", summary: "事業費を説明", speakers: ["市長"] }] };
 
+const zaiseiDocument = {
+  id: "zaisei:14130-kawasaki-shi:ab12cd34ef56", title: "一般会計予算書", heading: "令和7年度当初予算", kind: "yosan", kind_label: "予算書",
+  municipality_name: "川崎市", municipality_code: "14130", pref_name: "神奈川県", pref_code: "14", slug: "14130-kawasaki-shi",
+  fiscal_year: 2025, year_label: "令和7年度", file_type: "pdf", pages: 300, has_text: true, text_note: null, ocr: false,
+  fetched_on: "2026-12-20", missing_since: null, source_url: "https://example.jp/yosan.pdf", page_title: "予算", page_url: null,
+  url: "/zaisei/?doc=14130-kawasaki-shi:ab12cd34ef56", api_document_url: "/api/zaisei-document.php?id=zaisei%3A14130-kawasaki-shi%3Aab12cd34ef56"
+};
+
 const gyoseiHit = {
   id: "gyosei:14130-2026-10-15-ikegami:01", case_id: "14130-2026-10-15-ikegami", doc: "01", title: "池上環境改善連絡会",
   title_highlight: "[[[池上]]]環境改善連絡会", document_label: "第1回（次第）", kind: "開示文書", agency: "川崎市", subgroup: "川崎市",
@@ -211,6 +219,20 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
         ] } }));
       return;
     }
+    if (url.pathname === "/api/zaisei-search.php") {
+      res.end(JSON.stringify({ status: "ok", query: url.searchParams.get("q") || "", sort: url.searchParams.get("sort"),
+        proximity_ranked: false, total: 2, total_relation: "eq", page: 1, per_page: 10, filters: {}, items: [
+          { ...zaiseiDocument, title_highlight: "", matches: [{ page: 120, page_label: "120頁", excerpt: "[[[隣保館]]]工事費", excerpt_has_hit: true,
+            url: "/zaisei/?doc=14130-kawasaki-shi:ab12cd34ef56&page=120#p120", source_page_url: "https://example.jp/yosan.pdf#page=120" }] },
+          { ...zaiseiDocument, id: "zaisei:14130-kawasaki-shi:ffff0000ffff", kind: "seimu", kind_label: "政務活動費", title: "領収書等", has_text: false,
+            fiscal_year: null, text_note: "領収書などの束なので、文字は検索に入れていません。", missing_since: "2026-12-01", matches: [] }] }));
+      return;
+    }
+    if (url.pathname === "/api/zaisei-document.php") {
+      res.end(JSON.stringify({ status: "ok", document: { ...zaiseiDocument, page_unit: "page", page_from: 120, page_to: 121, next_page: 122,
+        truncated: true, text: "〔120頁〕\n隣保館 工事費\n\n〔121頁〕\n計" } }));
+      return;
+    }
     if (url.pathname === "/api/gyosei-search.php") {
       if (!url.searchParams.get("q")) {
         res.statusCode = 400;
@@ -322,11 +344,12 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
     const result = await rpc(base, "tools/list");
     assert.deepEqual(result.tools.map(tool => tool.name).sort(),
       ["aggregate_hyoka_amounts", "get_council_live_session", "get_gyosei_document", "get_hyoka_project", "get_municipal_document", "get_municipal_news_item",
-        "get_un_document", "list_gyosei_cases", "list_municipal_news", "list_un_documents", "search_council_live", "search_gyosei_documents",
-        "search_hyoka", "search_hyoka_projects", "search_minutes", "search_municipal_news", "search_reiki", "search_un_documents"]);
+        "get_un_document", "get_zaisei_document", "list_gyosei_cases", "list_municipal_news", "list_un_documents", "search_council_live", "search_gyosei_documents",
+        "search_hyoka", "search_hyoka_projects", "search_minutes", "search_municipal_news", "search_reiki", "search_un_documents",
+        "search_zaisei_documents"]);
     for (const name of ["aggregate_hyoka_amounts", "get_hyoka_project", "search_hyoka_projects", "list_municipal_news",
       "get_municipal_news_item", "search_municipal_news", "search_gyosei_documents", "list_gyosei_cases", "get_gyosei_document",
-      "search_un_documents", "list_un_documents", "get_un_document"]) {
+      "search_un_documents", "list_un_documents", "get_un_document", "search_zaisei_documents", "get_zaisei_document"]) {
       assert.equal(result.tools.find(tool => tool.name === name).annotations.readOnlyHint, true);
     }
     const hyoka = result.tools.find(tool => tool.name === "search_hyoka");
@@ -637,6 +660,39 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
     assert.equal(item.document_date, undefined);
     const invalid = await rpc(base, "tools/call", { name: "search_gyosei_documents", arguments: { q: " " } });
     assert.equal(invalid.isError, true);
+  });
+
+  await t.test("searches zaisei documents and reads pages", async () => {
+    const result = await rpc(base, "tools/call", { name: "search_zaisei_documents", arguments: {
+      q: "隣保館 工事", municipality: "川崎市", kind: "yosan", fiscal_year: 2025, per_page: 5 } });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+    const query = requests.at(-1).searchParams;
+    assert.equal(requests.at(-1).pathname, "/api/zaisei-search.php");
+    for (const [key, value] of Object.entries({ q: "隣保館 工事", municipality: "川崎市", kind: "yosan", fiscal_year: "2025",
+      sort: "relevance", page: "1", per_page: "5" })) {
+      assert.equal(query.get(key), value);
+    }
+    const text = result.content[0].text;
+    assert.match(text, /1\. 神奈川県 川崎市 予算書「一般会計予算書」（令和7年度、300頁）\n   id: zaisei:14130-kawasaki-shi:ab12cd34ef56\n   原本: https:\/\/example\.jp\/yosan\.pdf/);
+    assert.match(text, /120頁: \[\[\[隣保館\]\]\]工事費\n     https:\/\/public\.invalid\/zaisei\/\?doc=14130-kawasaki-shi:ab12cd34ef56&page=120#p120/);
+    assert.match(text, /領収書などの束なので、文字は検索に入れていません。\n   2026-12-01 に見たとき、自治体のサイトから外れていた。/);
+    assert.equal(result.structuredContent.items[0].page_url, undefined);
+    assert.equal(result.structuredContent.items[0].url, "https://public.invalid/zaisei/?doc=14130-kawasaki-shi:ab12cd34ef56");
+
+    // 検索語なしは、年度の新しい順に並べる。
+    const listed = await rpc(base, "tools/call", { name: "search_zaisei_documents", arguments: { slug: "14130-kawasaki-shi" } });
+    assert.notEqual(listed.isError, true, JSON.stringify(listed));
+    assert.equal(requests.at(-1).searchParams.get("sort"), "date");
+    assert.equal(requests.at(-1).searchParams.get("q"), null);
+
+    const doc = await rpc(base, "tools/call", { name: "get_zaisei_document", arguments: {
+      id: "zaisei:14130-kawasaki-shi:ab12cd34ef56", page_from: 120, max_chars: 500 } });
+    assert.notEqual(doc.isError, true, JSON.stringify(doc));
+    assert.equal(requests.at(-1).pathname, "/api/zaisei-document.php");
+    assert.equal(requests.at(-1).searchParams.get("page_from"), "120");
+    assert.match(doc.content[0].text, /120〜121（続きは page_from: 122）\n<<<文書の文字（機械で取り出したもの） ここから>>>\n〔120頁〕\n隣保館 工事費/);
+    const missing = await rpc(base, "tools/call", { name: "get_zaisei_document", arguments: {} });
+    assert.equal(missing.isError, true);
   });
 
   await t.test("lists gyosei cases with the tag catalog and reads a document", async () => {

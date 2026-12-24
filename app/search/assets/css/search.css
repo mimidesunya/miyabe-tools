@@ -20,12 +20,12 @@
     --shadow: none;
 }
 
-/* 検索の画面のタブは 4 つ（お知らせが加わる）。トップの箱は 3 つのまま（site.css）。 */
+/* 検索の画面のタブは 6 つ。トップの箱は 3 つのまま（site.css）。 */
 .search-page .doc-tabs {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-/* スマホでは 5 つを 1 段に収めるため、字を少し小さくする。名前は <wbr> の所でだけ折る（「議会の／発言」） */
+/* スマホでは 6 つを 1 段に収めるため、字を少し小さくする。名前は <wbr> の所でだけ折る（「議会の／発言」） */
 @media (max-width: 520px) {
     .search-page .doc-tab {
         padding-inline: 2px;
@@ -43,8 +43,21 @@
     }
 }
 
-/* 小さいスマホでは下の小さい名前（会議録・例規集など）を出さない。5 つ並べると 1 字ずつ折れてしまう */
+/* 小さいスマホでは下の小さい名前（会議録・例規集など）を出さない。6 つ並べると 1 字ずつ折れてしまう。
+   幅 360px で「お知らせ」が 1 行に入る大きさにする */
 @media (max-width: 440px) {
+    .search-page .doc-tabs {
+        gap: 3px;
+    }
+
+    .search-page .doc-tab {
+        padding-inline: 0;
+    }
+
+    .search-page .doc-tab-main {
+        font-size: 0.75rem;
+    }
+
     .search-page .doc-tab-sub {
         display: none;
     }

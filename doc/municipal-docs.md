@@ -53,6 +53,38 @@ work/municipal_docs/
 
 本番は `/mnt/big/miyabe-tools/work/municipal_docs`（システムのドライブは空きが少ないので置かない）。
 
+## 文字の取り出し（`tools/municipal_docs/pdf_text.py`）
+
+- PDF は pdfium（`pypdfium2`）で頁ごとに読み、開けないものだけ pypdf で読む。頁は改頁文字（`\f`）でつなぐ。空の頁も残すので、番号がずれない。
+- pypdf だけで読んでいた 2026-12-24 までの本文は、抜き取りの約 7% が化けていた（日本語のフォントの番号がそのまま文字になる）。その半分強は pdfium なら読め、1 頁 17ms が 3ms になった。残りはフォントの対応表そのものが誤っていて、OCR でしか読めない。
+- 化けた頁（かな・漢字・ASCII などの割合が 8 割に満たない頁、`/edGj0` のような字形の名前だけの頁）は空にする。化けた頁が文字のある頁の半分以上なら `needs_ocr` にして OCR に回す。
+- 前の読み方の本文は、保存してある原本から読み直す（取り直しはしない）。manifest の `text_reader` に版が付く。止めても続きから。取得と同時に流してよい（取得の最中の自治体は飛ばして、最後に名前を出す）。
+
+```bash
+python3 tools/municipal_docs/reread_pdf_text.py --workers 6
+python3 tools/municipal_docs/ocr_docs.py --reread-unpaged …   # 頁の区切りの無い OCR の本文を読み直す
+```
+
+## 全文検索・API・MCP
+
+- **索引**: `tools/municipal_docs/zaisei_search.py`。OpenSearch の `miyabe-zaisei-current` に、**頁 1 つを 1 文書**にして入れる。検索では `doc_key` でまとめて（collapse）、当たった頁を 3 つまで返す。
+  - `--rebuild` は新しい世代を作り、全部入ったら別名を切り替える。頁の数が前の半分に満たなければ切り替えない。止まったら同じ `--build-id` で続きから。古い世代は消さない（確かめてから手で消す）。
+  - `--update` は公開中の索引に、変わった文書だけを入れ直す。文書ごとの版（`doc_rev`）を索引の中に持ち、自治体ごとに見比べる。OCR が進んだら、これを流す。
+  - 頁の区切りの無い本文と、Excel・Word は、4,000 字ほどの区切りで入れる（`unit` が `section`。画面では「区切りN」）。
+  - 1 字ずつ空けた見出し（「歳 入 歳 出 予 算」）は、つないでから入れる。
+- **文字を入れないもの**
+  - OCR 待ち・読めない形式は、題名と出どころだけの 1 件にする。題名で見つかり、原本へ行ける。
+  - **政務活動費の領収書の束（`ocr_docs.tier_of` の 2 段目）は、文字があっても入れない**。店や個人の名前・住所が並ぶため。
+- **API**: `/api/zaisei-search.php`・`/api/zaisei-document.php`（`lib/zaisei_search.php`）。文書の文字も索引から読む。MCP は `search_zaisei_documents`・`get_zaisei_document`。
+- **画面**: サイトの検索の「予算・決算」のタブ（`/search/?doc_type=zaisei`）と、文書の頁 `/zaisei/?doc=<自治体>:<文書ID>&page=N`。原本は自治体のサイトにあるので、文書の頁は検索エンジンに載せない（noindex）。原本の PDF はこのサイトでは配らない。
+- 試験: `python -m pytest tools/municipal_docs`、`php tests/zaisei_search_test.php`、`docker/mcp` の `npm test`。
+
+```bash
+# 取得器の容器の一時容器で流す。ほかの索引の作り直しと重ねない。
+python3 tools/municipal_docs/zaisei_search.py --rebuild --workers 4 --opensearch-url http://opensearch:9200
+python3 tools/municipal_docs/zaisei_search.py --update --workers 2 --opensearch-url http://opensearch:9200
+```
+
 ## 本番で流す
 
 取得器の容器の一時容器で流す。
@@ -132,6 +164,7 @@ docker logs -f miyabe-municipal-docs    # 終わったら docker rm miyabe-munic
 2. **領収書の読み取りを確かめる**。神戸市・小金井市・富田林市の束から 100 頁ほどを読み、店名・金額・日付が取れるかを見る（手書き・印影・感熱紙の写し）。取れなければ、束は頭の数頁（収支報告書・支出調書の部分）だけ読むなどに変える。
 3. **領収書・証拠書類の束**。新しい年度から。同じ年度の中は頁の少ない束から（多くの団体が早く検索に載り、神戸市のような大きい束は後ろに回る）。
 
+- GPU の読み取りは、読める頁の途中で固まることがある（2026-12-24 は 1,100 本に 6 本。同じ頁を読み直すと 9 秒で読めた）。`pdf_ocr.run_ndlocr` は、新しい頁の出力が 180 秒出なければ止め、GPU でもう 1 回、それも固まれば CPU で読む。それまでは時間切れ（30 分以上）まで GPU の枠をふさいでいた。
 - 取得（`scrape_docs.py`）と同時に走らせてよい（2026-12-24 から）。manifest を書くときは両方が `document_crawl.file_lock` を取り、取得の側は書く前に OCR の結果を manifest から拾い直す。同じ自治体を 2 つの取得が同時に開くと、後から来た方は `busy` で飛ばす。
   - 本番に古い版の取得の容器（2026-12-24 より前に起こしたもの）が残っている間は、鍵を見ないので同時に走らせない。
 - 読む道具は `tools/municipal_docs/ocr_docs.py`（2026-12-22、`tools/hyoka/ocr_hyoka_docs.py` と同じ NDLOCR-Lite・`ocr_attempts.json` で打ち切り）。全国の OCR 待ちを上の順に 1 列に並べて読む。領収書の束かどうかは、見出し・題・載っていた頁の題の「領収・証拠・証憑・支出伝票・添付書類」で分ける。試しの 9 団体では、1 段目 545 本・5,833 頁、2 段目 416 本・36,391 頁になった。

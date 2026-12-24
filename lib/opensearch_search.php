@@ -53,6 +53,7 @@ function miyabe_search_alias_for_type(string $docType): string
         'news' => miyabe_search_env('MIYABE_NEWS_ALIAS', 'miyabe-news-current'),
         'gyosei' => miyabe_search_env('MIYABE_GYOSEI_ALIAS', 'miyabe-gyosei-current'),
         'un' => miyabe_search_env('MIYABE_UN_ALIAS', 'miyabe-un-current'),
+        'zaisei' => miyabe_search_env('MIYABE_ZAISEI_ALIAS', 'miyabe-zaisei-current'),
         default => miyabe_search_env('MIYABE_MINUTES_ALIAS', 'miyabe-minutes-current'),
     };
 }
@@ -343,6 +344,7 @@ function miyabe_search_build_query_clause(string $query, string $docType = 'minu
                     'hyoka' => ['link_text^2', 'heading^2'],
                     'news' => ['summary^2', 'link_text^2'],
                     'gyosei' => ['agency_text^2', 'doc_label^1.5'],
+                    'zaisei' => ['label^1.5'],
                     default => [],
                 }),
                 'default_operator' => 'and',
@@ -408,6 +410,7 @@ function miyabe_search_build_query_clause(string $query, string $docType = 'minu
                         ['match_phrase' => ['agency_text' => ['query' => $phrase]]],
                         ['match_phrase' => ['doc_label' => ['query' => $phrase]]],
                     ],
+                    'zaisei' => [['match_phrase' => ['label' => ['query' => $phrase]]]],
                     default => [],
                 }),
                 'minimum_should_match' => 1,

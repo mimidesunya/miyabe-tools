@@ -123,7 +123,7 @@ if ($resolvedSlug !== '') {
 }
 
 $requestedDocType = strtolower(search_query_param('doc_type', search_query_param('type', 'minutes')));
-$selectedDocType = in_array($requestedDocType, ['reiki', 'hyoka', 'news', 'gyosei'], true) ? $requestedDocType : 'minutes';
+$selectedDocType = in_array($requestedDocType, ['reiki', 'hyoka', 'news', 'gyosei', 'zaisei'], true) ? $requestedDocType : 'minutes';
 $requestedFiscalYear = search_query_param('fiscal_year');
 $requestedFiscalYear = preg_match('/^[1-9]\d{3}$/', $requestedFiscalYear) === 1 ? $requestedFiscalYear : '';
 $hyokaKinds = [
@@ -132,8 +132,18 @@ $hyokaKinds = [
     'external_review' => '外部評価',
     'overview' => '概要・一覧',
 ];
+// 予算・決算などの種類。lib/zaisei_search.php の ZAISEI_KINDS と同じ（あちらは読むものが多いので、ここには書き写す）。
+$zaiseiKinds = [
+    'yosan' => '予算書',
+    'kessan' => '決算書',
+    'jumin_kansa' => '住民監査請求',
+    'toshin' => '審査会の答申',
+    'seimu' => '政務活動費',
+];
+$kindsByType = ['hyoka' => $hyokaKinds, 'zaisei' => $zaiseiKinds];
+$usesFiscalYear = isset($kindsByType[$selectedDocType]);
 $requestedKind = search_query_param('kind');
-$requestedKind = isset($hyokaKinds[$requestedKind]) ? $requestedKind : '';
+$requestedKind = isset($kindsByType[$selectedDocType][$requestedKind]) ? $requestedKind : '';
 $requestedStartDate = search_normalize_date_input(search_query_param('start_date'));
 $requestedEndDate = search_normalize_date_input(search_query_param('end_date'));
 $requestedStartYear = $requestedStartDate !== ''
@@ -151,6 +161,9 @@ $boot = [
     'newsListUrl' => '/api/news.php',
     // 行政文書（情報公開請求などで手に入れた文書）も別の API。言葉が無ければ、選んだ団体の文書を新しい順に並べる。
     'gyoseiSearchUrl' => '/api/gyosei-search.php',
+    // 予算書・決算書・住民監査請求・審査会の答申・政務活動費も別の API。
+    'zaiseiSearchUrl' => '/api/zaisei-search.php',
+    'kindsByType' => $kindsByType,
     'municipalitiesApiUrl' => '/api/municipalities.php',
     'query' => search_query_param('q'),
     'docType' => $selectedDocType,
@@ -176,7 +189,7 @@ $boot = [
     <title>全国自治体 横断検索｜自治体マップ</title>
     <?php echo site_render_page_meta(
         '全国自治体 横断検索｜自治体マップ',
-        '全国の自治体の議会会議録・例規集（条例・規則）・事務事業評価・お知らせと、情報公開請求などで手に入れた行政文書を全文検索できます。都道府県・自治体などで絞り込み、原典URLまでたどれます。無料・登録不要。',
+        '全国の自治体の議会会議録・例規集（条例・規則）・事務事業評価・お知らせ・予算書・決算書・住民監査請求・政務活動費と、情報公開請求などで手に入れた行政文書を全文検索できます。都道府県・自治体などで絞り込み、原典URLまでたどれます。無料・登録不要。',
         '/search/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -210,8 +223,12 @@ $boot = [
                 <span class="doc-tab-sub">新着情報</span>
             </button>
             <button type="button" class="doc-tab" data-doc="gyosei" data-doc-type="gyosei">
-                <span class="doc-tab-main">行政文書</span>
+                <span class="doc-tab-main">行政<wbr>文書</span>
                 <span class="doc-tab-sub">情報公開</span>
+            </button>
+            <button type="button" class="doc-tab" data-doc="zaisei" data-doc-type="zaisei">
+                <span class="doc-tab-main">予算・<wbr>決算</span>
+                <span class="doc-tab-sub">監査請求<wbr>など</span>
             </button>
         </div>
         <div class="search-box-body">
@@ -251,7 +268,7 @@ $boot = [
                 </select>
                 <span id="search-municipality-filter-status" class="field-status" aria-live="polite"></span>
             </div>
-            <div id="search-date-fields" class="date-fields"<?php echo $selectedDocType === 'hyoka' ? ' hidden' : ''; ?>>
+            <div id="search-date-fields" class="date-fields"<?php echo $usesFiscalYear ? ' hidden' : ''; ?>>
                 <div class="field date-field">
                     <span>いつから</span>
                     <div class="date-filter-control">
@@ -291,16 +308,16 @@ $boot = [
                     <div id="search-end-date-status" class="date-detail-status" aria-live="polite"></div>
                 </div>
             </div>
-            <div id="search-hyoka-fields" class="hyoka-fields"<?php echo $selectedDocType !== 'hyoka' ? ' hidden' : ''; ?>>
+            <div id="search-hyoka-fields" class="hyoka-fields"<?php echo $usesFiscalYear ? '' : ' hidden'; ?>>
                 <label class="field" for="search-fiscal-year">
                     <span>年度（西暦）</span>
                     <input id="search-fiscal-year" name="fiscal_year" type="number" inputmode="numeric" min="1000" max="9999" step="1" placeholder="例：2024" value="<?php echo search_h($requestedFiscalYear); ?>" form="search-form">
                 </label>
                 <label class="field" for="search-hyoka-kind">
-                    <span>評価の種類</span>
+                    <span id="search-kind-label"><?php echo $selectedDocType === 'zaisei' ? '文書の種類' : '評価の種類'; ?></span>
                     <select id="search-hyoka-kind" name="kind" form="search-form">
                         <option value="">すべて</option>
-                        <?php foreach ($hyokaKinds as $kind => $label): ?>
+                        <?php foreach ($kindsByType[$selectedDocType] ?? $hyokaKinds as $kind => $label): ?>
                             <option value="<?php echo search_h($kind); ?>"<?php echo $requestedKind === $kind ? ' selected' : ''; ?>><?php echo search_h($label); ?></option>
                         <?php endforeach; ?>
                     </select>

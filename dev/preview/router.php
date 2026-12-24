@@ -34,6 +34,12 @@ if (getenv('MIYABE_PREVIEW_LOCAL_GYOSEI') === '1' && str_starts_with($path, '/ap
     return false;
 }
 
+// 予算・決算などの文書（/zaisei/・/api/zaisei-*.php）は、検索も文書の文字も OpenSearch から読む。手元のコードで確かめるときは
+// MIYABE_PREVIEW_LOCAL_ZAISEI=1 と MIYABE_PREVIEW_OPENSEARCH_URL（tools/municipal_docs/zaisei_search.py --rebuild で作った索引）。
+if (getenv('MIYABE_PREVIEW_LOCAL_ZAISEI') === '1' && str_starts_with($path, '/api/zaisei-')) {
+    return false;
+}
+
 // 国連の人権文書（/un/・/api/un-*.php）は、tools/un_docs/build_public.py が手元に作った束（work/un_docs/public）を読む。
 // 全文検索は OpenSearch が要るので、MIYABE_PREVIEW_OPENSEARCH_URL に tools/un_docs/un_search.py --rebuild で索引を作っておく。
 if (getenv('MIYABE_UN_DIR') === false) {
