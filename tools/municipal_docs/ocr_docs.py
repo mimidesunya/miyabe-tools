@@ -83,6 +83,16 @@ def needs_ocr(entry: dict) -> bool:
     )
 
 
+def unpaged(work_dir: Path, entry: dict) -> bool:
+    """OCR した本文に頁の区切りが無いか（2026-12-24 までの版は、頁を改行でつないで書いていた）。"""
+    if not str(entry.get("text_source") or "").startswith("ocr:") or int(entry.get("pages") or 0) < 2:
+        return False
+    path = work_dir / str(entry.get("text_file") or "")
+    if not entry.get("text_file") or not entry.get("file") or not entry.get("sha256") or not path.is_file():
+        return False
+    return b"\f" not in gzip.decompress(path.read_bytes())
+
+
 def timeout_for(pages: int) -> int:
     return max(pdf_ocr.DEFAULT_TIMEOUT_SECONDS, int(pages) * SECONDS_PER_PAGE)
 
@@ -103,8 +113,8 @@ class Candidate:
 
 
 def collect_candidates(work_root: Path, *, kinds: set[str] | None = None, codes: set[str] | None = None,
-                       tiers: set[int] | None = None) -> list[Candidate]:
-    """全国の manifest から OCR 待ちを拾い、読む順に並べる。"""
+                       tiers: set[int] | None = None, reread_unpaged: bool = False) -> list[Candidate]:
+    """全国の manifest から OCR 待ちを拾い、読む順に並べる。`reread_unpaged` なら、頁の区切りの無い OCR 済みを拾う。"""
     found: list[Candidate] = []
     for manifest_path in sorted(work_root.glob("*/manifest.json")):
         work_dir = manifest_path.parent
@@ -112,7 +122,7 @@ def collect_candidates(work_root: Path, *, kinds: set[str] | None = None, codes:
             continue
         documents = (load_manifest(work_dir).get("documents") or {})
         for doc_id, entry in documents.items():
-            if not isinstance(entry, dict) or not needs_ocr(entry):
+            if not isinstance(entry, dict) or not (unpaged(work_dir, entry) if reread_unpaged else needs_ocr(entry)):
                 continue
             kind = str(entry.get("kind") or "")
             if kinds and kind not in kinds:
@@ -146,8 +156,9 @@ class OcrResult:
 class Runner:
     """並べた順に読む。manifest と試行の記録は自治体ごとの鍵の中で読み書きする。"""
 
-    def __init__(self, *, ocr=pdf_ocr.ocr_pdf_text, log=print) -> None:
+    def __init__(self, *, ocr=pdf_ocr.ocr_pdf_text, log=print, reread_unpaged: bool = False) -> None:
         self.ocr = ocr
+        self.reread_unpaged = reread_unpaged
         self.log = log
         self.result = OcrResult()
         self._result_lock = threading.Lock()
@@ -157,6 +168,9 @@ class Runner:
     def slug_lock(self, slug: str) -> threading.Lock:
         with self._locks_lock:
             return self._slug_locks[slug]
+
+    def wanted(self, work_dir: Path, entry: dict) -> bool:
+        return unpaged(work_dir, entry) if self.reread_unpaged else needs_ocr(entry)
 
     def count(self, key: str, n: int = 1) -> None:
         with self._result_lock:
@@ -172,7 +186,7 @@ class Runner:
         work_dir = candidate.work_dir
         with self.slug_lock(candidate.slug):
             entry = (load_manifest(work_dir).get("documents") or {}).get(candidate.doc_id)
-            if not isinstance(entry, dict) or not needs_ocr(entry):
+            if not isinstance(entry, dict) or not self.wanted(work_dir, entry):
                 self.count("skipped_changed")
                 return
             sha256 = str(entry["sha256"])
@@ -180,25 +194,27 @@ class Runner:
             digest = pdf_ocr.file_digest(source)
             pages = int(entry.get("pages") or 0)
             seconds = timeout_for(pages)
-            if not pdf_ocr.should_try(work_dir, candidate.doc_id, digest):
+            if not self.reread_unpaged and not pdf_ocr.should_try(work_dir, candidate.doc_id, digest):
                 self.count("skipped_attempts")
                 return
 
         started = time.monotonic()
-        body, reason = self.ocr(source, timeout_seconds=seconds, max_pages=MAX_PAGES)
+        body, reason = self.ocr(source, timeout_seconds=seconds, max_pages=MAX_PAGES, keep_pages=True)
         elapsed = time.monotonic() - started
 
         # 取得（scrape_docs.py）が同じ manifest を書くので、読んで書き戻す間はファイルの鍵も持つ。
         with self.slug_lock(candidate.slug), file_lock(work_dir, "manifest"):
             if not body:
-                pdf_ocr.record_attempt(work_dir, candidate.doc_id, digest, status="failed", reason=reason)
+                # 頁の区切りを付け直すだけの回では、前に読めた記録を残す。
+                if not self.reread_unpaged:
+                    pdf_ocr.record_attempt(work_dir, candidate.doc_id, digest, status="failed", reason=reason)
                 self.fail(reason)
                 self.log(f"[OCR] 失敗 {candidate.slug} {candidate.doc_id} {pages}頁 {reason}", flush=True)
                 return
             # 読んでいる間に取得器が差し替えていたら、古い原典の本文を書かない。
             manifest = load_manifest(work_dir)
             current = (manifest.get("documents") or {}).get(candidate.doc_id)
-            if not isinstance(current, dict) or str(current.get("sha256") or "") != sha256 or not needs_ocr(current):
+            if not isinstance(current, dict) or str(current.get("sha256") or "") != sha256 or not self.wanted(work_dir, current):
                 self.count("skipped_changed")
                 return
             relative_text = f"text/{candidate.doc_id}.txt.gz"
@@ -207,7 +223,7 @@ class Runner:
             current.update({
                 "text_status": "ok",
                 "text_file": relative_text,
-                "text_chars": len(body),
+                "text_chars": len(body) - body.count("\f"),
                 "text_source": OCR_SOURCE,
                 "ocr_at": now_text(),
             })
@@ -257,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="1: 一覧・報告書など、2: 領収書の束。省くと両方（1 が先）")
     parser.add_argument("--limit-docs", type=int, default=0, help="読む本数の上限（並べた順の先頭から。0 は無制限）")
     parser.add_argument("--workers", type=int, default=1, help="同時に読む本数（GPU は 2 本まで）")
+    parser.add_argument("--reread-unpaged", action="store_true",
+                        help="OCR 待ちではなく、頁の区切りの無い OCR 済みの本文（2026-12-24 までの分）を読み直す")
     parser.add_argument("--dry-run", action="store_true", help="並べて数えるだけで OCR しない")
     parser.add_argument("--show", type=int, default=10, help="--dry-run で先頭から見せる本数")
     args = parser.parse_args(argv)
@@ -266,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         kinds=set(args.kinds) or None,
         codes=set(args.code) or None,
         tiers=set(args.tier) or None,
+        reread_unpaged=args.reread_unpaged,
     )
     pages = sum(c.pages for c in candidates)
     print(f"[OCR] OCR 待ち {len(candidates)}本 {pages}頁", flush=True)
@@ -278,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     if pdf_ocr.tool_directory() is None:
         print("[ERROR] NDLOCR-Lite が見つかりません（MIYABE_NDLOCR_DIR か /opt/ndlocr-lite）", file=sys.stderr)
         return 2
-    result = Runner().run(candidates, workers=max(1, args.workers), limit_docs=args.limit_docs)
+    result = Runner(reread_unpaged=args.reread_unpaged).run(candidates, workers=max(1, args.workers), limit_docs=args.limit_docs)
     print(f"[OCR] 合計 候補{result.candidates} 本文にした{result.done} 失敗{result.failed} "
           f"打ち切り{result.skipped_attempts} 差し替わり{result.skipped_changed} 頁{result.pages} "
           f"{result.reasons or ''}", flush=True)

@@ -30,10 +30,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -48,6 +50,11 @@ DEFAULT_TOOL_DIRS = (
 )
 # 1 件に許す時間。100 ページで 70 秒ほど。長い会議録と壊れた PDF の両方を見込む。
 DEFAULT_TIMEOUT_SECONDS = 1800
+# 新しい頁の出力がこれだけ出なければ、固まったと見て止める。ふつうは 1 頁 1 秒ほど（CPU でも 10 秒ほど）。
+# 本番の GPU では 1,100 本に 6 本ほどが、読める頁の途中で固まった（同じ頁を読み直すと 9 秒で読める）。
+# 気づかずに時間切れまで待つと、1 本で 30 分以上 GPU の枠をふさぐ。
+STALL_SECONDS = 180
+POLL_SECONDS = 1.0
 # ページ数の上限。これを超える PDF は OCR せず、別の理由として残す。
 DEFAULT_MAX_PAGES = 1000
 # 同じ PDF を試す回数。取れないものは何度やっても取れない。
@@ -147,8 +154,10 @@ def gpu_slot() -> Iterator[int | None]:
             os.close(descriptor)
 
 
-def run_ndlocr(tool: Path, staged: Path, output: Path, *, device: str, timeout_seconds: int) -> tuple[str, str]:
-    """NDLOCR-Lite を 1 回動かす。返すのは (結果, 失敗理由)。結果は ok・timeout・failed。"""
+def run_ndlocr(
+    tool: Path, staged: Path, output: Path, *, device: str, timeout_seconds: int, pages: int = 0
+) -> tuple[str, str]:
+    """NDLOCR-Lite を 1 回動かす。返すのは (結果, 失敗理由)。結果は ok・timeout・stalled・failed。"""
     command = [
         python_executable(),
         str(tool / "src" / "ocr.py"),
@@ -156,24 +165,60 @@ def run_ndlocr(tool: Path, staged: Path, output: Path, *, device: str, timeout_s
         "--output", str(output),
         "--device", device,
     ]
-    try:
-        completed = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=max(60, int(timeout_seconds)),
-            cwd=str(tool / "src"),
-        )
-    except subprocess.TimeoutExpired:
-        return "timeout", f"時間切れ（{timeout_seconds}秒）"
-    except Exception as error:
-        return "failed", f"起動に失敗: {error}"
-    if completed.returncode != 0:
-        tail = (completed.stderr or completed.stdout or "").strip().splitlines()
-        return "failed", f"OCR が失敗（終了コード {completed.returncode}）: {tail[-1] if tail else ''}"
+    # 出力は管でなくファイルに受ける（読まずに待つと、管が詰まって止まる）。
+    with tempfile.TemporaryFile() as log:
+        try:
+            process = subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=str(tool / "src")
+            )
+        except Exception as error:
+            return "failed", f"起動に失敗: {error}"
+        try:
+            stopped = wait_with_watch(process, output, max(60, int(timeout_seconds)), pages=pages)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+        if stopped == "timeout":
+            return "timeout", f"時間切れ（{timeout_seconds}秒）"
+        if stopped == "stalled":
+            return "stalled", f"途中で固まった（{STALL_SECONDS}秒のあいだ頁が進まない）"
+        if process.returncode != 0:
+            log.seek(0)
+            tail = log.read().decode("utf-8", errors="replace").strip().splitlines()
+            return "failed", f"OCR が失敗（終了コード {process.returncode}）: {tail[-1] if tail else ''}"
     return "ok", ""
+
+
+def wait_with_watch(process: subprocess.Popen, output: Path, timeout_seconds: float, *, pages: int = 0) -> str:
+    """終わるまで待つ。終われば空文字。時間切れなら timeout、頁の出力が進まなければ stalled を返す（止めるのは呼び出し側）。
+
+    全部の頁が出たあとは文字つき PDF を書く仕上げで、頁が多いと長くかかるのに出力は増えない。そこは時間切れだけで見る。
+    """
+    started = moved = time.monotonic()
+    produced = -1
+    while True:
+        try:
+            process.wait(timeout=POLL_SECONDS)
+            return ""
+        except subprocess.TimeoutExpired:
+            pass
+        now = time.monotonic()
+        names = [entry.name for entry in output.iterdir()] if output.is_dir() else []
+        count = len(names)
+        all_read = pages > 0 and sum(name.endswith(".txt") for name in names) >= pages
+        if count != produced:
+            produced, moved = count, now
+        if now - started > timeout_seconds:
+            return "timeout"
+        if not all_read and now - moved > STALL_SECONDS:
+            return "stalled"
+
+
+def clear_directory(path: Path) -> None:
+    """途中の出力を捨てて、空の置き場にする。"""
+    shutil.rmtree(path, ignore_errors=True)
+    path.mkdir(parents=True, exist_ok=True)
 
 
 def pdf_page_count(pdf_path: Path) -> int:
@@ -185,15 +230,26 @@ def pdf_page_count(pdf_path: Path) -> int:
         return 0
 
 
+def join_ocr_pages(names: list[str], texts: list[str], page_count: int) -> str:
+    """頁ごとの出力（input_00001 …）を、改頁文字でつなぐ。出力の抜けた頁は空の頁にして、番号を詰めない。"""
+    numbers = [re.search(r"_(\d+)$", name) for name in names]
+    if any(match is None for match in numbers):
+        return "\f".join(text.replace("\f", "\n") for text in texts)
+    found = {int(match.group(1)): text.replace("\f", "\n") for match, text in zip(numbers, texts) if match}
+    return "\f".join(found.get(number, "") for number in range(1, max(page_count, *found) + 1))
+
+
 def ocr_pdf_text(
     pdf_path: Path,
     *,
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
     max_pages: int = DEFAULT_MAX_PAGES,
+    keep_pages: bool = False,
 ) -> tuple[str, str]:
     """PDF を OCR して本文を返す。返すのは (本文, 失敗理由)。
 
     成功したら理由は空文字。取れなかったときだけ理由が入る。
+    `keep_pages` なら頁を改頁文字でつなぎ、文字の無い頁も空のまま残す（検索で「何頁か」を出すため）。
     """
     tool = tool_directory()
     if tool is None:
@@ -220,17 +276,20 @@ def ocr_pdf_text(
         reason = ""
         if ocr_device() == "cuda":
             with gpu_slot() as slot:
-                if slot is not None:
+                # 固まるのは頁のせいではないので、もう 1 回だけ GPU で読む。
+                for _ in range(2 if slot is not None else 0):
+                    clear_directory(output)
                     status, reason = run_ndlocr(
-                        tool, staged, output, device="cuda", timeout_seconds=timeout_seconds
+                        tool, staged, output, device="cuda", timeout_seconds=timeout_seconds, pages=pages
                     )
-            if status == "failed":
-                # GPU で落ちた（メモリ不足など）。途中の出力を捨てて CPU で読み直す。
-                shutil.rmtree(output, ignore_errors=True)
-                output.mkdir(parents=True, exist_ok=True)
+                    if status != "stalled":
+                        break
+            if status in ("failed", "stalled"):
+                # GPU で落ちた（メモリ不足など）か、2 回固まった。途中の出力を捨てて CPU で読み直す。
+                clear_directory(output)
                 status = ""
         if not status:
-            status, reason = run_ndlocr(tool, staged, output, device="cpu", timeout_seconds=timeout_seconds)
+            status, reason = run_ndlocr(tool, staged, output, device="cpu", timeout_seconds=timeout_seconds, pages=pages)
         if status != "ok":
             return "", reason
 
@@ -240,16 +299,15 @@ def ocr_pdf_text(
         if not texts:
             return "", "OCR がテキストを出さなかった"
         try:
-            body = "\n".join(
-                text.read_text(encoding="utf-8", errors="replace").strip("\n") for text in texts
-            )
+            read = [text.read_text(encoding="utf-8", errors="replace").strip("\n") for text in texts]
+            body = join_ocr_pages([text.stem for text in texts], read, pages) if keep_pages else "\n".join(read)
         except Exception as error:
             return "", f"OCR の出力を読めない: {error}"
 
-    body = body.strip()
-    if not body:
+    if not body.strip():
         return "", "OCR の結果が空だった"
-    return body, ""
+    # 改頁文字も空白なので、頁を残すときは端を削らない（頭の空の頁が落ちて番号がずれる）。
+    return (body if keep_pages else body.strip()), ""
 
 
 # --- 再試行の記録 ----------------------------------------------------------
@@ -304,11 +362,11 @@ def should_try(work_dir: Path, key: str, digest: str) -> bool:
     entry = load_attempts(work_dir).get(str(key))
     if not entry:
         return True
+    if digest and str(entry.get("digest") or "") != digest:
+        # 元の PDF が変わった。前回の結果は（読めていても）当てにならないので読み直す。
+        return True
     if str(entry.get("status") or "") == "ok":
         return False
-    if digest and str(entry.get("digest") or "") != digest:
-        # 元の PDF が変わった。前回の結果は当てにならないので数え直す。
-        return True
     return int(entry.get("attempts") or 0) < MAX_ATTEMPTS
 
 

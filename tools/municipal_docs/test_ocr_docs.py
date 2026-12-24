@@ -96,6 +96,7 @@ class OcrDocsTest(unittest.TestCase):
             read.append(path.name)
             self.assertGreaterEqual(options["timeout_seconds"], o.pdf_ocr.DEFAULT_TIMEOUT_SECONDS)
             self.assertEqual(options["max_pages"], o.MAX_PAGES)
+            self.assertTrue(options["keep_pages"])
             return fake_ocr(path)
 
         candidates = o.collect_candidates(self.root, kinds={"seimu"}, tiers={o.TIER_SUMMARY})
@@ -138,6 +139,23 @@ class OcrDocsTest(unittest.TestCase):
         self.assertEqual((result.done, result.skipped_changed), (0, 1))
         self.assertEqual(self.manifest(self.kobe)["documents"]["k_report"]["text_status"], "needs_ocr")
         self.assertFalse((self.kobe / "text" / "k_report.txt.gz").exists())
+
+    def test_unpaged_results_are_read_again_only_when_asked(self) -> None:
+        def paged_ocr(_path: Path, **_options):
+            return "一頁目\f\f三頁目", ""
+
+        candidates = o.collect_candidates(self.root, kinds={"seimu"}, tiers={o.TIER_SUMMARY})
+        o.Runner(ocr=fake_ocr, log=quiet).run(candidates)  # 前の版は頁の区切りを書かなかった
+        unpaged = o.collect_candidates(self.root, reread_unpaged=True)
+        # 1 頁の文書（g_list）と、OCR でない本文（k_done）は拾わない。
+        self.assertEqual([c.doc_id for c in unpaged], ["k_report", "k_old_report"])
+        failed = o.Runner(ocr=lambda *_a, **_k: ("", "時間切れ"), log=quiet, reread_unpaged=True).run(unpaged)
+        self.assertEqual(failed.failed, 2)
+        self.assertEqual(self.manifest(self.kobe)["documents"]["k_report"]["text_status"], "ok")
+        result = o.Runner(ocr=paged_ocr, log=quiet, reread_unpaged=True).run(unpaged)
+        self.assertEqual((result.done, result.skipped_attempts), (2, 0))
+        self.assertEqual(self.manifest(self.kobe)["documents"]["k_report"]["text_chars"], 6)
+        self.assertEqual(o.collect_candidates(self.root, reread_unpaged=True), [])
 
     def test_parallel_workers_and_limit(self) -> None:
         candidates = o.collect_candidates(self.root, kinds={"seimu"})

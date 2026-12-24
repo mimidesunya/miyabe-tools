@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -12,7 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import pdf_text  # noqa: E402
 import requests  # noqa: E402
+import reread_pdf_text  # noqa: E402
 import scrape_docs  # noqa: E402
 from discover_docs import KIND_BY_KEY, crawl_kind, link_priority, names_kind, score_page  # noqa: E402
 from document_crawl import (  # noqa: E402
@@ -21,6 +25,7 @@ from document_crawl import (  # noqa: E402
     load_manifest,
     SiteOwners,
     same_organization,
+    write_bytes,
     write_json,
 )
 from scrape_docs import (  # noqa: E402
@@ -399,3 +404,64 @@ def test_discovery_does_not_enter_the_prefectural_assembly():
                is_foreign=lambda url: OWNERS.belongs_to_other(url, "11219"))
     assert "https://www.pref.saitama.lg.jp/gikai/" not in opened
     assert "https://ageo-gikai.example.jp/" in opened
+
+
+def test_pdf_pages_are_kept_apart_and_page_breaks_are_not_counted(monkeypatch):
+    monkeypatch.setattr(pdf_text, "pdfium_pages", lambda _raw: ["歳入", "", "歳出"])
+    body, pages = scrape_docs.extract_text(b"%PDF", "pdf")
+    assert (body, pages) == ("歳入\f\f歳出", 3)
+    assert scrape_docs.text_length(body) == 4
+    # 画像だけの 300 頁は「文字あり」にしない（OCR 待ちになる）。
+    monkeypatch.setattr(pdf_text, "pdfium_pages", lambda _raw: [""] * 300)
+    assert scrape_docs.extract_text(b"%PDF", "pdf") == ("", 300)
+
+
+GARBLED = "ͱỏ̓ɾ̒ˋͷ૿ͱͳỳ͍ͯ·͢Ố ҰൠձܭỏΞϑλồίϩφΛ ਓ\x01\x13\x14 ਓ\x15\x16"
+
+
+def test_garbled_pages_are_dropped_and_sent_to_ocr(monkeypatch):
+    good = "令和6年度一般会計予算書 歳入歳出予算の総額は 1,234千円と定める。"
+    assert pdf_text.is_garbled(GARBLED)
+    assert pdf_text.is_garbled("/edGj0/edGj0 /edGj0/edGj0\n/edGj0")
+    assert not pdf_text.is_garbled(good)
+    assert not pdf_text.is_garbled("- 12 -")
+    assert pdf_text.is_garbled("!\"\"#$ %&'( %)*+,-- %)-+' !\"#$%&'()*+")
+    assert not pdf_text.is_garbled("1,234 △ 5.6 12,345 (6.7) 890 1,234 56.7")
+    assert not pdf_text.is_garbled("https://www.city.example.jp/a1/b2 を見る。会計課 電話 012-345-6789")
+    monkeypatch.setattr(pdf_text, "pdfium_pages", lambda _raw: [good, GARBLED, good])
+    result = pdf_text.read_pdf(b"%PDF")
+    assert (result.garbled, result.mostly_garbled, result.pages[1]) == (1, False, "")
+    monkeypatch.setattr(pdf_text, "pdfium_pages", lambda _raw: [GARBLED, good])
+    assert scrape_docs.extract_text(b"%PDF", "pdf") == ("", 2)
+
+
+def test_radicals_and_control_characters_are_cleaned():
+    assert pdf_text.clean_page("⽇\x01本の⽀出\x0c") == "日本の支出"
+
+
+def test_reread_adds_page_breaks_and_sends_garbled_documents_to_ocr(monkeypatch, tmp_path):
+    work = tmp_path / "14130-kawasaki-shi"
+    good = "令和6年度一般会計予算書 歳入歳出予算の総額は 1,234千円と定める。" * 8
+    texts = {b"%PDF good": [good, "", "二枚目"], b"%PDF bad": [GARBLED, GARBLED], b"%PDF none": []}
+    documents = {}
+    for name, raw in (("good", b"%PDF good"), ("bad", b"%PDF bad"), ("none", b"%PDF none"), ("ocr", b"%PDF ocr")):
+        write_bytes(work / "source" / f"{name}.pdf", raw)
+        write_bytes(work / "text" / f"{name}.txt.gz", gzip.compress("前の本文".encode()))
+        documents[name] = {"title": name, "file": f"source/{name}.pdf", "file_type": "pdf", "text_status": "ok",
+                           "sha256": hashlib.sha256(raw).hexdigest(), "pages": 3, "text_file": f"text/{name}.txt.gz"}
+    documents["ocr"]["text_source"] = "ocr:ndlocr-lite"
+    write_json(work / "manifest.json", {"documents": documents})
+    monkeypatch.setattr(pdf_text, "pdfium_pages", lambda raw: texts[raw])
+
+    assert dict(reread_pdf_text.reread_one(work)) == {"reread": 1, "to_ocr": 1, "kept_old": 1, "pages": 5}
+    after = load_manifest(work)["documents"]
+    body = gzip.decompress((work / "text" / "good.txt.gz").read_bytes()).decode()
+    assert body.endswith("\f\f二枚目\n") and "題名: good" in body
+    assert (after["good"]["text_status"], after["good"]["text_reader"]) == ("ok", pdf_text.READER)
+    assert (after["bad"]["text_status"], after["bad"]["text_file"], after["bad"]["garbled_pages"]) == ("needs_ocr", "", 2)
+    assert gzip.decompress((work / "text" / "ocr.txt.gz").read_bytes()).decode() == "前の本文"
+    # 読めなかった文書だけ、次の回にまた試す。
+    assert dict(reread_pdf_text.reread_one(work)) == {"kept_old": 1}
+    # 取得の最中の自治体は飛ばす。
+    with file_lock(work, "scrape"):
+        assert dict(reread_pdf_text.reread_one(work)) == {"busy": 1}

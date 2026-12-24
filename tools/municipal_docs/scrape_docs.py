@@ -68,7 +68,6 @@ from document_crawl import (  # noqa: E402
     archive_previous_version,
     doc_id_for,
     extract_docx_text,
-    extract_pdf_text,
     extract_xlsx_text,
     fetch_document,
     file_lock,
@@ -88,6 +87,7 @@ from document_crawl import (  # noqa: E402
     write_bytes,
     write_json,
 )
+from pdf_text import READER, read_pdf  # noqa: E402
 
 MANIFEST_VERSION = 1
 DEFAULT_MAX_PAGES = 60
@@ -372,9 +372,17 @@ def check_document_response(response, raw: bytes) -> None:
         raise ValueError(f"文書ではない応答: {response.headers.get('Content-Type', '')!r}")
 
 
+def text_length(body: str) -> int:
+    """本文の字数。改頁文字は数えない（画像だけの 300 頁の PDF が「文字あり」にならないように）。"""
+    return len(body) - body.count("\f")
+
+
 def extract_text(raw: bytes, file_type: str) -> tuple[str, int]:
     if file_type == "pdf":
-        return extract_pdf_text(raw)
+        # 頁は改頁文字でつなぐ。検索で「何頁に当たったか」を出すため（空行でつなぐと番号が分からなくなる）。
+        result = read_pdf(raw)
+        # 文字の化けた頁が多ければ、文字なしとして OCR に回す。
+        return "" if result.mostly_garbled else result.body, len(result.pages)
     if file_type in ("xlsx", "xlsm"):
         return extract_xlsx_text(raw)
     if file_type == "docx":
@@ -583,12 +591,15 @@ def scrape_locked(code: str, slug: str, name: str, seeds: list[Seed], fetcher: F
             "content_type": headers.get("Content-Type", ""),
             "fetched_at": now_text(),
             "pages": pages,
-            "text_chars": len(body),
+            "text_chars": text_length(body),
         })
         # 前の版を OCR した印。中身が変わったので消す。
         entry.pop("text_source", None)
         entry.pop("ocr_at", None)
-        if len(body) >= MIN_TEXT_CHARS:
+        entry.pop("garbled_pages", None)
+        if file_type == "pdf":
+            entry["text_reader"] = READER
+        if text_length(body) >= MIN_TEXT_CHARS:
             write_bytes(work_dir / relative_text, gzip.compress(text_document(entry, body).encode("utf-8")))
             entry["text_file"] = relative_text
             entry["text_status"] = "ok"

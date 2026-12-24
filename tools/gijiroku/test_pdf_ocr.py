@@ -11,7 +11,9 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest import mock
 
@@ -64,7 +66,7 @@ for name, text in %r:
 
 
 class OutputFilesTest(unittest.TestCase):
-    def run_fake(self, files: list[tuple[str, str]]) -> tuple[str, str]:
+    def run_fake(self, files: list[tuple[str, str]], **options) -> tuple[str, str]:
         with tempfile.TemporaryDirectory() as directory:
             tool = Path(directory) / "ndlocr-lite"
             (tool / "src").mkdir(parents=True)
@@ -74,7 +76,7 @@ class OutputFilesTest(unittest.TestCase):
             with mock.patch.object(pdf_ocr, "tool_directory", return_value=tool), \
                     mock.patch.object(pdf_ocr, "python_executable", return_value=sys.executable), \
                     mock.patch.object(pdf_ocr, "pdf_page_count", return_value=3):
-                return pdf_ocr.ocr_pdf_text(pdf)
+                return pdf_ocr.ocr_pdf_text(pdf, **options)
 
     def test_pages_written_one_file_each_are_joined_in_order(self) -> None:
         # 1.3.0 から（2.0.0 も）の形。頁ごとの .txt を、名前の順（=頁の順）でつなぐ。
@@ -91,6 +93,13 @@ class OutputFilesTest(unittest.TestCase):
         body, reason = self.run_fake([("input.txt", "全部の頁\n続き\n")])
         self.assertEqual(reason, "")
         self.assertEqual(body, "全部の頁\n続き")
+
+    def test_pages_can_be_kept_apart(self) -> None:
+        # 検索で「何頁か」を出す文書は、改頁文字でつなぐ。文字の無い頁も、出力の抜けた頁も 1 頁と数える。
+        body, reason = self.run_fake([("input_00001.txt", "\n"), ("input_00003.txt", "三頁目\n")], keep_pages=True)
+        self.assertEqual((body, reason), ("\f\f三頁目", ""))
+        body, reason = self.run_fake([("input_00001.txt", "\n"), ("input_00002.txt", "")], keep_pages=True)
+        self.assertEqual((body, reason), ("", "OCR の結果が空だった"))
 
     def test_no_text_file_is_reported(self) -> None:
         body, reason = self.run_fake([("input.json", "{}")])
@@ -181,6 +190,82 @@ class DeviceTest(unittest.TestCase):
         self.assertEqual((body, reason, devices), ("cpu で読んだ", "", ["cpu"]))
 
 
+# 1 頁目だけ出して、そのあと動かなくなる ocr.py。
+FAKE_STALLED_OCR = """
+import argparse, pathlib, time
+parser = argparse.ArgumentParser()
+parser.add_argument("--sourcepdf")
+parser.add_argument("--output")
+parser.add_argument("--device")
+args = parser.parse_args()
+(pathlib.Path(args.output) / "input_00001.txt").write_text("1 頁目", encoding="utf-8")
+time.sleep(60)
+"""
+
+
+class StallTest(unittest.TestCase):
+    def test_a_stalled_run_is_stopped_early(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            (root / "src" / "ocr.py").write_text(FAKE_STALLED_OCR, encoding="utf-8")
+            output = root / "out"
+            output.mkdir()
+            with mock.patch.object(pdf_ocr, "python_executable", return_value=sys.executable), \
+                    mock.patch.object(pdf_ocr, "STALL_SECONDS", 1.5), \
+                    mock.patch.object(pdf_ocr, "POLL_SECONDS", 0.1):
+                status, reason = pdf_ocr.run_ndlocr(
+                    root, root / "input.pdf", output, device="cpu", timeout_seconds=60
+                )
+        self.assertEqual(status, "stalled")
+        self.assertIn("固まった", reason)
+
+    def test_the_finishing_step_is_not_taken_for_a_stall(self) -> None:
+        # 2 頁のうち 1 頁しか出ていなければ固まり、1 頁で全部なら仕上げの途中と見る。
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(pdf_ocr, "STALL_SECONDS", 0.2):
+            (Path(directory) / "input_00001.txt").write_text("1 頁目", encoding="utf-8")
+            process = mock.Mock()
+            process.wait.side_effect = self.expire
+            self.assertEqual(pdf_ocr.wait_with_watch(process, Path(directory), 0.6, pages=2), "stalled")
+            self.assertEqual(pdf_ocr.wait_with_watch(process, Path(directory), 0.6, pages=1), "timeout")
+
+    @staticmethod
+    def expire(timeout: float) -> None:
+        time.sleep(0.05)
+        raise pdf_ocr.subprocess.TimeoutExpired("ocr", timeout)
+
+    def read_with(self, results: list[str]) -> tuple[str, str, list[str]]:
+        """GPU の枠が取れたことにして、決まった結果を順に返す。使った装置の順も返す。"""
+        devices: list[str] = []
+
+        def fake_run(tool, staged, output, *, device, timeout_seconds, pages):
+            devices.append(device)
+            self.assertEqual(list(output.iterdir()), [], "前の回の途中の出力が残っている")
+            status = results[len(devices) - 1]
+            (output / "input_00001.txt").write_text(f"{device} {status}", encoding="utf-8")
+            return status, "" if status == "ok" else status
+
+        with tempfile.TemporaryDirectory() as directory:
+            pdf = Path(directory) / "a.pdf"
+            pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+            with mock.patch.object(pdf_ocr, "tool_directory", return_value=Path(directory)), \
+                    mock.patch.object(pdf_ocr, "pdf_page_count", return_value=1), \
+                    mock.patch.object(pdf_ocr, "ocr_device", return_value="cuda"), \
+                    mock.patch.object(pdf_ocr, "gpu_slot", return_value=nullcontext(0)), \
+                    mock.patch.object(pdf_ocr, "run_ndlocr", side_effect=fake_run):
+                body, reason = pdf_ocr.ocr_pdf_text(pdf)
+        return body, reason, devices
+
+    def test_a_stalled_gpu_run_is_read_once_more_on_the_gpu(self) -> None:
+        self.assertEqual(self.read_with(["stalled", "ok"]), ("cuda ok", "", ["cuda", "cuda"]))
+
+    def test_two_stalls_fall_back_to_the_cpu(self) -> None:
+        self.assertEqual(self.read_with(["stalled", "stalled", "ok"]), ("cpu ok", "", ["cuda", "cuda", "cpu"]))
+
+    def test_a_timeout_is_not_read_again(self) -> None:
+        self.assertEqual(self.read_with(["timeout"]), ("", "timeout", ["cuda"]))
+
+
 class ComposeGpuTest(unittest.TestCase):
     def build(self, ocr_gpu: bool) -> dict:
         import yaml
@@ -234,6 +319,8 @@ class AttemptsTest(unittest.TestCase):
     def test_success_is_never_retried(self) -> None:
         pdf_ocr.record_attempt(self.work, "a.pdf", "digest1", status="ok")
         self.assertFalse(pdf_ocr.should_try(self.work, "a.pdf", "digest1"))
+        # 読めたあとで取得元が差し替えたら、新しい中身を読む。
+        self.assertTrue(pdf_ocr.should_try(self.work, "a.pdf", "digest2"))
 
     def test_failures_stop_at_the_limit(self) -> None:
         for _ in range(pdf_ocr.MAX_ATTEMPTS):
