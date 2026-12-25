@@ -26,6 +26,11 @@ expect_value(
 );
 expect_value(str_contains($feature['title'], '選挙ポスター掲示場'), 'domain title is ambiguous');
 
+// 決まった場所ではない一覧には、選ぶ欄と画面に注意書きが付く。
+$notice = poster_boards_list_notice('13215-kunitachi-shi');
+expect_value($notice !== null && str_contains($notice['label'], '暫定') && str_contains($notice['text'], '変わることがあります'), 'provisional list notice is missing');
+expect_value(poster_boards_list_notice('14130-kawasaki-shi') === null, 'notice leaked to another municipality');
+
 require_once dirname(__DIR__) . '/php/runtime.php';
 expect_value(function_exists('poster_boards_current_user'), 'domain auth API is missing');
 

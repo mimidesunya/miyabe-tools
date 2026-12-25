@@ -155,6 +155,14 @@ $statusLabels = [
             padding: 0 20px;
         }
 
+        .list-notice {
+            margin: 0 0 16px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            background: #fff4d6;
+            line-height: 1.6;
+        }
+
         .message {
             background: #d4edda;
             border: 1px solid #c3e6cb;
@@ -278,6 +286,7 @@ $statusLabels = [
     </div>
 
     <div class="container">
+        <?php if (($listNotice = poster_boards_list_notice($slug)) !== null): ?><p class="list-notice"><?php echo h($listNotice['text']); ?></p><?php endif; ?>
         <?php if ($message): ?>
             <div class="message"><?php echo h($message); ?></div>
         <?php endif; ?>

@@ -140,7 +140,7 @@ ob_start();
             </select></label>
             <label class="field"><span>自治体</span><select name="municipality" required>
                 <?php foreach ($municipalities as $slug => $name): ?>
-                    <option value="<?php echo groups_h($slug); ?>"><?php echo groups_h($name); ?></option>
+                    <option value="<?php echo groups_h($slug); ?>"><?php echo groups_h($name . (($listNotice = poster_boards_list_notice((string)$slug)) !== null ? '（' . $listNotice['label'] . '）' : '')); ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="field"><span>添え書き（なくてもよい。例: 2027年4月 市議選）</span><input type="text" name="note" maxlength="<?php echo BOARDS_RECORD_NOTE_MAX; ?>"></label>

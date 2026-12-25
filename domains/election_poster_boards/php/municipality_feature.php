@@ -38,6 +38,23 @@ function poster_boards_normalize_municipality_feature(
     ];
 }
 
+/**
+ * 次の選挙で決まった場所ではない一覧に付ける注意書き。正式な一覧に入れ替えたら、ここから外す。
+ * label は選ぶ欄に、text は地図と一覧の画面に出す。出典は dev/boards/data/<自治体>/SOURCE.md。
+ *
+ * @return array{label: string, text: string}|null
+ */
+function poster_boards_list_notice(string $slug): ?array
+{
+    $notices = [
+        '13215-kunitachi-shi' => [
+            'label' => '2025年7月時点の暫定',
+            'text' => '2025年7月の参院選のときの場所です（暫定）。2027年4月の市議選では、場所や番号が変わることがあります。地図の位置がずれている所もあります。',
+        ],
+    ];
+    return $notices[$slug] ?? null;
+}
+
 function poster_boards_municipality_entry(string $slug): ?array
 {
     $municipality = municipality_entry($slug);

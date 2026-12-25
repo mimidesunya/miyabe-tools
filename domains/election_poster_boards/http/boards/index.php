@@ -29,6 +29,7 @@ $wards = !empty($municipality['boards']['has_data']) ? poster_boards_wards(poste
 $ward = poster_boards_selected_ward($wards, $_GET['ku'] ?? null);
 $wardQuery = poster_boards_ward_query($ward);
 $mapBaseUrl = '/boards/' . $requestSlug . '/' . ($record !== null ? '?r=' . rawurlencode($record['record']) : '');
+$listNotice = poster_boards_list_notice($slug);
 $pageTitle = $record !== null ? (string)$record['item']['title'] . '｜' . (string)$record['group']['name']
     : (string)($municipality['boards']['title'] ?? ($municipality['name'] . ' ポスター掲示場'));
 if ($ward !== null) {
@@ -115,6 +116,12 @@ if ($ward !== null) {
       color: #1f2937;
     }
     .record-banner b { font-size: 13px; }
+    .list-notice {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #fff4d6;
+      line-height: 1.5;
+    }
     .gps-hint {
       display: block;
       font-size: 10px;
@@ -138,6 +145,9 @@ if ($ward !== null) {
   <div id="page-header">
     <?php if ($record !== null): ?>
       <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（グループに入っている人だけが見られます）</div>
+    <?php endif; ?>
+    <?php if ($listNotice !== null): ?>
+      <div class="record-banner list-notice"><?php echo h($listNotice['text']); ?></div>
     <?php endif; ?>
     <div class="page-links">
       <?php if ($wards !== []): ?>
