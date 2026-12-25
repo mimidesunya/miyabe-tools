@@ -24,6 +24,7 @@ $pdo = poster_boards_open_boards_with_tasks_pdo($slug, $gate['tasks_path'] ?? nu
 $meId = boards_current_user_db_id($pdo);
 [$wardSql, $wardParams] = poster_boards_ward_condition(poster_boards_selected_ward(poster_boards_wards($pdo), $_GET['ku'] ?? null));
 $wardWhere = $wardSql !== null ? "AND {$wardSql}" : '';
+$codeOrder = poster_boards_code_order_sql('b.code');
 
 // tasks DB がアタッチされているか確認
 $withTasks = false;
@@ -65,7 +66,7 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
           AND b.lat IS NOT NULL AND b.lat != ''
           AND b.lon IS NOT NULL AND b.lon != ''
           $wardWhere
-        ORDER BY b.code ASC
+        ORDER BY $codeOrder
         LIMIT :limit
     SQL;
     $stmt = $pdo->prepare($sql);
@@ -88,7 +89,7 @@ $useBbox = ($minLat !== null && $maxLat !== null && $minLon !== null && $maxLon 
         WHERE b.lat IS NOT NULL AND b.lat != ''
           AND b.lon IS NOT NULL AND b.lon != ''
           $wardWhere
-        ORDER BY b.code ASC
+        ORDER BY $codeOrder
         LIMIT :limit
     SQL;
     $stmt = $pdo->prepare($sql);

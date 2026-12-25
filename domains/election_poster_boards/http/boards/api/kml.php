@@ -28,6 +28,7 @@ while ($row = $stmt->fetch()) {
     if ($row['name'] === 'tasks') { $withTasks = true; break; }
 }
 
+$codeOrder = poster_boards_code_order_sql('b.code');
 if ($withTasks) {
     $sql = <<<SQL
         SELECT b.code, b.address, b.place, b.lat, b.lon,
@@ -36,7 +37,7 @@ if ($withTasks) {
      LEFT JOIN tasks.task_status ts ON ts.board_code = b.code
          WHERE b.lat IS NOT NULL AND b.lat != '' AND b.lon IS NOT NULL AND b.lon != ''
            $wardWhere
-      ORDER BY b.code ASC
+      ORDER BY $codeOrder
     SQL;
 } else {
     $sql = <<<SQL
@@ -44,7 +45,7 @@ if ($withTasks) {
           FROM boards b
          WHERE b.lat IS NOT NULL AND b.lat != '' AND b.lon IS NOT NULL AND b.lon != ''
            $wardWhere
-      ORDER BY b.code ASC
+      ORDER BY $codeOrder
     SQL;
 }
 

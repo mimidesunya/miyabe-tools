@@ -365,6 +365,19 @@ function poster_boards_selected_ward(array $wards, mixed $input): ?string
 }
 
 /**
+ * 掲示場を番号の順に並べる ORDER BY の中身。文字の順だと 1, 10, 100, 2 になる。
+ * 「9」「9-9」は数の大きさで、「S-01」のように字で始まる番号はその後ろに文字の順で並べる。
+ */
+function poster_boards_code_order_sql(string $column = 'b.code'): string
+{
+    $isNumber = "{$column} GLOB '[0-9]*'";
+    return "NOT ({$isNumber}), "
+        . "CASE WHEN {$isNumber} THEN CAST({$column} AS INTEGER) END, "
+        . "CASE WHEN {$isNumber} THEN CAST(substr({$column}, instr({$column}, '-') + 1) AS INTEGER) END, "
+        . $column;
+}
+
+/**
  * 区で絞る条件（SQL の一部と値）。区が無ければ [null, []]。
  * $column は掲示場の住所の列（例 'b.address'）。区の名前に % や _ は入らない（poster_boards_wards の形）。
  */

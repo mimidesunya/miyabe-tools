@@ -89,7 +89,7 @@ try {
              LEFT JOIN tasks.task_status ts
                     ON ts.board_code = b.code
                   {$whereSql}
-              ORDER BY b.code";
+              ORDER BY " . poster_boards_code_order_sql('b.code');
 
         $stmt = $boardsPdo->prepare($sql);
         $stmt->execute($params);
@@ -286,7 +286,7 @@ $statusLabels = [
     </div>
 
     <div class="container">
-        <?php if (($listNotice = poster_boards_list_notice($slug)) !== null): ?><p class="list-notice"><?php echo h($listNotice['text']); ?></p><?php endif; ?>
+        <?php if (($listNotice = poster_boards_list_notice($slug)) !== null): ?><p class="list-notice"><?php echo h($listNotice['text']); ?><?php if (isset($listNotice['source'], $listNotice['source_url'])): ?><br>出典: <a href="<?php echo h($listNotice['source_url']); ?>" rel="noopener"><?php echo h($listNotice['source']); ?></a><?php endif; ?></p><?php endif; ?>
         <?php if ($message): ?>
             <div class="message"><?php echo h($message); ?></div>
         <?php endif; ?>
