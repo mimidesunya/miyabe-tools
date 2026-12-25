@@ -128,6 +128,10 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
             <h2>サイト管理者の画面</h2>
             <ul class="login-links">
                 <li>
+                    <a href="/login/usage.php">利用状況</a>
+                    <span class="note">署名マップとポスター貼りツールが、どのグループでどれだけ使われているか。</span>
+                </li>
+                <li>
                     <a href="/gikai-live/recordings/">議会中継の録音</a>
                     <span class="note">議会の生中継の録音と、その書き起こし・要約。録音はサイト管理者だけが聞けます。</span>
                 </li>

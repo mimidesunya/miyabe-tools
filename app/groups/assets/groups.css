@@ -163,3 +163,28 @@
     .invite-qr svg { width: 10cm; }
     .invite-qr figcaption { font-size: 12pt; }
 }
+
+/* ---- 利用状況（/login/usage.php） ---- */
+
+.usage-table {
+    width: 100%;
+    min-width: 40rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.usage-table th,
+.usage-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.usage-table thead th { vertical-align: bottom; font-size: 0.875rem; }
+.usage-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-table .is-time { white-space: nowrap; }
+.usage-table tbody th { font-weight: 400; min-width: 9rem; }
+.usage-table tbody th .note { display: block; }
+.usage-table .usage-group th { padding-top: 18px; font-weight: 700; }
+.usage-table .usage-group .note { font-weight: 400; }

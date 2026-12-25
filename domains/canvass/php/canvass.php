@@ -967,6 +967,31 @@ function canvass_summary(PDO $pdo): array
     ];
 }
 
+/**
+ * 名簿の使われ方（サイト管理者の利用状況。doc/groups.md 2.9）。数と日時だけを返す。
+ * 運営者は名簿の中身を見ない約束（/terms/#groups）なので、氏名・住所・メモと、署名をもらえたかなどの内訳は読まない。
+ * people は記録した人を名簿をまたいで数えるための LINE の ID で、画面には出さない。
+ * @return array{total: int, touched: int, week: int, month: int, people: list<string>, last: ?string}
+ */
+function canvass_usage(string $project, string $weekAgo, string $monthAgo): array
+{
+    $pdo = groups_open_readonly(canvass_db_path($project));
+    $count = $pdo->prepare('SELECT COUNT(DISTINCT household_id) FROM history WHERE created_at >= ?');
+    $since = static function (string $time) use ($count): int {
+        $count->execute([$time]);
+        return (int)$count->fetchColumn();
+    };
+    $people = $pdo->prepare("SELECT DISTINCT line_user_id FROM history WHERE created_at >= ? AND line_user_id <> ''");
+    $people->execute([$monthAgo]);
+    $last = $pdo->query('SELECT MAX(created_at) FROM history')->fetchColumn();
+    return [
+        'total' => (int)$pdo->query('SELECT COUNT(*) FROM households')->fetchColumn(),
+        'touched' => $since(''), 'week' => $since($weekAgo), 'month' => $since($monthAgo),
+        'people' => array_map('strval', $people->fetchAll(PDO::FETCH_COLUMN)),
+        'last' => is_string($last) && $last !== '' ? $last : null,
+    ];
+}
+
 /** DB の時刻（UTC の "YYYY-MM-DD HH:MM:SS"）を日本時間の「2026-12-13 12:29」にする。 */
 function canvass_jst(string $utc): string
 {

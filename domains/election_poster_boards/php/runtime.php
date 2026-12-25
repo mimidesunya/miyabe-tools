@@ -136,7 +136,7 @@ function poster_boards_after_login_location(): string
 {
     $returnPath = (string)($_SESSION['login_return_path'] ?? '');
     unset($_SESSION['login_return_path']);
-    if (in_array($returnPath, ['/login/', '/gikai-live/recordings/'], true)
+    if (in_array($returnPath, ['/login/', '/login/usage.php', '/gikai-live/recordings/'], true)
         || preg_match('#^/canvass/(?:admin\.php)?(?:\?p=[a-z0-9][a-z0-9-]{0,40})?$#', $returnPath) === 1
         || preg_match('#^/groups/(?:join\.php|\?g=[a-z0-9]{10})?$#', $returnPath) === 1
         || preg_match('#^/boards/(?:records\.php|[a-z0-9_-]+/\?r=[a-z0-9]{10})$#', $returnPath) === 1

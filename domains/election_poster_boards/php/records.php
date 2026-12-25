@@ -251,3 +251,45 @@ function boards_current_user_db_id(PDO $pdoWithUsers): ?int
     }
     return $id === false ? null : (int)$id;
 }
+
+/**
+ * ポスター貼りの記録（グループの記録か共有の記録）の使われ方（サイト管理者の利用状況。doc/groups.md 2.9）。
+ * 数と日時だけを返す。どこに貼ったか・状態の内訳は返さない（陣営の動きが分かるため）。
+ * 掲示場に初めて付けた状態は履歴に残らないので、回数でなく「記録した掲示場の数」を task_status の更新日時で数える。
+ * people は記録した人を記録をまたいで数えるための番号（users.sqlite の id）で、画面には出さない。
+ * @return array{total: int, touched: int, week: int, month: int, people: list<string>, last: ?string}
+ */
+function boards_record_usage(string $municipalitySlug, string $tasksPath, string $weekAgo, string $monthAgo): array
+{
+    $pdo = groups_open_readonly($tasksPath);
+    $count = $pdo->prepare('SELECT COUNT(*) FROM task_status WHERE updated_at >= ?');
+    $since = static function (string $time) use ($count): int {
+        $count->execute([$time]);
+        return (int)$count->fetchColumn();
+    };
+    $people = $pdo->prepare('SELECT updated_by FROM task_status WHERE updated_at >= ? UNION SELECT user_id FROM status_history WHERE created_at >= ?');
+    $people->execute([$monthAgo, $monthAgo]);
+    $last = $pdo->query('SELECT MAX(t) FROM (SELECT MAX(updated_at) AS t FROM task_status UNION ALL SELECT MAX(created_at) FROM status_history)')->fetchColumn();
+    return [
+        'total' => boards_usage_total($municipalitySlug),
+        'touched' => $since(''), 'week' => $since($weekAgo), 'month' => $since($monthAgo),
+        'people' => array_map('strval', $people->fetchAll(PDO::FETCH_COLUMN)),
+        'last' => is_string($last) && $last !== '' ? $last : null,
+    ];
+}
+
+/** 自治体の掲示場の数。一覧が無ければ 0。 */
+function boards_usage_total(string $municipalitySlug): int
+{
+    $path = (string)(poster_boards_municipality_feature($municipalitySlug)['db_path'] ?? '');
+    return $path !== '' && is_file($path) ? (int)groups_open_readonly($path)->query('SELECT COUNT(*) FROM boards')->fetchColumn() : 0;
+}
+
+/** LINE でログインしたことのある人の数と、$since からあとに初めてログインした人の数。 */
+function boards_login_usage(string $since): array
+{
+    $pdo = groups_open_readonly(poster_boards_users_db_path());
+    $new = $pdo->prepare('SELECT COUNT(*) FROM users WHERE created_at >= ?');
+    $new->execute([$since]);
+    return ['total' => (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn(), 'new' => (int)$new->fetchColumn()];
+}

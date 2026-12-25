@@ -850,6 +850,48 @@ function groups_items_for_user(PDO $pdo, ?array $user, string $tool): array
 
 // ---- 記録 ----
 
+/**
+ * 道具の DB を読むだけで開く（利用状況の数え上げ用。表を作ったり直したりしない）。
+ */
+function groups_open_readonly(string $path): PDO
+{
+    if (!is_file($path)) {
+        throw new RuntimeException('データのファイルがありません');
+    }
+    $pdo = new PDO('sqlite:' . $path, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
+    ]);
+    $pdo->exec('PRAGMA busy_timeout = 2000');
+    return $pdo;
+}
+
+/**
+ * グループごとの人数とデータの登録（サイト管理者の利用状況。doc/groups.md 2.9）。入っている人の名前や ID は返さない。
+ * @return array{people: int, groups: list<array<string, mixed>>}
+ */
+function groups_usage(PDO $pdo): array
+{
+    $groups = [];
+    foreach ($pdo->query("SELECT g.id, g.slug, g.name, g.status, g.created_at,
+            (SELECT COUNT(*) FROM members m WHERE m.group_id = g.id AND m.state = 'leader') AS leaders,
+            (SELECT COUNT(*) FROM members m WHERE m.group_id = g.id AND m.state = 'member') AS members
+        FROM groups g ORDER BY g.id") as $row) {
+        $groups[(int)$row['id']] = ['slug' => (string)$row['slug'], 'name' => (string)$row['name'], 'status' => (string)$row['status'],
+            'created_at' => (string)$row['created_at'], 'leaders' => (int)$row['leaders'], 'members' => (int)$row['members'], 'items' => []];
+    }
+    foreach ($pdo->query('SELECT group_id, tool, slug, title FROM items ORDER BY id') as $row) {
+        if (isset($groups[(int)$row['group_id']])) {
+            $groups[(int)$row['group_id']]['items'][] = ['tool' => (string)$row['tool'], 'slug' => (string)$row['slug'], 'title' => (string)$row['title']];
+        }
+    }
+    return [
+        'people' => (int)$pdo->query("SELECT COUNT(DISTINCT line_user_id) FROM members WHERE state IN ('leader', 'member')")->fetchColumn(),
+        'groups' => array_values($groups),
+    ];
+}
+
 const GROUPS_EVENT_LABELS = [
     'group_created' => 'グループを作った',
     'group_renamed' => '名前を変えた',

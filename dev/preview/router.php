@@ -79,7 +79,8 @@ if (preg_match('#^/data/gyosei/([a-z0-9][a-z0-9-]*)/([0-9]{2,3}\.pdf)$#', $path,
 // 名簿は MIYABE_CANVASS_DIR、グループは MIYABE_GROUPS_DIR、掲示場のグループの記録は MIYABE_BOARDS_RECORDS_DIR
 // （無ければ data/canvass・data/groups・data/boards/records）に置く。
 if (is_string(getenv('MIYABE_PREVIEW_CANVASS')) && getenv('MIYABE_PREVIEW_CANVASS') !== ''
-    && (str_starts_with($path, '/canvass/') || str_starts_with($path, '/groups/') || str_starts_with($path, '/boards/'))) {
+    && (str_starts_with($path, '/canvass/') || str_starts_with($path, '/groups/') || str_starts_with($path, '/boards/')
+        || $path === '/login/' || $path === '/login/usage.php')) {
     require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'municipalities.php';
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
