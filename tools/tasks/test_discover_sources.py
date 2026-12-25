@@ -255,7 +255,8 @@ class DeadReikiEntryTest(unittest.TestCase):
 
         with mock.patch.object(discover_sources, "unresolved_codes", return_value=["01001", "01002"]), mock.patch.object(
             discover_sources, "dead_entries", return_value={"27215": "http://gone.example.jp/"}
-        ), mock.patch.object(discover_sources, "load_names_and_homepages", return_value=(
+        ), mock.patch.object(discover_sources, "stale_reiki_entries", return_value={}), mock.patch.object(
+            discover_sources, "load_names_and_homepages", return_value=(
             {}, {code: "https://example.jp/" for code in ("01001", "01002", "27215")}
         )), mock.patch.object(discover_sources.discovered_sources, "WORK_ROOT", self.root), mock.patch.dict(
             discover_sources.DISCOVERERS, {"reiki": discover}

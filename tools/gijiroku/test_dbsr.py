@@ -858,7 +858,9 @@ class ListWalkCheckpointTest(unittest.TestCase):
 
         self.work_dir = Path(tempfile.mkdtemp())
         self.addCleanup(__import__("shutil").rmtree, self.work_dir, True)
-        for name in ("LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS"):
+        for name in (
+            "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS", "LIST_WALK_COMPLETED",
+        ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
         mock.patch.object(dbsr, "LIST_WALK_PROGRESS_DIR", self.work_dir).start()
@@ -936,7 +938,7 @@ class ListWalkResumeTest(unittest.TestCase):
         for name in (
             "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS",
             "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
-            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM", "LIST_WALK_COMPLETED",
         ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
@@ -978,7 +980,7 @@ class FinishedWalkTest(unittest.TestCase):
         for name in (
             "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS", "LIST_WALK_COMPLETED",
             "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
-            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM", "LIST_WALK_COMPLETED",
         ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
@@ -1232,7 +1234,7 @@ class PostedPagerTest(unittest.TestCase):
         for name in (
             "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS",
             "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
-            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM", "LIST_WALK_COMPLETED",
         ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
@@ -1338,7 +1340,7 @@ class ListWalkPageRetryTest(unittest.TestCase):
         for name in (
             "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS",
             "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
-            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM", "LIST_WALK_COMPLETED",
         ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
@@ -1486,7 +1488,7 @@ class HiroshimaListWalkTest(unittest.TestCase):
         for name in (
             "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS",
             "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
-            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM", "LIST_WALK_COMPLETED",
         ):
             getattr(dbsr, name).clear()
             self.addCleanup(getattr(dbsr, name).clear)
