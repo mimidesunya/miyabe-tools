@@ -1085,7 +1085,9 @@ fi
         print("=== Skipping Remote Permission Refresh ===")
     else:
         ensure_remote_shared_data_permissions(config, shared_data_dir)
-        ensure_remote_service_data_permissions(config, dest_dir)
+    # 同期は data/boards のフォルダを 755 に戻す。ここを飛ばすと、ポスター貼りツールの記録が
+    # 保存できなくなる（2026-12-25 に本番で見つけた）。小さい置き場だけなので、いつも整える。
+    ensure_remote_service_data_permissions(config, dest_dir)
 
     # Generate docker-compose.prod.yml
     # Keep the service's data directory mounted as before,
