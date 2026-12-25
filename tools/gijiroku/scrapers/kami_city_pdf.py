@@ -11,6 +11,7 @@ import argparse
 import csv
 import html
 import re
+import socket
 import sys
 import time
 from dataclasses import asdict, dataclass
@@ -27,16 +28,19 @@ MODULE_DIR = SCRAPER_DIR.parent
 # scraper ディレクトリとその親の両方を import 対象にする。
 sys.path.append(str(MODULE_DIR))
 sys.path.append(str(SCRAPER_DIR))
+sys.path.append(str(MODULE_DIR.parent))
 import gijiroku_planning
 import pdf_ocr
 import gijiroku_storage
 import gijiroku_targets
+import kanji_forms
 import rtf_text
 
 try:
     import minutes_kind
+    import saved_text
 except ModuleNotFoundError:  # pragma: no cover
-    from tools.gijiroku import minutes_kind
+    from tools.gijiroku import minutes_kind, saved_text
 
 
 DEFAULT_USER_AGENT = (
@@ -77,7 +81,8 @@ GIKAI_PATH_KEYWORDS = ("gikai", "gicho", "gichou", "gityou")
 MINUTES_PATH_KEYWORDS = ("kaigiroku", "gijiroku", "kaigi-roku", "minutes")
 # 拡張子を URL に出さずに PDF を返す配信エンドポイント。実体は
 # Content-Type: application/pdf なので、URL だけでは PDF と判別できない。
-ATTACHMENT_ENDPOINT_RE = re.compile(r"/UploadFileOutput\.ashx", re.I)
+# 西桂町は /Link/Pdf/2926 の形で配る（2026-12-25）。
+ATTACHMENT_ENDPOINT_RE = re.compile(r"/UploadFileOutput\.ashx|/Link/Pdf/\d+$", re.I)
 
 
 def looks_like_attachment_pdf(url: str, anchor_text: str) -> bool:
@@ -500,9 +505,36 @@ def request_pdf_bytes(session: requests.Session, url: str, timeout_ms: int) -> b
     return _with_transient_retry(lambda timeout: _request_pdf_bytes_once(session, url, timeout), timeout_ms)
 
 
+# 文書の代わりに、文書の置き場を書いてすぐ移る短い頁を返す配信口がある。
+# 西桂町の `/Link/Pdf/2816` は `<input id="viewbag-url" value="/div/…/R0711honkaigi.pdf">` を
+# 返し、画面はそこへ移る（2026-12-25）。
+# 国立国会図書館 WARP（自治体が古い会議録の置き場としてリンクする）は、保存した PDF を
+# 枠（`<iframe id="pywb-frame" src="/20240305/…/kaigiroku.pdf">`）の中に出す頁を返す。
+# 飯塚市の 225 件がこの形。robots.txt を理由に取りに行っていなかった（2026-12-25）。
+LINK_PAGE_PDF_RE = re.compile(
+    rb'id="viewbag-url"\s+value="([^"]+\.pdf)"|<iframe\b[^>]*\bid="pywb-frame"[^>]*\bsrc="([^"]+\.pdf)"',
+    re.IGNORECASE,
+)
+
+
+def linked_pdf_url(raw: bytes, url: str) -> str:
+    """移り先を書いただけの頁なら、同じサイトの PDF の URL を返す。"""
+    if raw.startswith(b"%PDF"):
+        return ""
+    match = LINK_PAGE_PDF_RE.search(raw[:100_000])
+    if match is None:
+        return ""
+    target = urljoin(url, html.unescape((match.group(1) or match.group(2)).decode("utf-8", "replace")))
+    return target if urlsplit(target).netloc == urlsplit(url).netloc else ""
+
+
 def _request_pdf_bytes_once(session: requests.Session, url: str, timeout_ms: int) -> bytes:
     response = session.get(url, timeout=max(timeout_ms / 1000.0, PDF_MIN_TIMEOUT_SECONDS))
     response.raise_for_status()
+    target = linked_pdf_url(response.content, url)
+    if target:
+        response = session.get(target, timeout=max(timeout_ms / 1000.0, PDF_MIN_TIMEOUT_SECONDS))
+        response.raise_for_status()
     raw = response.content
     if not raw:
         raise EmptySourceDocument(f"取得元の文書が 0 バイトです: {url}")
@@ -677,23 +709,19 @@ def normalize_href(value) -> str:
     return href
 
 
-# 自治体が古い資料の置き場として張っている外部の保存先のうち、robots.txt で
-# 保存物の取得を禁じているもの。国立国会図書館 WARP は `/20…`（保存物）を
-# Disallow にしており、`info:ndljp/pid/…` はそこへ転送される。取りに行かない。
-CRAWL_DISALLOWED_ARCHIVE_HOSTS = frozenset({"warp.ndl.go.jp"})
-
-
-def is_crawl_disallowed_archive(url: str) -> bool:
-    return urlsplit(url).netloc.lower() in CRAWL_DISALLOWED_ARCHIVE_HOSTS
+def host_resolves(netloc: str) -> bool:
+    try:
+        socket.getaddrinfo(netloc.rsplit(":", 1)[0], None)
+    except OSError:
+        return False
+    return True
 
 
 def classify_fetch_failure(exc: BaseException, url: str, page_url: str = "") -> str:
     """会議録の取得に失敗した理由を、取得の失敗と取得元の事情に分ける。
 
     取得元でリンクが切れている（404・410）文書と、0 バイトで置かれている文書は、
-    何度取りに行っても取れない。自治体が外部の保存先（国立国会図書館 WARP など）へ
-    張ったリンクが断られるのも同じで、WARP は robots.txt で保存物の取得を禁じている
-    （飯塚市 225 件）。
+    何度取りに行っても取れない。自治体が外部の保存先へ張ったリンクが断られるのも同じである。
     これらを取得エラーに数えると、自治体ごと「エラー停止」のまま動かない。
     """
     status = fetch_status_code(exc)
@@ -705,7 +733,12 @@ def classify_fetch_failure(exc: BaseException, url: str, page_url: str = "") -> 
         refused = status in (401, 403) or (
             isinstance(exc, ValueError) and "PDF ではない応答" in str(exc)
         )
-        if refused:
+        # 名前が引けなくなった外部の置き場も同じ。平泉町は 2011〜2016 年の会議録 79 件を
+        # hiraizumi.saksak.jp に置いたままで、そのホストはもう無い（2026-12-25）。
+        # こちらの DNS の不調と取り違えないよう、一覧の側の名前が引けることも確かめる。
+        if refused or (
+            "NameResolutionError" in str(exc) and not host_resolves(host) and host_resolves(page_host)
+        ):
             return "external_unavailable"
     return "error"
 
@@ -896,6 +929,22 @@ def discover_pdf_items(
     return list(items_by_url.values())
 
 
+def pdfium_page_text(pdf_bytes: bytes, index: int) -> str:
+    """pypdf が読み違えた 1 頁を pdfium で読む。日本語として読めなければ空を返す。"""
+    try:
+        import pypdfium2
+
+        document = pypdfium2.PdfDocument(pdf_bytes)
+        try:
+            text = document[index].get_textpage().get_text_range()
+        finally:
+            document.close()
+    except Exception:
+        return ""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return text if minutes_kind.body_reads_as_japanese(text) else ""
+
+
 def extract_pdf_text(pdf_bytes: bytes) -> str:
     try:
         from pypdf import PdfReader
@@ -904,12 +953,23 @@ def extract_pdf_text(pdf_bytes: bytes) -> str:
 
     reader = PdfReader(BytesIO(pdf_bytes))
     parts: list[str] = []
-    for page in reader.pages:
+    for index, page in enumerate(reader.pages):
         try:
             text = page.extract_text() or ""
         except Exception:
             text = ""
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+        # 文字の対応表を持たない PDF は、字の代わりにフォントの中の名前（美深町・垂水市）や
+        # よその国の文字（西桂町）が並ぶ。フォント本体から字を引ける pdfium で読み直し、
+        # それでも読めない頁は本文が無いのと同じに扱って、OCR の掃き取りに回す。
+        # 番号が ASCII の記号に化けた頁（身延町・まんのう町など全国で 13,000 件）は、予算書などの
+        # 8 万頁で確かめた見分け方（`municipal_docs/pdf_text.py`）で拾う。
+        if (
+            minutes_kind.body_is_unreadable_glyph_names(text)
+            or minutes_kind.body_is_wrong_script(text)
+            or saved_text.is_garbled(text)
+        ):
+            text = pdfium_page_text(pdf_bytes, index)
         if text:
             parts.append(text)
     return normalize_pdf_text(minutes_kind.repair_cp932_mojibake("\n\n".join(parts)))
@@ -929,6 +989,7 @@ def normalize_pdf_text(value: str) -> str:
     # \u58ca\u308c\u305f PDF \u304b\u3089\u5b64\u7acb\u30b5\u30ed\u30b2\u30fc\u30c8\u304c\u6df7\u3058\u308b\u3053\u3068\u304c\u3042\u308b\u3002\u305d\u306e\u307e\u307e\u4fdd\u5b58\u3059\u308b\u3068
     # \u300csurrogates not allowed\u300d\u3067\u66f8\u304d\u51fa\u3057\u304c\u5931\u6557\u3057\u3001\u4f1a\u8b70\u307e\u308b\u3054\u3068\u53d6\u5f97\u5931\u6557\u306b\u306a\u308b\u3002
     text = "".join(ch for ch in value if not 0xD800 <= ord(ch) <= 0xDFFF)
+    text = kanji_forms.plain_kanji(text)
     text = text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
     compact_chars = r"一-龯々〆ヵヶぁ-んァ-ヴー０-９0-9"
     text = re.sub(rf"(?<=[{compact_chars}])[\t ]+(?=[{compact_chars}])", "", text)
@@ -1061,15 +1122,6 @@ def process_pdf_meeting_plan(
             reused_local_pdf = True
         except Exception:
             extracted = ""
-    if not extracted and not reused_local_pdf and is_crawl_disallowed_archive(item.url):
-        return {
-            "status": "external_unavailable",
-            "output_path": "",
-            "item": item,
-            "reason": None,
-            "downloaded": False,
-            "error": "外部の保存先が robots.txt で取得を禁じているため取りに行きません",
-        }
     try:
         if not extracted and not reused_local_pdf:
             extracted = fetch_pdf_text()

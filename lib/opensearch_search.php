@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'japanese_search.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'municipalities.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'reiki' . DIRECTORY_SEPARATOR . 'source_manifest.php';
 
 // AND 検索で「2 語が近くに現れる文書」を日付順より先に出すときのしきい値。
 //
@@ -943,10 +944,47 @@ function miyabe_search_fetch_detail_document(string $id, string $docType): ?arra
     $hits = is_array($response['hits']['hits'] ?? null) ? $response['hits']['hits'] : [];
     foreach ($hits as $hit) {
         if (is_array($hit)) {
-            return miyabe_search_hit_to_detail($hit);
+            return miyabe_search_mark_withdrawn_reiki(miyabe_search_hit_to_detail($hit));
         }
     }
-    return null;
+    // 同じ会議録が 2 つ載っていたのを 1 つにした。前に配ったリンクは、残した方を開く。
+    $keptId = $docType === 'minutes' ? miyabe_search_merged_minutes_id($id) : '';
+    return $keptId !== '' ? miyabe_search_fetch_detail_document($keptId, $docType) : null;
+}
+
+// 重なりとして載せるのをやめた会議録なら、残した方の ID。そうでなければ空文字。
+// 対応は索引を作るときに自治体ごとに書く（tools/search/build_opensearch_index.py の write_merged_documents）。
+function miyabe_search_merged_minutes_id(string $id, ?string $workRoot = null): string
+{
+    if (preg_match('/^minutes:(\d{5}-[a-z0-9-]+):([0-9a-f]{40})$/', $id, $matches) !== 1) {
+        return '';
+    }
+    $path = ($workRoot ?? work_path('gijiroku')) . DIRECTORY_SEPARATOR . $matches[1] . DIRECTORY_SEPARATOR . 'merged_documents.json';
+    if (!is_file($path)) {
+        return '';
+    }
+    $payload = json_decode((string)@file_get_contents($path), true);
+    $kept = is_array($payload['documents'] ?? null) ? (string)($payload['documents'][$matches[2]] ?? '') : '';
+    if (preg_match('/^[0-9a-f]{40}$/', $kept) !== 1 || $kept === $matches[2]) {
+        return '';
+    }
+    // 残した方がさらに落ちたと書かれていれば、互いを指し合って終わらなくなるので使わない。
+    return isset($payload['documents'][$kept]) ? '' : 'minutes:' . $matches[1] . ':' . $kept;
+}
+
+// 自治体が例規集から外した例規に印を付ける。事務事業評価の「取得元から消えた文書」と同じ status を使う。
+function miyabe_search_mark_withdrawn_reiki(array $item): array
+{
+    $slug = (string)($item['slug'] ?? '');
+    if (($item['doc_type'] ?? '') !== 'reiki' || preg_match('/^\d{5}-[a-z0-9-]+$/', $slug) !== 1) {
+        return $item;
+    }
+    $date = reiki_source_withdrawn_date(work_path('reiki/' . $slug), (string)($item['source_file'] ?? ''));
+    if ($date !== '') {
+        $item['status'] = 'gone';
+        $item['source_withdrawn_on'] = $date;
+    }
+    return $item;
 }
 
 function miyabe_search_serialize_aggregations(array $aggregations): array

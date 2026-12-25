@@ -274,11 +274,23 @@ def fetch_schedule_items_for_council(page, api_root: str, source_url: str, timeo
 
 
 def offered_type_labels(council_type: dict) -> list[str]:
-    """会議区分ツリーの上位ラベル（本会議・委員会・常任委員会…）を返す。"""
+    """会議区分ツリーの上位ラベル（本会議・委員会・常任委員会…）を返す。
+
+    胎内市は合併前の旧中条町の定例会・臨時会を「委員会＞常任委員会＞旧中条町」の棚に
+    入れていて、委員会の会議録は 1 件も持っていない（2026-12-25 に全 24 年を確認）。棚の名前だけを
+    控えると「委員会があるのに取れていない」と見えるので、中身が本会議だけの
+    委員会の棚は数えない。
+    """
+    councils = [entry for entry in council_type.get("councils") or [] if isinstance(entry, dict)]
+    only_plenary = bool(councils) and all(
+        re.search(r"定例会|臨時会", str(entry.get("name") or ""))
+        and not re.search(r"委員|協議会", str(entry.get("name") or ""))
+        for entry in councils
+    )
     labels = []
     for key in ("council_type_name2", "council_type_name3", "council_type_name4"):
         name = normalize_space(str(council_type.get(key, "") or ""))
-        if name and name not in {"全会議", "資料"}:
+        if name and name not in {"全会議", "資料"} and not (only_plenary and "委員会" in name):
             labels.append(name)
     return labels
 

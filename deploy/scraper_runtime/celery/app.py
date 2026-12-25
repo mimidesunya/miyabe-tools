@@ -62,6 +62,12 @@ PDF_OCR_SECONDS = celery_runtime.env_int(
     3 * 60 * 60,
     minimum=600,
 )
+# 会議録の 2 つ目の置き場。登録は数自治体で、同じ自治体は 30 日に 1 回しか見ない。
+SECOND_SOURCES_SECONDS = celery_runtime.env_int(
+    "CELERY_SECOND_SOURCES_SECONDS",
+    12 * 60 * 60,
+    minimum=600,
+)
 # 取得元の探索。1 自治体あたり十数ページ開くので、間隔を空けて少しずつ回す。
 SOURCE_DISCOVERY_SECONDS = celery_runtime.env_int(
     "CELERY_SOURCE_DISCOVERY_SECONDS",
@@ -186,6 +192,16 @@ app.conf.update(
                 "expires": max(5, PDF_OCR_SECONDS - 5),
             },
         },
+        # 古い会議録や委員会の記録だけ、別の場所に置いている自治体の 2 つ目の置き場を見る。
+        "sweep-second-sources": {
+            "task": "deploy.scraper_runtime.celery.tasks.sweep_second_sources",
+            "schedule": float(SECOND_SOURCES_SECONDS),
+            "options": {
+                # 会議録の作業領域を mount している worker で動かす。
+                "queue": GIJIROKU_INDEX_QUEUE,
+                "expires": max(5, SECOND_SOURCES_SECONDS - 5),
+            },
+        },
         # 取得元 URL が空の自治体を探索して埋める。埋まらない限り巡回の
         # キューに載らないので、放置しても状態が変わらない自治体が残る。
         # 2026-09-06 の点検では会議録 245・例規集 27 自治体がこの形だった。
@@ -241,6 +257,7 @@ app.conf.update(
         "deploy.scraper_runtime.celery.tasks.run_reiki_index_update": {"queue": REIKI_INDEX_QUEUE},
         # 掃き取りは作業領域を mount している worker で動かす。
         "deploy.scraper_runtime.celery.tasks.sweep_pdf_ocr": {"queue": GIJIROKU_INDEX_QUEUE},
+        "deploy.scraper_runtime.celery.tasks.sweep_second_sources": {"queue": GIJIROKU_INDEX_QUEUE},
         "deploy.scraper_runtime.celery.tasks.sweep_gijiroku_source_discovery": {"queue": GIJIROKU_INDEX_QUEUE},
         "deploy.scraper_runtime.celery.tasks.sweep_reiki_source_discovery": {"queue": REIKI_INDEX_QUEUE},
         "deploy.scraper_runtime.celery.tasks.run_news_fetch": {"queue": NEWS_QUEUE},

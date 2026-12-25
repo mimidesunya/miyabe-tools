@@ -381,6 +381,7 @@ class MissingCabinetListPagesTest(unittest.TestCase):
     def test_no_pages_without_options(self) -> None:
         self.assertEqual(dbsr.missing_cabinet_list_pages(self._items(), []), [])
 
+
 class BuildDayGroupsTest(unittest.TestCase):
     def _page(self, year_label: str) -> "dbsr.ListPage":
         return dbsr.ListPage(
@@ -483,9 +484,11 @@ class GotoListPageRetryTest(unittest.TestCase):
 
     def setUp(self) -> None:
         dbsr._consecutive_exhausted_gotos = 0
+        dbsr._slow_list_pages = 0
         mock.patch.object(dbsr.time, "sleep").start()
         self.addCleanup(mock.patch.stopall)
         self.addCleanup(setattr, dbsr, "_consecutive_exhausted_gotos", 0)
+        self.addCleanup(setattr, dbsr, "_slow_list_pages", 0)
 
     def test_timeout_is_retried_with_a_longer_wait(self) -> None:
         page = _FakePage([dbsr.PlaywrightTimeoutError("Page.goto: Timeout 10000ms exceeded."), None])
@@ -493,6 +496,28 @@ class GotoListPageRetryTest(unittest.TestCase):
         dbsr.goto_list_page(page, "https://example.dbsr.jp/index.php/1?Template=list", 10_000)
 
         self.assertEqual(page.timeouts, [10_000, dbsr.LIST_GOTO_RETRY_MIN_TIMEOUT_MS])
+
+    def test_slow_source_waits_long_from_the_start(self) -> None:
+        # 新城市は 1 頁に 11 秒ほどかかり、どの頁も 10 秒で切って開き直していた（2026-12）。
+        slow = dbsr.LIST_GOTO_SLOW_PAGES
+        page = _FakePage([dbsr.PlaywrightTimeoutError("t"), None] * slow + [None])
+
+        for _ in range(slow + 1):
+            dbsr.goto_list_page(page, "https://www.city.shinshiro.aichi.dbsr.jp/", 10_000)
+
+        self.assertEqual(
+            page.timeouts,
+            [10_000, dbsr.LIST_GOTO_RETRY_MIN_TIMEOUT_MS] * slow + [dbsr.LIST_GOTO_RETRY_MIN_TIMEOUT_MS],
+        )
+
+    def test_connection_resets_do_not_count_as_slow(self) -> None:
+        slow = dbsr.LIST_GOTO_SLOW_PAGES
+        page = _FakePage([dbsr.PlaywrightError("net::ERR_CONNECTION_RESET"), None] * slow + [None])
+
+        for _ in range(slow + 1):
+            dbsr.goto_list_page(page, "https://example.dbsr.jp/", 10_000)
+
+        self.assertEqual(page.timeouts[-1], 10_000)
 
     def test_connection_reset_is_retried(self) -> None:
         page = _FakePage([dbsr.PlaywrightError("net::ERR_CONNECTION_RESET at https://example.dbsr.jp/"), None])
@@ -942,6 +967,209 @@ class ListWalkResumeTest(unittest.TestCase):
 
         self.assertEqual(page.opened, [1, 2])
         self.assertNotIn("https://x/old", [row.url for row in rows])
+
+
+class FinishedWalkTest(unittest.TestCase):
+    """歩き終えた一覧は、次の回に先頭から見る。最後のページから始めると新しい会議録を見落とす。"""
+
+    URL = "https://x.dbsr.jp/index.php/100000?Template=list&QueryType=New"
+
+    def setUp(self) -> None:
+        for name in (
+            "LIST_WALK_RESUME", "LIST_WALK_REACHED", "LIST_WALK_ROWS", "LIST_WALK_CACHED_ROWS", "LIST_WALK_COMPLETED",
+            "LIST_WALK_RESUMED", "LIST_WALK_TIMED_OUT", "ABANDONED_LIST_PAGES", "REPEATED_LIST_PAGES",
+            "DECLARED_DOCUMENT_TOTALS", "LIST_WALK_RETRY_FROM",
+        ):
+            getattr(dbsr, name).clear()
+            self.addCleanup(getattr(dbsr, name).clear)
+        self.key = dbsr.list_walk_key(self.URL)
+
+    @staticmethod
+    def _page(url: str, days: list[str]) -> "_WalkPage":
+        return _WalkPage(url, {number: [_fukuoka_item(number, day)] for number, day in enumerate(days, start=1)})
+
+    def _saved_progress(self) -> dict:
+        import shutil
+        import tempfile
+
+        work_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work_dir, True)
+        with mock.patch.object(dbsr, "LIST_WALK_PROGRESS_DIR", work_dir):
+            dbsr.save_list_walk_checkpoint()
+        return dbsr.gijiroku_storage.load_list_walk_progress(work_dir)
+
+    def test_finished_walk_starts_over_and_reads_the_new_first_page(self) -> None:
+        dbsr.collect_document_rows_from_open_list(self._page(self.URL, ["2026-03-03", "2026-03-02", "2026-03-01"]), 1_000)
+        saved = self._saved_progress()
+        self.assertEqual(saved, {f"done:{self.key}": 3})
+
+        dbsr.LIST_WALK_RESUME.update(saved)
+        page = self._page(self.URL, ["2026-03-04", "2026-03-03", "2026-03-02", "2026-03-01"])
+        rows = dbsr.collect_document_rows_from_open_list(page, 1_000)
+
+        self.assertEqual(page.opened, [1, 2, 3, 4])
+        self.assertEqual(rows[0].held_on, "2026-03-04")
+        self.assertEqual(dbsr.LIST_WALK_RESUMED, [])
+
+    def test_position_saved_before_the_mark_existed(self) -> None:
+        # 前回の収録が complete なら、残っている位置は「終わり」。途中で止まった回なら続きから。
+        dbsr.LIST_WALK_RESUME[self.key] = 3
+        with mock.patch.object(dbsr, "LIST_WALK_PREVIOUS_COMPLETE", True):
+            page = self._page(self.URL, ["2026-03-03", "2026-03-02", "2026-03-01"])
+            dbsr.collect_document_rows_from_open_list(page, 1_000)
+        self.assertEqual(page.opened, [1, 2, 3])
+
+        dbsr.LIST_WALK_RESUME.clear()
+        dbsr.LIST_WALK_RESUME[self.key] = 3
+        page = self._page(self.URL, ["2026-03-03", "2026-03-02", "2026-03-01"])
+        dbsr.collect_document_rows_from_open_list(page, 1_000)
+        self.assertEqual(page.opened, [1, 3])
+
+    def test_long_walk_ends_where_everything_is_known_and_old(self) -> None:
+        recent = dbsr.datetime.date.today().isoformat()
+        days = [recent, recent, "2005-05-23", "2005-05-22", "2005-05-21"]
+        known = {str(number) for number in range(1, 6)}
+        dbsr.LIST_WALK_RESUME[f"done:{self.key}"] = 5
+        page = self._page(self.URL, days)
+        with mock.patch.object(dbsr, "LIST_FULL_REWALK_PAGES", 2):
+            rows = dbsr.collect_document_rows_from_open_list(page, 1_000, known_ids=known)
+        # 新しい日付のページは、知っている会議だけでも先へ進む（委員会の記録は遅れて載る）。
+        self.assertEqual(page.opened, [1, 2, 3])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(dbsr.LIST_WALK_RESUMED, [self.key])
+
+        # 歩き終えたことが無ければ、最後まで歩く。
+        dbsr.LIST_WALK_RESUME.clear()
+        page = self._page(self.URL, days)
+        with mock.patch.object(dbsr, "LIST_FULL_REWALK_PAGES", 2):
+            dbsr.collect_document_rows_from_open_list(page, 1_000, known_ids=known)
+        self.assertEqual(page.opened, [1, 2, 3, 4, 5])
+
+    def test_oldest_first_list_goes_back_a_tenth(self) -> None:
+        self.assertEqual(dbsr.next_start_page(self.URL + "&ListOrder=Asc", 3897), 3507)
+        self.assertEqual(dbsr.next_start_page(self.URL + "&ListOrder=Asc", 20), 1)
+        self.assertEqual(dbsr.next_start_page(self.URL, 3897), 1)
+
+
+class WholePeriodListTest(unittest.TestCase):
+    """年度別の一覧に載らない会議を、全期間の一覧から拾う（京都府・長崎市・富山県）。"""
+
+    BASE = "https://x.dbsr.jp/index.php/"
+
+    def setUp(self) -> None:
+        for name in ("LIST_WALK_RESUMED", "ABANDONED_LIST_PAGES", "LIST_WALK_TIMED_OUT"):
+            getattr(dbsr, name).clear()
+            self.addCleanup(getattr(dbsr, name).clear)
+
+    def _row(self, number: int, title: str, day: str) -> "dbsr.DocumentRow":
+        return dbsr.DocumentRow(title=title, url=f"{self.BASE}7?Template=document&Id={number}", held_on=day)
+
+    def _missing(self, rows, walked_ids, *, found=None, walked_items=(), previous=(), report=None):
+        page = mock.Mock()
+        with mock.patch.object(dbsr, "goto_list_page"), \
+                mock.patch.object(dbsr, "extract_document_rows_from_page", return_value=rows[:2]), \
+                mock.patch.object(dbsr, "whole_period_document_count", return_value=len(rows) if found is None else found), \
+                mock.patch.object(dbsr, "collect_document_rows_from_open_list", return_value=rows) as walk:
+            items = dbsr.meetings_missing_from_lists(
+                page, self.BASE, 1_000, 60, set(walked_ids), list(walked_items), list(previous), report
+            )
+        return items, walk
+
+    def test_nothing_to_do_when_the_lists_already_have_every_document(self) -> None:
+        rows = [self._row(1, "令和８年第１回定例会（第１号） 本文", "2026-03-01"), self._row(2, "令和８年第１回定例会（第１号） 名簿", "2026-03-01")]
+        items, walk = self._missing(rows, {"1", "2"})
+        self.assertEqual(items, [])
+        walk.assert_not_called()
+
+    def test_unknown_total_is_walked(self) -> None:
+        rows = [self._row(1, "令和８年第１回定例会（第１号） 本文", "2026-03-01")]
+        _items, walk = self._missing(rows, {"1"}, found=0)
+        walk.assert_called_once()
+
+    def test_only_meetings_missing_from_the_lists_are_added(self) -> None:
+        rows = [
+            self._row(1, "令和８年第１回定例会（第１号） 本文", "2026-03-01"),
+            self._row(2, "令和８年第１回定例会（第１号） 名簿", "2026-03-01"),
+            self._row(3, "長崎市：令和８年議会運営委員会 本文", "2026-03-01"),
+            self._row(4, "長崎市：令和８年議会運営委員会 名簿", "2026-03-01"),
+            self._row(5, "令和８年総務委員会 次第", "2026-03-02"),
+            self._row(6, "令和８年第５回（９月）定例会（第10日目） 本文", "2026-09-10"),
+        ]
+        report: dict = {}
+        items, _walk = self._missing(rows, {"1", "2"}, report=report)
+        self.assertEqual(
+            [(item.held_on, item.meeting_group, [dbsr.document_identity(url) for url in item.doc_urls]) for item in items],
+            [("2026-03-01", "議会運営委員会", ["3"]), ("2026-09-10", "定例会", ["6"])],
+        )
+        self.assertEqual((report["whole_period_documents"], report["whole_period_added"]), (6, 2))
+
+    def test_two_sittings_on_one_day_stay_together(self) -> None:
+        rows = [self._row(1, "令和８年予算特別委員会（第１号） 本文", "2026-03-01"), self._row(2, "令和８年予算特別委員会（第２号） 本文", "2026-03-01")]
+        items, _walk = self._missing(rows, set())
+        self.assertEqual(len(items), 1)
+        self.assertEqual([dbsr.document_identity(url) for url in items[0].doc_urls], ["1", "2"])
+
+    def test_lists_without_document_numbers_are_compared_by_day(self) -> None:
+        # 富山県の年度別一覧は「その日の本会議」というリンクで、文書番号を持たない。
+        walked = dbsr.MeetingItem(
+            title="02月24日－本文", url="u", year_label="令和8年", meeting_group="２月定例会", held_on="2026-02-24",
+            doc_urls=[self.BASE + "1?Template=document&TermStart=2026-02-24&TermEnd=2026-02-24"],
+        )
+        rows = [
+            self._row(1, "令和８年２月定例会", "2026-02-24"),
+            self._row(2, "令和８年２月予算特別委員会", "2026-02-24"),
+            self._row(3, "令和８年２月定例会", "2026-02-25"),
+        ]
+        items, _walk = self._missing(rows, {dbsr.document_identity(walked.doc_urls[0])}, walked_items=[walked])
+        self.assertEqual([(item.held_on, item.meeting_group) for item in items], [("2026-02-24", "２月予算特別委員会"), ("2026-02-25", "２月定例会")])
+
+    def test_resumed_lists_are_compared_with_the_previous_run_too(self) -> None:
+        previous = dbsr.MeetingItem(title="03月01日－本文", url="u", year_label="令和8年", held_on="2026-03-01", doc_urls=[self.BASE + "9?Template=document&Id=1"])
+        rows = [self._row(1, "令和８年第１回定例会（第１号） 本文", "2026-03-01"), self._row(3, "令和８年総務委員会 本文", "2026-03-02")]
+        dbsr.LIST_WALK_RESUMED.append("k")
+        items, _walk = self._missing(rows, {"3"}, previous=[previous])
+        self.assertEqual(items, [])
+
+    def test_which_lists_already_cover_everything(self) -> None:
+        self.assertTrue(dbsr.covers_whole_period(self.BASE + "1?Template=list"))
+        self.assertTrue(dbsr.covers_whole_period(dbsr.whole_period_list_url(self.BASE)))
+        self.assertTrue(dbsr.covers_whole_period(self.BASE + "1?Template=list&Cabinet=&TermStart=1990-01-01"))
+        self.assertFalse(dbsr.covers_whole_period(self.BASE + "1?Template=list&Cabinet=1&TermStart=1970-01-01"))
+        self.assertFalse(dbsr.covers_whole_period(self.BASE + "1?Template=list&TermStart=2026-02-01&TermEnd=2026-03-31"))
+        self.assertFalse(dbsr.covers_whole_period(self.BASE + "1?Template=mokuji.hon.2026"))
+
+    def test_document_count_wordings(self) -> None:
+        rows = [self._row(1, "本文", "2026-03-01")]
+        for text, expected in (
+            ("検索条件に 2,204 文書 （ 9,999 発言）", 2204),
+            ("文書 5,664 件 ( 90,248 発言)", 5664),
+            ("1,503 件中 1 - 10 件目を表示", 1503),
+            ("1,697 文書、 90,248 発言がみつかりました。", 1697),
+        ):
+            page = mock.Mock()
+            page.inner_text.return_value = text
+            self.assertEqual(dbsr.whole_period_document_count(page, rows), expected, text)
+
+    def test_document_count_without_a_number(self) -> None:
+        rows = [self._row(number, "本文", "2026-03-01") for number in range(10)]
+
+        def page_with(nodes):
+            page = mock.Mock()
+            page.inner_text.return_value = "文書一覧"
+            page.locator.return_value = _Locator(nodes)
+            return page
+
+        last = _Node("最後 >>", attrs={"href": self.BASE + "1?Template=list&Page=572"})
+        self.assertEqual(dbsr.whole_period_document_count(page_with([_Node("2", attrs={"href": self.BASE + "1?Page=2"}), last]), rows), 5711)
+        # 「最後」が無ければ、見えている番号はこの先の数ページ分だけ。何件あるか分からない。
+        self.assertEqual(dbsr.whole_period_document_count(page_with([_Node("5", attrs={"href": self.BASE + "1?Page=5"})]), rows), 0)
+        self.assertEqual(dbsr.whole_period_document_count(page_with([]), rows), 10)
+
+    def test_documents_that_are_not_minutes(self) -> None:
+        for title in ("建設水道委員会 日程", "協議事項・名簿", "令和８年９月定例会〔資料〕", "議決等結果一覧", "出席者及び付議事件", "〔請願文書表〕", "３日目 表紙"):
+            self.assertIsNotNone(dbsr.NON_BODY_TITLE_RE.search(title), title)
+        for title in ("令和８年経営企画委員会", "令和８年 第３回定例会（第５号） 会議記録", "２月定例会 総括質問", "委員長報告、討論、採決", "（第６号）　本文"):
+            self.assertIsNone(dbsr.NON_BODY_TITLE_RE.search(title), title)
 
 
 class _NextButton(_Locator):

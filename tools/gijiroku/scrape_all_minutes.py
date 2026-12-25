@@ -57,6 +57,11 @@ SUPPORTED_SYSTEMS = {
     "kin-jsp": "scrapers/html_list_sites.py",
     "voicetechno": "scrapers/html_list_sites.py",
     "iwate-kengikai": "scrapers/html_list_sites.py",
+    "tonami-kaigiroku": "scrapers/html_list_sites.py",
+    "yawatahama-gikai": "scrapers/html_list_sites.py",
+    "kochi-gijiroku": "scrapers/html_list_sites.py",
+    "frame-kaigiroku": "scrapers/html_list_sites.py",
+    "zenbun-kaigiroku": "scrapers/html_list_sites.py",
 }
 SUPPORTED_INPUT_SYSTEMS = set(SUPPORTED_SYSTEMS.keys()) | {"voices", "db-search", "kaigiroku-indexphp"}
 # --headful（ブラウザを画面に出す）を受け取るのは Playwright で動く系統だけ。

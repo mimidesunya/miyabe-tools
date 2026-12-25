@@ -120,5 +120,28 @@ class KaigirokuNetMinutesTest(unittest.TestCase):
         self.assertGreaterEqual(kaigiroku_net.MINUTE_API_MIN_TIMEOUT_MS, 30_000)
 
 
+class OfferedTypeLabelsTest(unittest.TestCase):
+    """取得元が示す会議の種類。棚の名前だけで「委員会がある」と数えない。"""
+
+    def test_a_committee_shelf_that_only_holds_plenary_sessions(self) -> None:
+        # 胎内市は合併前の旧中条町の本会議を「委員会＞常任委員会＞旧中条町」に入れている。
+        shelf = {
+            "council_type_name1": "全会議",
+            "council_type_name2": "委員会",
+            "council_type_name3": "常任委員会",
+            "councils": [{"name": "平成16年第4回定例会"}, {"name": "平成16年第3回臨時会"}],
+        }
+        self.assertEqual(kaigiroku_net.offered_type_labels(shelf), [])
+
+    def test_a_real_committee_shelf(self) -> None:
+        shelf = {
+            "council_type_name2": "委員会",
+            "council_type_name3": "常任委員会",
+            "councils": [{"name": "令和8年6月定例会 総務文教常任委員会"}],
+        }
+        self.assertEqual(kaigiroku_net.offered_type_labels(shelf), ["委員会", "常任委員会"])
+        self.assertEqual(kaigiroku_net.offered_type_labels({"council_type_name2": "委員会"}), ["委員会"])
+
+
 if __name__ == "__main__":
     unittest.main()

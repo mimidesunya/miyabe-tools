@@ -45,7 +45,8 @@ class PendingCountTest(unittest.TestCase):
 
     def test_exhausted_attempts_are_settled_too(self) -> None:
         attempts = {
-            "a.pdf": {"status": "failed", "attempts": ocr_backfill.pdf_ocr.MAX_ATTEMPTS},
+            "a.pdf": {"status": "failed", "attempts": ocr_backfill.pdf_ocr.MAX_ATTEMPTS,
+                      "reader": ocr_backfill.pdf_ocr.READER_GENERATION},
             "b.pdf": {"status": "failed", "attempts": 1},
         }
         work_dir = self._work_dir(attempts, 2)
@@ -100,6 +101,21 @@ class NotTargetTest(unittest.TestCase):
                 mock.patch.object(ocr_backfill, "run_one", side_effect=RuntimeError("timeout")) as runner:
             ocr_backfill.run(limit=1)
         self.assertEqual(runner.call_count, 1)
+
+    def test_the_second_source_is_counted_and_read_on_its_own(self) -> None:
+        # 2 つ目の置き場は状態を別に持つ。1 つ目が片付いていても、2 つ目の画像だけの PDF は待っている。
+        second = ocr_backfill.WORK_ROOT / "10443-katashina-mura" / "second_source"
+        second.mkdir()
+        (second / "scrape_state.json").write_text(
+            json.dumps({"validation": {"status_counts": {"empty_pdf_text": 63}}}), encoding="utf-8"
+        )
+        self.assertEqual(
+            ocr_backfill.pending_targets(),
+            [("10443-katashina-mura/second_source", 63), ("10443-katashina-mura", 30)],
+        )
+        with mock.patch.object(ocr_backfill, "run_second_source", return_value={"returncode": 0}) as runner:
+            ocr_backfill.run(limit=1)
+        self.assertEqual(runner.call_args.args[0], "10443-katashina-mura")
 
 
 if __name__ == "__main__":

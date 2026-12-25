@@ -19,6 +19,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from municipality_slugs import code_name_slug, sanitize_slug_token
 import discovered_sources
 from gijiroku.crawl_policy import policy_fingerprint
+from gijiroku import second_sources
 
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,11 @@ SYSTEM_FAMILY_ALIASES = {
     "amivoice": {"amivoice"},
     "voicetechno": {"voicetechno"},
     "iwate-kengikai": {"iwate-kengikai"},
+    "tonami-kaigiroku": {"tonami-kaigiroku"},
+    "yawatahama-gikai": {"yawatahama-gikai"},
+    "kochi-gijiroku": {"kochi-gijiroku"},
+    "frame-kaigiroku": {"frame-kaigiroku"},
+    "zenbun-kaigiroku": {"zenbun-kaigiroku"},
     "msearch": {"msearch"},
     "kami-city-pdf": {"kami-city-pdf"},
     "site-gikai-pdf": {"site-gikai-pdf"},
@@ -380,6 +386,15 @@ def load_gijiroku_target(
     *,
     allow_inactive: bool = False,
 ) -> dict:
+    if second_sources.is_enabled():
+        # 会議録の置き場が 2 か所に分かれている自治体の、2 つ目の方を集める。
+        for target in iter_gijiroku_targets():
+            if gijiroku_target_matches_slug(target, slug):
+                second = second_sources.second_target(target)
+                accepted = accepted_minutes_system_types(expected_system)
+                if second is not None and (accepted is None or second["system_type"] in accepted):
+                    return second
+        raise ValueError(f"Second source not found: {slug} (system_type={expected_system!r})")
     for target in iter_gijiroku_targets(expected_system=expected_system):
         if gijiroku_target_matches_slug(target, slug):
             if not allow_inactive and str(target.get("crawl_status", "")) != CRAWL_STATUS_ENABLED:

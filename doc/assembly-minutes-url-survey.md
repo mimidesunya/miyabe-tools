@@ -94,7 +94,7 @@ User-Agent** で行います。
 - `site-gikai-pdf`
 - `static-kaigiroku-dir`
 - `独自`
-- `shizuoka-notes`、`chuo-kugikai`、`nakano-kugikai`、`echizen-search`、`yoshinogawa-asp`、`izumi-cake`、`oumu-dbpocket`、`kin-jsp`、`iwate-kengikai`（年別一覧 → 文書ページだけの独自サイト）
+- `shizuoka-notes`、`chuo-kugikai`、`nakano-kugikai`、`echizen-search`、`yoshinogawa-asp`、`izumi-cake`、`oumu-dbpocket`、`kin-jsp`、`iwate-kengikai`、`tonami-kaigiroku`、`yawatahama-gikai`（年別一覧 → 文書ページだけの独自サイト）
 
 ## スクレイパ系統との対応
 
@@ -107,7 +107,7 @@ User-Agent** で行います。
 - msearch 静的会議録系: `msearch`
 - PDF・静的ページ系: `kami-city-pdf`, `site-gikai-pdf`, `static-kaigiroku-dir`
 - `独自`: 汎用 PDF クロールへ送る。ただし会議録以外の PDF を拾う可能性があるため個別 QA が必要
-- 年別一覧 → 文書ページだけの独自サイト: `shizuoka-notes`, `chuo-kugikai`, `nakano-kugikai`, `echizen-search`, `yoshinogawa-asp`, `izumi-cake`, `oumu-dbpocket`, `kin-jsp`, `voicetechno`, `iwate-kengikai`（`tools/gijiroku/scrapers/html_list_sites.py` のアダプタ）
+- 年別一覧 → 文書ページだけの独自サイト: `shizuoka-notes`, `chuo-kugikai`, `nakano-kugikai`, `echizen-search`, `yoshinogawa-asp`, `izumi-cake`, `oumu-dbpocket`, `kin-jsp`, `voicetechno`, `iwate-kengikai`, `tonami-kaigiroku`（`tools/gijiroku/scrapers/html_list_sites.py` のアダプタ）
 - 未対応: `discussvision`（録画のみ）
 
 正確な対応表は `tools/gijiroku/scrape_all_minutes.py` の `SUPPORTED_SYSTEMS` です。

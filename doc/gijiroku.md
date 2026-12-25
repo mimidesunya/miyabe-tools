@@ -104,6 +104,40 @@ python tools/tasks/ocr_backfill.py --list        # 待ち行列を見る
 python tools/tasks/ocr_backfill.py --limit 3     # 3 自治体だけ進める
 ```
 
+### 会議録の置き場が 2 か所に分かれている自治体
+
+会議録検索を入れたあとも、古い会議録（常陸太田市・古殿町・大木町）や委員会の記録（米子市）を
+市町村のサイトに残していることがある。通常の巡回は 1 自治体に 1 つの入口しか見ないので、
+2 つ目の入口は別の登録簿に書く。2026-12-25 の時点で 74 自治体。
+
+- 登録簿は `data/municipalities/assembly_minutes_second_sources.tsv`。`system_type` は通常の登録簿と同じ。
+  一覧が何枚かに分かれていれば、`url` に空白で区切って並べる（`独自` のときだけ）
+- 頁の歩き方と題名の決まりは `tools/gijiroku/scrapers/second_source_rules.py`（書き方は `gikai_pdf_sites.py` と同じ）。
+  自治体ごとの決まりが無ければ `DEFAULT_RULE` を使う。入口には、議会のトップではなく会議録の一覧の頁を書く
+- 取得器はそのまま使う。環境変数 `MIYABE_MINUTES_SECOND_SOURCE=1` のときだけ、入口と保存先が入れ替わる
+- 一覧・PDF・走査の状態は `work/gijiroku/<自治体>/second_source/`、本文は `downloads/_second/<年>/`。
+  索引は `downloads` の下を全部読むので、そのまま検索に出る。同じ日の本会議どうし・委員会どうしが
+  両方にあるときは、1 つ目の置き場の方だけを載せる
+- 見て回るのは `tools/tasks/second_sources_sweep.py`（beat の `sweep-second-sources`、12 時間ごと）。
+  同じ自治体は 30 日に 1 回、失敗したら次の日。いくつか並べて動かしても、同じ自治体は 1 つしか動かない
+- 文字の無い PDF は、1 つ目の置き場と同じく `ocr_backfill.py` が読む（一覧には `<自治体>/second_source` と出る）
+
+```
+python tools/tasks/second_sources_sweep.py --list         # 登録と前に見た時刻
+python tools/tasks/second_sources_sweep.py --slug 31202   # 1 自治体だけ今すぐ見る
+```
+
+### 字の化けた会議録の読み直し
+
+文字の対応表が無い PDF は、フォントの中の番号やよその国の文字のまま保存されていた。取得器は
+pdfium で読めるようにしたが、保存した本文があれば読み直さないので、前の分は
+`tools/gijiroku/reread_saved_text.py` で、残してある PDF から読み直す（取得し直しはしない）。
+前の本文は `_archive` に残る。PDF からも読めないものは本文を退け、OCR の掃き取りに回す。
+
+```
+python tools/gijiroku/reread_saved_text.py --dry-run      # 数えるだけ
+```
+
 ### 取得元の事情で取れない候補（PDF 系）
 
 `gikai_pdf`・`kami_city_pdf`（site-gikai-pdf）・`static_kaigiroku_dir` は、
@@ -112,11 +146,11 @@ python tools/tasks/ocr_backfill.py --limit 3     # 3 自治体だけ進める
 | 状態 | 意味 | 数え方 |
 | --- | --- | --- |
 | `source_missing` | 取得元でリンクが切れている（404・410） | 除外。ただし 1 件も取れていなければ失敗（入口が古い合図） |
-| `external_unavailable` | 自治体が張った外部の保存先に断られた（WARP など） | 除外 |
+| `external_unavailable` | 自治体が張った外部の保存先に断られた | 除外 |
 | `error` | 切断・時間切れ・その他 | 失敗。切断と時間切れはその場で 2 回までやり直す |
 
-- 国立国会図書館 WARP は robots.txt で保存物（`/20…`）の取得を禁じている。
-  `info:ndljp/pid/…` はそこへ転送されるので、取りに行かない（`CRAWL_DISALLOWED_ARCHIVE_HOSTS`）
+- 国立国会図書館 WARP（飯塚市の 225 件）は、保存した PDF を枠の中に出す頁を返す。枠の
+  `src` を読んで PDF を取る（`linked_pdf_url`）
 - 一覧のページも同じで、入口より下の 404・410 は `dead_pages` として走査記録に残し、
   取りこぼし（`missed_pages`）には数えない。入口が 404 なら取りこぼしのまま
 - 本文として保存しなかった候補（会議録でない・文字情報のない PDF）は、手元の PDF の

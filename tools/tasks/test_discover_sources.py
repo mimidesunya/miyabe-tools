@@ -70,6 +70,86 @@ class DeadEntryTest(unittest.TestCase):
         self.assertEqual(discover_sources.due_dead_entries("gijiroku", dead, retry_days=14), [])
 
 
+class StaleReikiEntryTest(unittest.TestCase):
+    """元の置き場が消えずに残っていても、内容の新しい入口へ移る。"""
+
+    OLD = "https://www.pref.example.jp/reiki_int/reiki_menu.html"
+    NEW = "https://www1.g-reiki.net/pref.example/reiki_menu.html"
+
+    def test_reads_the_content_date(self) -> None:
+        for html, expected in (
+            ("<h1>茨城県例規集</h1>（内容現在 令和7年12月25日）", "2025-12-25"),
+            ("<p>日高市例規集 令和８年９月３０日現在</p>", "2026-09-30"),
+            ("産山村例規集 2026/12/21内容現在 最近公布された例規を見る", "2026-12-21"),
+            ("<li>令和8年4月1日 施行の条例</li>", "None"),
+            ("内容現在：令和元年5月1日", "2019-05-01"),
+        ):
+            self.assertEqual(str(discover_sources.content_date_in(html)), expected, html)
+
+    def _run(self, dates: dict, found_url: str = "") -> tuple[dict, dict]:
+        found = {"url": found_url or self.NEW, "system_type": "g-reiki", "confidence": "high", "note": "link"}
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(
+            discover_sources, "unresolved_codes", return_value=[]
+        ), mock.patch.object(discover_sources, "dead_entries", return_value={}), mock.patch.object(
+            discover_sources, "stale_reiki_entries", return_value={"08000": self.OLD}
+        ), mock.patch.object(
+            discover_sources, "load_names_and_homepages", return_value=({"08000": "例県"}, {"08000": "https://example.jp/"})
+        ), mock.patch.object(discover_sources.discovered_sources, "WORK_ROOT", Path(directory)), mock.patch.object(
+            discover_sources, "content_date", side_effect=lambda _session, url: dates.get(url)
+        ), mock.patch.dict(discover_sources.DISCOVERERS, {"reiki": lambda *_args: found}):
+            result = discover_sources.run("reiki", limit=20)
+            return result, discover_sources.discovered_sources.load("reiki")["08000"]
+
+    def test_moves_to_the_newer_entry(self) -> None:
+        from datetime import date
+
+        result, entry = self._run({self.OLD: date(2025, 12, 25), self.NEW: date(2026, 10, 31)})
+        self.assertEqual(result["registered"], 1)
+        self.assertEqual(
+            discover_sources.discovered_sources.apply_to_row(entry, self.OLD, "taikei"), (self.NEW, "g-reiki", True))
+
+    def test_stays_when_the_other_entry_is_not_newer_or_unreadable(self) -> None:
+        from datetime import date
+
+        for dates in ({self.OLD: date(2026, 10, 31), self.NEW: date(2025, 12, 25)}, {self.OLD: date(2025, 12, 25)}):
+            result, entry = self._run(dates)
+            self.assertEqual(result["registered"], 0)
+            self.assertFalse(discover_sources.discovered_sources.apply_to_row(entry, self.OLD, "taikei")[2])
+
+    def test_guesses_the_g_reiki_entry_when_the_site_links_elsewhere(self) -> None:
+        # 01483 苫前町: 町のサイトは町村会の総合案内へリンクしたまま、例規集は g-reiki にあった
+        from datetime import date
+
+        import discover_reiki_urls
+
+        old, guess = "http://www.town.tomamae.lg.jp/reiki/reiki_menu.html", "https://www1.g-reiki.net/tomamae/reiki_menu.html"
+        dates = {old: date(2023, 10, 2), guess: date(2026, 11, 11)}
+        found = {"url": "https://houmu.h-chosonkai.gr.jp/~reikidb/", "system_type": "legal-square", "confidence": "high", "note": "link"}
+        for named, expected in ((True, guess), (False, found["url"])):
+            with mock.patch.object(discover_sources, "content_date", side_effect=lambda _s, url: dates.get(url)), mock.patch.object(
+                discover_reiki_urls, "guessed_g_reiki_urls", return_value=[guess]
+            ), mock.patch.object(discover_reiki_urls, "registered_elsewhere", return_value=""), mock.patch.object(
+                discover_reiki_urls, "names_municipality", return_value=named
+            ):
+                result = discover_sources.newer_than_registered(None, found, old, "01483", "苫前町")
+            self.assertEqual(result["url"], expected)
+            self.assertEqual(discover_sources.discovered_sources.is_usable(result), named)
+
+    def test_targets_come_from_the_ledger(self) -> None:
+        import reiki_targets
+
+        ledger = {"sections": [
+            {"doc_type": "reiki", "stale_rows": [{"slug": "08000-ibaraki-ken"}], "empty_date_rows": [{"slug": "02381-itayanagi-cho"}]},
+            {"doc_type": "gijiroku", "stale_rows": [{"slug": "01000-hokkaido"}]},
+        ]}
+        targets = [{"slug": s, "code": s[:5], "source_url": f"https://example.jp/{s}/"} for s in
+                   ("08000-ibaraki-ken", "02381-itayanagi-cho", "01000-hokkaido", "13000-tokyo-to")]
+        with mock.patch.object(discover_sources.coverage_ledger, "read_ledger", return_value=ledger), mock.patch.object(
+            reiki_targets, "iter_reiki_targets", return_value=targets
+        ):
+            self.assertEqual(sorted(discover_sources.stale_reiki_entries()), ["02381", "08000"])
+
+
 class SearchSystemBehindTest(unittest.TestCase):
     """入口の頁は生きたまま、会議録をベンダの検索システムへ移した自治体（那珂市）。"""
 

@@ -405,6 +405,10 @@ OpenAPI YAML: https://tools.miya.be/openapi.yaml</code></pre>
                 <code>status=gone</code> は取得元から消えた文書です。改訂前の版とOCR待ちの文書は検索対象に含めません。
             </p>
             <p>
+                例規を1件取り出したとき、自治体の例規集にもう載っていないものには <code>status=gone</code> と、
+                それを確かめた日 <code>source_withdrawn_on</code> が入ります。廃止されたのか、公開をやめただけなのかは分かりません。
+            </p>
+            <p>
                 事業ごとの欄に分けてある事務事業評価の文書では、検索結果の各件に <code>records</code>（その頁の事業。
                 検索語を含むものを先に最大5件で、事業名 <code>project_name</code>・担当 <code>department</code>・評価 <code>evaluation_rating</code>・
                 今後の方向性 <code>future_direction</code> など）と、事業の数 <code>records_total</code> が入ります。原典の表の欄を、自治体ごとの様式の定義で

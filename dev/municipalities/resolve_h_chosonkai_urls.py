@@ -120,7 +120,9 @@ def main() -> int:
 
     if not args.dry_run and resolved:
         with open(TSV, "w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=rows[0].keys(), delimiter="\t")
+            writer = csv.DictWriter(
+                handle, fieldnames=rows[0].keys(), delimiter="\t", lineterminator="\n"
+            )
             writer.writeheader()
             writer.writerows(rows)
 

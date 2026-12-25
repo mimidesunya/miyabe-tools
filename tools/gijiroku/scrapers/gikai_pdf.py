@@ -43,6 +43,7 @@ sys.path.append(str(SCRAPER_DIR))
 import gijiroku_planning  # noqa: E402
 import gijiroku_storage  # noqa: E402
 import gijiroku_targets  # noqa: E402
+import second_sources  # noqa: E402
 
 # 取得・本文抽出・出力命名・state は kami_city_pdf の実装をそのまま再利用する
 # （site-gikai-pdf でも共有しているロジック。重複実装を避ける）。
@@ -66,6 +67,8 @@ from kami_city_pdf import (  # noqa: E402
     process_pdf_meeting_plan,
     request_text,
 )
+import gikai_pdf_sites  # noqa: E402
+import second_source_rules  # noqa: E402
 
 try:
     import minutes_kind
@@ -157,6 +160,23 @@ QUESTIONER_VIEW_LINK = re.compile(r"質問者から見る")
 TOC_VIEW_LINK = re.compile(r"目次から見る")
 
 
+def meta_refresh_target(soup: BeautifulSoup) -> str:
+    """`<meta http-equiv="refresh">` の飛び先。すぐ飛ぶものだけを返す。
+
+    熊本・佐賀の自治体に多い CMS は、棚（`/gikai/list01104.html`）の記事が 1 件だけの
+    とき、棚の頁を開くと記事へ飛ばす。有田町の「会議録・定例会」の年の棚は全部この形で、
+    飛び先を見ないと空の棚に見えていた（2026-12-25）。
+    """
+    for meta in soup.find_all("meta", attrs={"http-equiv": re.compile(r"^refresh$", re.I)}):
+        match = REFRESH_CONTENT_RE.match(str(meta.get("content") or ""))
+        if match and int(match.group(1)) <= 5:
+            return normalize_href(match.group(2))
+    return ""
+
+
+REFRESH_CONTENT_RE = re.compile(r"\s*(\d+)\s*[;,]\s*url\s*=\s*(\S.*)$", re.I)
+
+
 def _is_followable_html(start_netloc: str, url: str) -> bool:
     parts = urlsplit(url)
     if parts.netloc != start_netloc:
@@ -172,11 +192,14 @@ def crawl_pdf_items(
     max_pages: int,
     max_depth: int,
     walk: dict | None = None,
+    rule: gikai_pdf_sites.SiteRule | None = None,
 ) -> list[PdfMeetingItem]:
     """入口から辿って PDF を集める。
 
     `walk` を渡すと、開けなかったページ数と、ページ数の上限に当たったかを
     控える。どちらもその先の会議録が見えなくなるのに、黙って捨てていた。
+
+    `rule` を渡すと、辿るリンク・採る文書・題名の組み方をその自治体の決まりに任せる。
     """
     start_netloc = urlsplit(start_url).netloc
     # 辿ったページと候補は `crawl_key` で重複を見る。舟橋村は同じ目次と会議録を
@@ -199,6 +222,40 @@ def crawl_pdf_items(
     link_context: dict[str, tuple[str, str, str, str, int | None]] = {}
     # 目次の見方と並んでいた「質問者から見る」のページ。ここの PDF は抜き出し。
     questioner_views: set[str] = set()
+    # 自治体ごとの決まりで辿るとき、そこまでのリンクが名乗った年（「令和8年」の棚など）。
+    shelves: dict[str, str] = {}
+    if rule is not None:
+        queue.extend((entry, 0) for entry in rule.entry_urls)
+
+    def add_site_documents(soup: BeautifulSoup, url: str, base_url: str, title: str) -> None:
+        documents, skipped = gikai_pdf_sites.page_documents(
+            rule,
+            soup,
+            base_url,
+            shelf=shelves.get(crawl_key(url), ""),
+            is_document=lambda link, text: is_document_url(link) or looks_like_attachment_pdf(link, text),
+        )
+        for link in skipped:
+            dropped_by_key.setdefault(crawl_key(link), (link, "site_rule"))
+        for document in documents:
+            key = crawl_key(document.url)
+            skip_reason = minutes_kind.non_minutes_reason(document.title, "")
+            if skip_reason:
+                dropped_by_key.setdefault(key, (document.url, skip_reason))
+                continue
+            items.setdefault(
+                key,
+                PdfMeetingItem(
+                    title=document.title,
+                    url=document.url,
+                    year_label=document.year_label,
+                    source_year=document.source_year,
+                    source_fino=attachment_id(document.url),
+                    page_url=url,
+                    page_title=title,
+                    meeting_group=None,
+                ),
+            )
 
     def add_pdf_item(
         absolute: str, text: str, page_url: str, title: str, page_year_label: str, page_source_year: int | None
@@ -266,6 +323,29 @@ def crawl_pdf_items(
         # `<base href>` を見ないと、ページの階層を前置して 404 になる
         # （kami_city_pdf では直していたが、こちらは見ていなかった）。
         base_url = page_base_url(soup, url)
+
+        refresh = meta_refresh_target(soup)
+        if refresh:
+            absolute = urljoin(base_url, refresh).split("#", 1)[0]
+            if crawl_key(absolute) not in visited and _is_followable_html(start_netloc, absolute):
+                # 飛び先は同じ 1 ページの中身なので、深さを足さずに先に処理する。
+                queue.appendleft((absolute, depth))
+                shelves.setdefault(crawl_key(absolute), shelves.get(crawl_key(url), ""))
+
+        if rule is not None:
+            add_site_documents(soup, url, base_url, title)
+            for absolute, text in gikai_pdf_sites.page_links(rule, soup, base_url):
+                if crawl_key(absolute) in visited or not _is_followable_html(start_netloc, absolute):
+                    continue
+                if depth >= max_depth:
+                    depth_capped += 1
+                    continue
+                queue.append((absolute, depth + 1))
+                shelves.setdefault(
+                    crawl_key(absolute),
+                    gikai_pdf_sites.shelf_name(text, shelves.get(crawl_key(url), "")),
+                )
+            continue
 
         # フレームで組まれた会議録ページ（桜川市など）は、入口ページに
         # リンクが 1 本も無く中身が frame の中にある。frame は本文の一部
@@ -378,6 +458,9 @@ def main() -> int:
         max_pages=page_limit,
         max_depth=args.max_depth,
         walk=catalog_walk,
+        rule=(second_source_rules if second_sources.is_enabled() else gikai_pdf_sites).site_rule(
+            str(target.get("code") or "")
+        ),
     )
     if args.max_meetings > 0:
         meeting_items = meeting_items[: args.max_meetings]

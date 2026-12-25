@@ -45,11 +45,15 @@ LIST_GOTO_RETRY_WAITS_SECONDS = (5.0, 20.0)
 LIST_GOTO_RETRY_MIN_TIMEOUT_MS = 30_000
 # やり直しても開けなかったページがこの数続いたら、取得元が落ちているとみる。
 LIST_GOTO_RETRY_GIVE_UP_AFTER = 3
+# 時間切れのあと、長い待ち時間なら開けたページがこの数になったら、その取得元は遅いとみて
+# 初めから長く待つ。新城市は 1 頁に 11 秒ほどかかり、どの頁も 10 秒で切って開き直していた。
+LIST_GOTO_SLOW_PAGES = 2
 # 一覧を読む途中でページが移ったとき、開き直して読み直す回数。
 LIST_READ_NAVIGATION_RETRIES = 2
 # 開けなかった会議一覧は、ほかを見終えてからこの間を置いてもう一度だけ開く。
 LIST_DEFERRED_RETRY_WAIT_SECONDS = 60.0
 _consecutive_exhausted_gotos = 0
+_slow_list_pages = 0
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
@@ -350,6 +354,9 @@ def meeting_name_from_document_title(title: str) -> str:
     """
     normalized = normalize_space(title)
     match = re.match(r"^(.*?[）)])", normalized)
+    if match and "会" not in match.group(1):
+        # 「令和８年第５回（９月）定例会（第10日目）　名簿」。最初の括弧は月で、会議名はその後ろにある。
+        match = re.match(r"^(.*?会.*?[）)])", normalized) or match
     if match:
         return normalize_space(match.group(1))
     for suffix in ("議事日程・名簿", "議事日程", "本文", "名簿", "署名", "一般質問", "〔資料〕", "資料"):
@@ -363,10 +370,13 @@ def meeting_name_from_document_title(title: str) -> str:
 #   「平成30年第2回総務委員会」      →「総務委員会」
 # これを落とさないと会議ごとに別々の種別になり、種別での絞り込みができない。
 MEETING_GROUP_TRIM_PATTERNS = (
+    # 「長崎市：令和８年議会運営委員会」のように、頭に自治体名を付ける取得元がある。
+    re.compile(r"^[^：:（(\s]{1,8}[都道府県市区町村][：:]\s*"),
     re.compile(r"^(明治|大正|昭和|平成|令和)\s*[元\d０-９]+\s*年度?\s*"),
-    re.compile(r"^第\s*[\d０-９]+\s*回\s*"),
+    re.compile(r"^第\s*[\d０-９]+\s*回\s*(?:[（(]\s*[\d０-９]+\s*月\s*[）)])?\s*"),
     re.compile(r"[（(]\s*第?\s*[\d０-９]+\s*(?:号|回|日目|日)\s*[)）]\s*$"),
     re.compile(r"[\[［][^\]］]*[\]］]\s*$"),
+    re.compile(r"[\d０-９]+\s*日目\s*$"),
     re.compile(r"\s*(?:目次|会期日程|提出議案一覧表|議事日程・名簿|議事日程|本文|名簿|署名)\s*$"),
 )
 
@@ -1754,7 +1764,10 @@ def goto_list_page(page, list_url: str, timeout_ms: int, *, deadline: float | No
     取得元が 5xx・429 を返したときも同じようにやり直す。dbsr は 170 自治体が
     同じサーバーに乗っていて、中身の無いページが続けて返ることがある（広島県）。
     """
-    global _consecutive_exhausted_gotos
+    global _consecutive_exhausted_gotos, _slow_list_pages
+    if _slow_list_pages >= LIST_GOTO_SLOW_PAGES:
+        timeout_ms = max(timeout_ms, LIST_GOTO_RETRY_MIN_TIMEOUT_MS)
+    timed_out = False
     waits = () if _consecutive_exhausted_gotos >= LIST_GOTO_RETRY_GIVE_UP_AFTER else LIST_GOTO_RETRY_WAITS_SECONDS
     attempt_timeout_ms = timeout_ms
     for wait in waits:
@@ -1764,11 +1777,13 @@ def goto_list_page(page, list_url: str, timeout_ms: int, *, deadline: float | No
             if not is_transient_goto_error(exc):
                 raise
             print(f"[INFO] 会議一覧を開き直します: {list_url} ({str(exc).splitlines()[0]})", flush=True)
+            timed_out = timed_out or isinstance(exc, PlaywrightTimeoutError)
             time.sleep(wait)
             ensure_discovery_time(deadline, list_url)
             attempt_timeout_ms = max(timeout_ms, LIST_GOTO_RETRY_MIN_TIMEOUT_MS)
         else:
             _consecutive_exhausted_gotos = 0
+            _slow_list_pages += timed_out
             return
     try:
         open_list_url(page, list_url, attempt_timeout_ms)
@@ -1777,6 +1792,7 @@ def goto_list_page(page, list_url: str, timeout_ms: int, *, deadline: float | No
             _consecutive_exhausted_gotos += 1
         raise
     _consecutive_exhausted_gotos = 0
+    _slow_list_pages += timed_out
 
 
 def is_navigation_during_read(exc: BaseException) -> bool:
@@ -1791,6 +1807,7 @@ def collect_list_page_documents(
     *,
     known_urls: set[str] | None = None,
     stop_after_known_page: bool = False,
+    known_ids: set[str] | None = None,
     deadline: float | None = None,
 ) -> list[DocumentRow]:
     # 読み込みが済んだあとで、取得元がもう一度ページを移すことがある（広島県）。
@@ -1810,6 +1827,7 @@ def collect_list_page_documents(
                 deadline,
                 known_urls=known_urls,
                 stop_after_known_page=stop_after_known_page,
+                known_ids=known_ids,
             )
         except PlaywrightError as exc:
             if not is_navigation_during_read(exc) or attempt >= LIST_READ_NAVIGATION_RETRIES:
@@ -1881,6 +1899,48 @@ LIST_WALK_ROWS: dict[str, list[DocumentRow]] = {}
 # LIST_WALK_RESUME（前回までの位置）とは混ぜない。混ぜると、前回の位置が今回より
 # 先にあるとき、今回読めていない間のページを飛ばす。
 LIST_WALK_RETRY_FROM: dict[str, tuple[int, list[DocumentRow]]] = {}
+# 今回、終わりまで歩いた一覧と、次の回に歩き始めるページ。位置を残したままにすると、
+# 次の回が最後のページから始まり、先頭に載る新しい会議録を二度と見ない（2026-12-25）。
+LIST_WALK_COMPLETED: dict[str, int] = {}
+# 歩き終えたことがある一覧の印。位置と同じ記録に、この頭を付けて入れる。値はページ数。
+LIST_WALK_DONE_PREFIX = "done:"
+# 印ができる前の記録は、前回の収録が complete なら歩き終えたとみなす（main で決める）。
+LIST_WALK_PREVIOUS_COMPLETE = False
+# 歩き終えたことがある長い一覧は、知っている会議ばかりのページが続き、しかもこの日数より
+# 前まで来たら終える。委員会の記録は開催から何か月も遅れて載るので、最初の
+# 「全部知っているページ」では止めない。
+LIST_FULL_REWALK_PAGES = 60
+LIST_SETTLED_AFTER_DAYS = 730
+
+
+def document_identity(url: str) -> str:
+    """文書の番号。番号を持たない URL なら、開くたびに変わる部分を落とした URL。"""
+    return query_value(url, "Id") or query_value(url, "DocumentID") or url_identity(url)
+
+
+def next_start_page(list_url: str, final_page: int) -> int:
+    """歩き終えた一覧を、次の回にどのページから見るか。
+
+    新しい順の一覧は先頭から。古い順の長い一覧（仙台市は 3,897 ページ）は終わりの手前から
+    でよいが、遅れて載る記録があるので 1 割戻る。
+    """
+    if final_page > LIST_FULL_REWALK_PAGES and query_value(list_url, "ListOrder").lower() == "asc":
+        return max(1, int(final_page * 0.9))
+    return 1
+
+
+def is_settled_page(page_rows: list[DocumentRow], known_ids: set[str]) -> bool:
+    """もう変わらないとみてよいページか。知っている会議だけで、十分に前の日付。"""
+    if not page_rows or not known_ids:
+        return False
+    border = (datetime.date.today() - datetime.timedelta(days=LIST_SETTLED_AFTER_DAYS)).isoformat()
+    if max(row.held_on for row in page_rows) >= border:
+        return False
+    # 会議として控えているのは本文の行だけなので、名簿などの行では比べない。
+    bodies = [row for row in page_rows if "本文" in normalize_space(row.title)] or [
+        row for row in page_rows if NON_BODY_TITLE_RE.search(normalize_space(row.title)) is None
+    ]
+    return all(document_identity(row.url) in known_ids for row in bodies)
 
 
 def save_list_walk_checkpoint() -> None:
@@ -1896,6 +1956,9 @@ def save_list_walk_checkpoint() -> None:
     progress = dict(LIST_WALK_RESUME)
     for key, reached in LIST_WALK_REACHED.items():
         progress[key] = max(progress.get(key, 0), reached)
+    for key, start in LIST_WALK_COMPLETED.items():
+        progress[LIST_WALK_DONE_PREFIX + key] = max(LIST_WALK_REACHED.get(key, 0), 2)
+        progress[key] = start
     try:
         gijiroku_storage.save_list_walk_rows(LIST_WALK_PROGRESS_DIR, walks)
         gijiroku_storage.save_list_walk_progress(LIST_WALK_PROGRESS_DIR, progress)
@@ -2016,6 +2079,7 @@ def collect_document_rows_from_open_list(
     *,
     known_urls: set[str] | None = None,
     stop_after_known_page: bool = False,
+    known_ids: set[str] | None = None,
 ) -> list[DocumentRow]:
     """いま開いている一覧を、ページ送りの終わりまで読む。"""
     collected: list[DocumentRow] = []
@@ -2037,6 +2101,13 @@ def collect_document_rows_from_open_list(
     LIST_WALK_ROWS[walk_key] = collected
     first_page_url = page.url
     abandoned_before = len(ABANDONED_LIST_PAGES)
+    timed_out_before = len(LIST_WALK_TIMED_OUT)
+    done_key = LIST_WALK_DONE_PREFIX + walk_key
+    if LIST_WALK_PREVIOUS_COMPLETE and done_key not in LIST_WALK_RESUME and LIST_WALK_RESUME.get(walk_key, 0) > 1:
+        # 印ができる前の記録。最後のページが残っているだけなので、歩き直しの始まりに替える。
+        LIST_WALK_RESUME[done_key] = LIST_WALK_RESUME[walk_key]
+        LIST_WALK_RESUME[walk_key] = next_start_page(first_page_url, LIST_WALK_RESUME[walk_key])
+    walked_before = done_key in LIST_WALK_RESUME
     resume_page, cached_rows = LIST_WALK_RETRY_FROM.pop(walk_key, None) or (
         LIST_WALK_RESUME.get(walk_key, 0),
         LIST_WALK_CACHED_ROWS.get(walk_key, []),
@@ -2145,6 +2216,11 @@ def collect_document_rows_from_open_list(
 
         if stop_after_known_page and page_is_known:
             break
+        if walked_before and final_page > LIST_FULL_REWALK_PAGES and is_settled_page(page_rows, known_ids or set()):
+            # 残りは前に歩いた。今回の結果だけで一覧を上書きしない印を付けて終える。
+            print(f"[INFO] 前に歩いた所まで来ました（{page_number}/{final_page} ページ目）", flush=True)
+            LIST_WALK_RESUMED.append(walk_key)
+            break
 
         # ページ送りを nav で囲む取得元と ul のまま置く取得元がある
         # （宮崎市など）。クラス名は共通なのでタグ名は指定しない。
@@ -2212,6 +2288,8 @@ def collect_document_rows_from_open_list(
 
     if len(ABANDONED_LIST_PAGES) > abandoned_before:
         LIST_WALK_RETRY_FROM[walk_key] = (page_number, list(collected))
+    elif len(LIST_WALK_TIMED_OUT) == timed_out_before:
+        LIST_WALK_COMPLETED[walk_key] = next_start_page(first_page_url, max(page_number, final_page))
     return collected
 
 
@@ -2410,6 +2488,159 @@ def title_from_heading_or_filename(page_html: str, fallback: str) -> str:
     return fallback
 
 
+# 本文ではない文書。会議にまとめたとき、これだけの組は会議録ではない。題は足りなかった
+# 48 自治体の全期間の一覧から集めた（「協議事項・名簿」「議決等結果一覧」「〔請願文書表〕」など）。
+NON_BODY_TITLE_RE = re.compile(
+    r"(?:名簿|日程表?|次第|目次|索引|資料|附録|付録|告示等?|結果|結果一覧|一覧表?|事項|事項書|一般質問表|表紙"
+    r"|出席者|議題|付議事件|審査順序|意見書案|決議案|議案|正誤表|会期表|付託表|文書表|取り下げ願|報告書等?|署名)"
+    r"\s*[〕］\]）)]*\s*$"
+)
+# 「検索条件に 2,204 文書」「文書 5,664 件」「1,503 件中 1 - 10 件目」。書き方は取得元ごとに違う。
+_FOUND_DOCUMENTS_RE = re.compile(r"([0-9][0-9,]*)\s*(?:文書|件(?!目))")
+
+
+def whole_period_list_url(base_url: str) -> str:
+    """会議種別を絞らない、全期間の一覧。"""
+    query = urlencode(
+        [
+            ("Template", "list"),
+            ("QueryType", "New"),
+            ("TermStart", WIDENED_PERIOD_START),
+            ("TermEnd", datetime.date(datetime.date.today().year, 12, 31).isoformat()),
+        ]
+    )
+    return canonicalize_template_url(urljoin(dbsr_index_root(base_url), f"100000?{query}"))
+
+
+def covers_whole_period(list_url: str) -> bool:
+    """会議種別も期間も絞らない一覧か。"""
+    pairs = {key.lower(): value for key, value in cleaned_query_pairs(list_url)}
+    if pairs.get("template", "").lower() != "list":
+        return False
+    if any(value and key not in {"template", "querytype", "listorder", "termstart", "termend", "page"} for key, value in pairs.items()):
+        return False
+    start, end = pairs.get("termstart", ""), pairs.get("termend", "")
+    return (not start or start <= "1990-12-31") and (not end or end[:4] >= str(datetime.date.today().year))
+
+
+def whole_period_document_count(page, first_rows: list[DocumentRow]) -> int:
+    """いま開いている全期間の一覧に、少なくとも何文書あるか。分からなければ 0。"""
+    try:
+        text = page.inner_text("body", timeout=2_000) or ""
+    except Exception:
+        text = ""
+    counts = [int(value.replace(",", "")) for value in _FOUND_DOCUMENTS_RE.findall(text)]
+    if counts and max(counts) >= len(first_rows):
+        return max(counts)
+    # 件数を出さない取得元は、「最後」のリンクの番号から数える（最後のページに 1 件以上はある）。
+    # 「最後」が無いと、見えている番号はこの先の数ページ分だけなので、何件あるか分からない。
+    try:
+        links = page.locator(".pagination a, .pagination button")
+        for index in range(links.count()):
+            link = links.nth(index)
+            if "最後" not in safe_inner_text(link):
+                continue
+            number = _PAGE_PARAM_RE.search(safe_href(link) or "")
+            value = number.group(1) if number else (link.get_attribute("value") or "")
+            if value.isdigit():
+                return (int(value) - 1) * len(first_rows) + 1
+        return 0 if links.count() else len(first_rows)
+    except Exception:
+        return 0
+
+
+def is_committee_group(meeting_group: str | None) -> bool:
+    return re.search(r"委員会|協議会|分科会|審査会|連合会|代表者会議|世話人会|懇談会", str(meeting_group or "")) is not None
+
+
+def meetings_missing_from_lists(
+    page,
+    base_url: str,
+    timeout_ms: int,
+    discovery_timeout_seconds: int,
+    walked_ids: set[str],
+    walked_items: list[MeetingItem],
+    previous_items: list[MeetingItem],
+    coverage_report: dict | None = None,
+) -> list[MeetingItem]:
+    """年度別などの一覧に載らない会議を、全期間の一覧から拾う。
+
+    年度別一覧が本会議だけ・最近の年だけの取得元があり、そこを歩き終えると「全部集めた」に
+    なっていた。京都府は 20,891 文書のうち本会議の 968 件、長崎市は 5,664 文書のうち 838 件
+    しか取れていなかった（2026-12-25、172 自治体のうち約 40）。取得元が申告する総数と比べ、
+    足りているなら歩かない。
+    """
+    list_url = whole_period_list_url(base_url)
+    try:
+        goto_list_page(page, list_url, timeout_ms)
+        try:
+            page.wait_for_load_state("networkidle", timeout=3_000)
+        except Exception:
+            pass
+        first_rows = extract_document_rows_from_page(page)
+    except Exception as exc:
+        print(f"[WARN] 全期間の一覧を開けませんでした: {exc}", flush=True)
+        return []
+    if not first_rows:
+        print("[INFO] 全期間の一覧が無い取得元です", flush=True)
+        return []
+    found = whole_period_document_count(page, first_rows)
+    if coverage_report is not None:
+        coverage_report["whole_period_documents"] = found
+    # 続きから歩いた一覧があると、今回見た行だけでは足りているか決められない。前に控えた会議も数える。
+    known_ids = set(walked_ids)
+    if LIST_WALK_RESUMED:
+        known_ids.update(document_identity(url) for item in previous_items for url in item.doc_urls or [])
+    elif found and len(walked_ids) >= found:
+        print(f"[INFO] 全期間の一覧と突き合わせました: {found} 文書、足りています", flush=True)
+        return []
+    print(f"[INFO] 全期間の一覧は {found or '何件か分からない'} 文書、見つけた一覧は {len(walked_ids)} 文書です。残りを探します", flush=True)
+    previous_ids = {document_identity(url) for item in previous_items for url in item.doc_urls or []}
+    try:
+        rows = collect_document_rows_from_open_list(
+            page, timeout_ms, discovery_deadline(discovery_timeout_seconds), known_ids=known_ids | previous_ids
+        )
+    except Exception as exc:
+        ABANDONED_LIST_PAGES.append(f"全期間の一覧を読めなかった({str(exc)[:80]}): {list_url}")
+        return []
+
+    if coverage_report is not None:
+        coverage_report["whole_period_documents"] = max(found, len(rows))
+    titles = {document_identity(row.url): normalize_space(row.title) for row in rows}
+    covered_days: set[tuple[str, bool]] = set()
+    if walked_ids and not walked_ids & set(titles):
+        # 年度別の側に文書番号が無い取得元（富山県は「その日の本会議」という形のリンク）。
+        # 番号では比べられないので、開催日と、本会議か委員会かで比べる。
+        covered_days = {(str(item.held_on or ""), is_committee_group(item.meeting_group)) for item in walked_items}
+    meetings: dict[tuple[str, str, str], MeetingItem] = {}
+    for group in build_full_period_day_groups(list_url, rows):
+        if (str(group.held_on or ""), is_committee_group(group.meeting_group)) in covered_days:
+            continue
+        doc_urls = [url for url in group.doc_urls if document_identity(url) not in known_ids]
+        doc_urls = [url for url in doc_urls if NON_BODY_TITLE_RE.search(titles.get(document_identity(url), "")) is None]
+        if not doc_urls:
+            continue
+        key = (group.year_label, group.meeting_group, group.title)
+        if key in meetings:
+            # 同じ日の同じ委員会（第１号・第２号など）。1 つの会議にまとめる。
+            meetings[key].doc_urls = [*(meetings[key].doc_urls or []), *doc_urls]
+            continue
+        meetings[key] = MeetingItem(
+            title=group.title,
+            url=doc_urls[0],
+            year_label=group.year_label,
+            meeting_group=group.meeting_group,
+            list_url=group.list_url,
+            held_on=group.held_on,
+            doc_urls=doc_urls,
+            doc_kind="minutes",
+        )
+    if coverage_report is not None:
+        coverage_report["whole_period_added"] = len(meetings)
+    print(f"[INFO] ほかの一覧に載っていない会議 {len(meetings)} 件を足します", flush=True)
+    return list(meetings.values())
+
+
 def discover_meeting_items(
     page,
     target: dict,
@@ -2442,6 +2673,8 @@ def discover_meeting_items(
 
     meetings: list[MeetingItem] = []
     seen_titles: set[tuple[str, str, str]] = set()
+    walked_ids: set[str] = set()
+    previous_ids = {document_identity(url) for item in previous_items or [] for url in item.doc_urls or []}
     known_urls_by_list_url = previous_doc_urls_by_list_url(previous_items or []) if quick_update else {}
 
     # 開けなかった一覧は、ほかを見終えてから間を置いてもう一度だけ開く。取得元が
@@ -2486,6 +2719,7 @@ def discover_meeting_items(
                     timeout_ms,
                     known_urls=known_urls_by_list_url.get(list_url),
                     stop_after_known_page=quick_update,
+                    known_ids=previous_ids,
                     deadline=deadline,
                 )
         except Exception as exc:
@@ -2520,6 +2754,7 @@ def discover_meeting_items(
                 seen_row_urls = {row.url for row in first_rows}
                 rows = first_rows + [row for row in rows if row.url not in seen_row_urls]
 
+        walked_ids.update(document_identity(row.url) for row in rows)
         if discovery_source == DISCOVERY_SOURCE_FULL_PERIOD:
             # 全期間の一覧は会議種別も年度も混ざるので、表題から会議名を、
             # 開催日から年ラベルを組み直す。
@@ -2575,6 +2810,22 @@ def discover_meeting_items(
                 if coverage_report is not None:
                     coverage_report["limit_reached"] = True
                 return meetings
+
+    walked_all = not (
+        ABANDONED_LIST_PAGES
+        or LIST_WALK_TIMED_OUT
+        or (coverage_report is not None and coverage_report.get("failed_list_page_count"))
+    )
+    if walked_all and not quick_update and not any(covers_whole_period(list_page.url) for list_page in list_pages):
+        for item in meetings_missing_from_lists(
+            page, base_url, timeout_ms, discovery_timeout_seconds, walked_ids, list(meetings), previous_items or [], coverage_report
+        ):
+            key = (item.year_label, str(item.meeting_group or ""), item.title)
+            if key in seen_titles:
+                # 同じ日の同じ名前の会議がもうある。上書きも取りこぼしもしないよう、別の名前で残す。
+                item.meeting_group = f"{item.meeting_group}（追加）"
+            seen_titles.add(key)
+            meetings.append(item)
 
     if previous_items and (
         quick_update or LIST_WALK_RESUMED or LIST_WALK_TIMED_OUT or ABANDONED_LIST_PAGES
@@ -2925,8 +3176,9 @@ def main() -> int:
         LIST_WALK_RETRY_FROM.clear()
         for key, rows in gijiroku_storage.load_list_walk_rows(state_path.parent).items():
             LIST_WALK_CACHED_ROWS[key] = [DocumentRow(**row) for row in rows]
-        global LIST_WALK_PROGRESS_DIR
+        global LIST_WALK_PROGRESS_DIR, LIST_WALK_PREVIOUS_COMPLETE
         LIST_WALK_PROGRESS_DIR = state_path.parent
+        LIST_WALK_PREVIOUS_COMPLETE = previous_source_state == "complete"
         meeting_items = discover_meeting_items(
             page,
             target,
@@ -2982,6 +3234,9 @@ def main() -> int:
             "timed_out_list_pages": LIST_WALK_TIMED_OUT[:20],
             "list_walk_pages": dict(sorted(LIST_WALK_REACHED.items())[:20]),
             "discovery_source": discovery_source,
+            # 会議種別も期間も絞らない一覧の文書数と、そこからだけ見つかった会議の数。
+            "whole_period_documents": int(coverage_report.get("whole_period_documents") or 0),
+            "whole_period_added": int(coverage_report.get("whole_period_added") or 0),
             "limit": max(0, int(args.max_meetings)),
             "updated_at": now_ts(),
         }

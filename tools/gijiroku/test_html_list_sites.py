@@ -1,4 +1,7 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from tools.gijiroku.scrapers import html_list_sites
 
@@ -405,6 +408,517 @@ class VoicetechnoTest(unittest.TestCase):
         # 種別で時間切れになる。どちらも数えて残す。
         self.assertEqual(items, [])
         self.assertEqual(walk["missed_pages"], 2)
+
+
+TONAMI = "https://info.city.tonami.lg.jp/"
+
+
+def tonami_post(body: str) -> str:
+    return (
+        '<h1 class="entry-title">題名</h1><div class="article-content" style="">\n'
+        + body
+        + '\n</div><!-- .entry-content --><footer>投稿日: 2025年8月25日</footer>'
+    )
+
+
+class TonamiKaigirokuTest(unittest.TestCase):
+    """砺波市。1 日の会議が「議事日程・名簿」と「本文」の 2 つの記事に分かれている。"""
+
+    def setUp(self) -> None:
+        pages = {
+            # 今年の会議は入口にだけ、去年までの会議はライブラリにだけ並ぶ。
+            TONAMI: (
+                '<a href="/134-2/">会議録ライブラリ</a><a href="/909-2/">使い方の説明</a>'
+                '<a href="/8021-2/">８月定例会</a><a href="/134-2/">これより過去の会議録一覧</a>'
+            ),
+            TONAMI + "134-2/": '<a href="/909-2/">使い方の説明</a><a href="/8003-2/">６月定例会</a>',
+            TONAMI + "8021-2/": (
+                "<title>【本会議】令和７年８月定例会一覧 | 砺波市議会会議録</title>"
+                '<a href="/8027/">令和７年８月 本会議 定例会　目次</a>'
+                '<a href="/8028/">令和７年８月 本会議 定例会（第１号） 議事日程・名簿</a>'
+                '<a href="/8029/">令和７年８月 本会議 定例会（第１号）　本文</a>'
+            ),
+            # 同じ会期に 2 回開いた委員会は、題名が同じ。
+            TONAMI + "8003-2/": (
+                "<title>【常任委員会】令和７年６月定例会一覧 | 砺波市議会会議録</title>"
+                '<a href="/8013/">令和７年６月 文教民生病院常任委員会 定例会 議事日程・名簿</a>'
+                '<a href="/8014/">令和７年６月 文教民生病院常任委員会 定例会 本文</a>'
+                '<a href="/8017/">令和７年６月 文教民生病院常任委員会 定例会 議事日程・名簿</a>'
+                '<a href="/8018/">令和７年６月 文教民生病院常任委員会 定例会 本文</a>'
+            ),
+            TONAMI + "8028/": tonami_post("１．開議及び閉議の日時<br />８月２５日　　午前１０時０５分　　開会"),
+            TONAMI + "8029/": tonami_post("<p>○議長（有若　隆君）　ただいまの出席議員は１５名であります。</p>"),
+        }
+
+        def fetch(_session, url, **_kwargs):
+            if url not in pages:
+                raise RuntimeError(f"404: {url}")
+            return pages[url]
+
+        for target, name, value in (
+            (html_list_sites, "fetch", fetch),
+            (html_list_sites.time, "sleep", lambda _seconds: None),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.adapter = html_list_sites.TonamiKaigiroku()
+        self.walk: dict = {}
+        self.items = self.adapter.discover(None, TONAMI, 1_000, self.walk)
+
+    def test_one_meeting_per_body_article(self) -> None:
+        self.assertEqual(
+            [(item.title, item.year_label, item.meeting_group) for item in self.items],
+            [
+                ("令和７年８月 本会議 定例会（第１号）", "令和7年", "本会議"),
+                ("令和７年６月 文教民生病院常任委員会 定例会", "令和7年", "常任委員会"),
+                ("令和７年６月 文教民生病院常任委員会 定例会", "令和7年", "常任委員会"),
+            ],
+        )
+        self.assertEqual(self.walk["missed_pages"], 0)
+
+    def test_an_entry_without_the_library_is_reported(self) -> None:
+        walk: dict = {}
+        with mock.patch.object(html_list_sites, "fetch", lambda *_args, **_kwargs: "<html></html>"):
+            html_list_sites.TonamiKaigiroku().discover(None, TONAMI, 1_000, walk)
+
+        self.assertEqual(walk["missed_pages"], 1)
+
+    def test_the_roster_is_the_one_just_before_the_body(self) -> None:
+        self.assertEqual(
+            [self.adapter.rosters[item.url] for item in self.items],
+            [TONAMI + "8028/", TONAMI + "8013/", TONAMI + "8017/"],
+        )
+
+    def test_the_date_comes_from_the_roster(self) -> None:
+        item = self.items[0]
+        text = html_list_sites.build_meeting_text(item, self.adapter.fetch_text(None, item, 1_000))
+
+        self.assertIn("Held-On: 2025-08-25", text)
+        self.assertLess(text.index("開議及び閉議の日時"), text.index("ただいまの出席議員"))
+        self.assertNotIn("投稿日", text)
+
+
+YAWATAHAMA = "https://www.city.yawatahama.ehime.jp/gikai/2022111000029/"
+YAWATAHAMA_OLD = "https://www.city.yawatahama.ehime.jp/gikai/2016111600051/"
+
+
+class YawatahamaGikaiTest(unittest.TestCase):
+    """八幡浜市。会期 1 つが表の 1 行で、開いた日が会議録の頁へのリンクになっている。"""
+
+    ENTRY = (
+        "<table><tr><td>令和8年</td><td>12月</td><td></td><td><a href='file_contents/nittei.pdf'>日程</a></td>"
+        "<td><a href='/gikai/2026112400017/'>議案</a></td><td></td></tr>"
+        "<tr><td>９月</td><td>&nbsp;</td><td></td><td><a href='/gikai/2026082500014/'>議案</a></td>"
+        "<td><a href='/gikai/2026112700025/'><span>9/1</span></a></td>"
+        "<td><a href='/gikai/2026112700063/'>9/18</a> <a href='/gikai/2026112700070'>10/9</a></td>"
+        "<td><a href='file_contents/sokuho.pdf'>9/9</a></td></tr>"
+        "<tr><td>4/21</td><td>臨時</td><td><a href='/gikai/2026052600011/'>4/21</a></td></tr>"
+        "<tr><td>31年</td><td>３月</td><td></td><td><a href='/gikai/2019052600011/'>2/26</a></td></tr></table>"
+        f"<a href='{YAWATAHAMA_OLD}'>平成21年8月28日～平成25年8月27日</a>"
+    )
+    OLD = "<table><tr><td>25</td><td>6月</td><td></td><td><a href='/gikai/2014092400677/'>6/4</a></td></tr></table>"
+
+    def _discover(self, pages: dict[str, str]):
+        def fetch(_session, url, **_kwargs):
+            if url not in pages:
+                raise RuntimeError(f"404: {url}")
+            return pages[url]
+
+        walk: dict = {}
+        with mock.patch.object(html_list_sites, "fetch", fetch), mock.patch.object(
+            html_list_sites.time, "sleep", lambda _seconds: None
+        ):
+            return html_list_sites.YawatahamaGikai().discover(None, YAWATAHAMA, 1_000, walk), walk
+
+    def test_each_day_is_one_meeting(self) -> None:
+        items, walk = self._discover({YAWATAHAMA: self.ENTRY, YAWATAHAMA_OLD: self.OLD})
+        self.assertEqual(
+            [(item.title, item.year_label, item.held_on, item.url.rsplit("/", 2)[1]) for item in items],
+            [
+                ("令和8年9月定例会（9月1日）", "令和8年", "2026-09-01", "2026112700025"),
+                ("令和8年9月定例会（9月18日）", "令和8年", "2026-09-18", "2026112700063"),
+                ("令和8年9月定例会（10月9日）", "令和8年", "2026-10-09", "2026112700070"),
+                ("令和8年4月臨時会（4月21日）", "令和8年", "2026-04-21", "2026052600011"),
+                ("平成31年3月定例会（2月26日）", "平成31年", "2019-02-26", "2019052600011"),
+                ("平成25年6月定例会（6月4日）", "平成25年", "2013-06-04", "2014092400677"),
+            ],
+        )
+        self.assertEqual(walk["missed_pages"], 0)
+
+    def test_lost_terms_are_reported(self) -> None:
+        _items, walk = self._discover({YAWATAHAMA: self.ENTRY})
+        self.assertEqual(walk["missed_pages"], 1)
+        _items, walk = self._discover({YAWATAHAMA: self.ENTRY.split("<a href='https")[0]})
+        self.assertEqual(walk["missed_pages"], 1)
+
+    def test_the_body_is_cut_at_the_contact_box(self) -> None:
+        page = (
+            '<nav>議会だより</nav><div class="text-beginning"><p>○議長（菊池　彰君）　お問い合わせの件ですが、開会いたします。</p></div>'
+            '<div class="inquiry"><h2>お問い合わせ</h2>議会事務局</div>'
+        )
+        item = html_list_sites.MeetingItem(title="x", url=YAWATAHAMA, year_label="令和8年")
+        with mock.patch.object(html_list_sites, "fetch", lambda *_args, **_kwargs: page):
+            text = html_list_sites.YawatahamaGikai().fetch_text(None, item, 1_000)
+        self.assertEqual(text, "○議長（菊池　彰君）　お問い合わせの件ですが、開会いたします。")
+        with mock.patch.object(html_list_sites, "fetch", lambda *_args, **_kwargs: "<p>メンテナンス</p>"):
+            with self.assertRaises(RuntimeError):
+                html_list_sites.YawatahamaGikai().fetch_text(None, item, 1_000)
+
+
+def discover_from(adapter, start: str, pages: dict[str, str]):
+    """pages にある頁だけが開けるものとして一覧を歩く。"""
+
+    def fetch(_session, url, **_kwargs):
+        if url not in pages:
+            raise RuntimeError(f"404: {url}")
+        return pages[url]
+
+    walk: dict = {}
+    with (
+        mock.patch.object(html_list_sites, "fetch", fetch),
+        mock.patch.object(html_list_sites.time, "sleep", lambda _seconds: None),
+    ):
+        return adapter.discover(None, start, 1_000, walk), walk
+
+
+class FrameKaigirokuTest(unittest.TestCase):
+    """小鹿野町・明和町。会議の頁がフレームで組まれ、題名と日ごとのリンクは目次の枠にある。"""
+
+    BASE = "https://www.town.ogano.lg.jp/menyu/gikai/sinkaigiroku/"
+
+    def test_days_come_from_the_contents_frame(self) -> None:
+        base = self.BASE
+        frameset = '<frameset><frame src="{0}-m.html" name="m"><frame src="{0}-1.html" name="main"></frameset>'
+        items, walk = discover_from(
+            html_list_sites.FrameKaigiroku(),
+            base + "index.html",
+            {
+                base + "index.html": (
+                    '<a href="r8-1.html">令和８年第１回定例会</a><a href="r8-2.html">令和８年第２回臨時会</a>'
+                    '<a href="annai.html">定例会の傍聴の案内</a><a href="https://example.test/x.html">臨時会</a>'
+                ),
+                base + "r8-1.html": frameset.format("r8-1"),
+                base + "r8-1-m.html": (
+                    "<title>令和８年第１回（３月）定例会会議録　目次</title>"
+                    '<a href="r8-1-1.html" target="main">第１日</a><a href="r8-1-6.html" target="main">第６日</a>'
+                    '<a href="r8-1-1.html#s1" target="main">１番　議員</a>'
+                ),
+                base + "r8-2.html": frameset.format("r8-2"),
+                base + "r8-2-m.html": "<title>令和８年第２回臨時会会議録</title>",
+                base + "annai.html": "<p>傍聴の案内</p>",
+            },
+        )
+        self.assertEqual(
+            [(item.title, item.year_label, item.url[len(base):]) for item in items],
+            [
+                ("令和８年第１回（３月）定例会会議録 第1日", "令和8年", "r8-1-1.html"),
+                ("令和８年第１回（３月）定例会会議録 第6日", "令和8年", "r8-1-6.html"),
+                ("令和８年第２回臨時会会議録", "令和8年", "r8-2-1.html"),
+            ],
+        )
+        self.assertEqual(walk["missed_pages"], 0)
+
+
+class KochiGijirokuTest(unittest.TestCase):
+    """高知県内の市町の「議会議事録」。年度の表 → 会期 → 文書と辿る。"""
+
+    def discover(self, host: str, documents: str, session: str = "令和８年 第448回市議会定例会&nbsp;（開会日：2026/09/04）"):
+        start = f"https://{host}/gijiroku/"
+        adapter = html_list_sites.KochiGijiroku()
+        items, walk = discover_from(
+            adapter,
+            start,
+            {
+                start: "<a href=\"#\" onClick=\"fncYearSet('令和', '8')\">令和８年度表示</a>",
+                start + "index.php?hdngo=%E4%BB%A4%E5%92%8C&hdnYear=8": f'<a href="./giji_kaisai.php?hdnID=138">{session}</a>',
+                start + "giji_kaisai.php?hdnID=138": documents,
+            },
+        )
+        self.assertEqual(walk["missed_pages"], 0)
+        return adapter, items
+
+    @staticmethod
+    def links(*labels: str) -> str:
+        return "".join(f'<a href="giji_dtl.php?hdnID={n}">{label}</a>' for n, label in enumerate(labels, start=1))
+
+    def test_a_day_is_joined_from_its_agenda_to_the_next(self) -> None:
+        adapter, items = self.discover(
+            "www.city.aki.kochi.jp",
+            self.links("平成23年12月19日 議事日程", "一般質問 １番", "平成23年12月20日 議事日程", "採決"),
+            session="平成23年第4回定例会",
+        )
+        self.assertEqual(
+            [(item.title, item.held_on) for item in items],
+            [
+                ("平成23年第4回定例会 平成23年12月19日", "2011-12-19"),
+                ("平成23年第4回定例会 平成23年12月20日", "2011-12-20"),
+            ],
+        )
+        self.assertEqual([url[-1] for url in adapter.parts[items[0].url]], ["1", "2"])
+
+    def test_nankoku_groups_the_questioners_by_day(self) -> None:
+        _adapter, items = self.discover(
+            "www.city.nankoku.lg.jp",
+            self.links("開会・提案理由の説明", "一般質問１日目 甲議員", "一般質問１日目 乙議員", "一般質問２日目 丙議員", "議案質疑", "採決"),
+        )
+        self.assertEqual(
+            [(item.title.split("定例会 ", 1)[1], item.held_on) for item in items],
+            [
+                ("開会・提案理由の説明", "2026-09-04"),
+                ("一般質問1日目", None),
+                ("一般質問2日目", None),
+                ("会議録(議案質疑・採決)", None),
+            ],
+        )
+
+    def test_only_the_minutes_are_taken_where_other_papers_are_listed(self) -> None:
+        _adapter, items = self.discover(
+            "www.city.susaki.lg.jp",
+            self.links("第496回9月定例会（議会日程）", "第496回9月定例会（本会議会議録）", "第496回9月定例会（委員会会議録）"),
+            session="第496回 9月定例会（開会日：2026/09/01）",
+        )
+        self.assertEqual(
+            [(item.title, item.year_label) for item in items],
+            [
+                ("令和8年 第496回 9月定例会 本会議会議録", "令和8年"),
+                ("令和8年 第496回 9月定例会 委員会会議録", "令和8年"),
+            ],
+        )
+        _adapter, items = self.discover("www.city.susaki.lg.jp", self.links("議案書", "一般質問通告書"), session="令和7年第1回定例会")
+        self.assertEqual(items, [])
+
+    def test_shimanto_reads_the_minutes_shelf_of_each_year(self) -> None:
+        """文書名に「会議録」が無い年も、会議録の区分から採る。議案書の区分は見ない。"""
+        start = "https://www.town.shimanto.lg.jp/gijiroku/"
+        terms = "".join(f"<a onClick=\"fncYearSet('{era}', '{year}')\">表示</a>" for era, year in (("令和", 8), ("平成", 28)))
+        detail = '<a href="/gijiroku/giji_dtl.php?hdnKatugi=130&hdnID={}">{}</a>'
+        items, walk = discover_from(
+            html_list_sites.KochiGijiroku(),
+            start,
+            {
+                start: terms + '<a href="./giji_kaisai.php?hdnID=9">令和8年第4回臨時会</a>',
+                start + "index.php?hdnKatugi=130&hdngo=%E4%BB%A4%E5%92%8C&hdnYear=8": detail.format(5273, "令和8年第4回臨時会10月26日"),
+                start + "index.php?hdnKatugi=130&hdngo=%E5%B9%B3%E6%88%90&hdnYear=28": (
+                    detail.format(2, "平成２８年第１回定例会（3/9）") + detail.format(3, "平成29年第1回臨時会（2/2）")
+                    + detail.format(4, "平成28年第1回定例会会議録(1)")
+                ),
+            },
+        )
+        self.assertEqual(
+            [(item.title, item.year_label, item.held_on) for item in items],
+            [
+                ("令和8年第4回臨時会10月26日 会議録", "令和8年", "2026-10-26"),
+                ("平成28年第1回定例会（3/9） 会議録", "平成28年", "2016-03-09"),
+                ("平成29年第1回臨時会（2/2） 会議録", "平成29年", "2017-02-02"),
+                ("平成28年第1回定例会会議録(1)", "平成28年", None),
+            ],
+        )
+        self.assertEqual(walk["missed_pages"], 0)
+
+    def test_a_term_written_only_as_a_month_belongs_to_the_next_calendar_year(self) -> None:
+        self.assertEqual(html_list_sites.KochiGijiroku.year_label("第365回 3月定例会", "平成", 17), "平成18年")
+        self.assertEqual(html_list_sites.KochiGijiroku.year_label("第363回 12月定例会", "平成", 17), "平成17年")
+
+    def test_a_scanned_attachment_waits_for_the_ocr_sweep(self) -> None:
+        url = "https://www.town.nakatosa.lg.jp/gijiroku/giji_dtl.php?hdnID=7"
+        page = '<h2>１日目</h2>○添付ファイル<a href="downfile.php?f=1">a.pdf</a><form name="form">'
+        item = html_list_sites.MeetingItem(title="x", url=url, year_label="平成20年")
+        with tempfile.TemporaryDirectory() as work:
+            adapter = html_list_sites.KochiGijiroku()
+            adapter.work_dir = Path(work)
+            with (
+                mock.patch.object(html_list_sites, "fetch", lambda *_args, **_kwargs: page),
+                mock.patch.object(html_list_sites.time, "sleep", lambda _seconds: None),
+                mock.patch("kami_city_pdf.request_pdf_bytes", return_value=b"%PDF-scan"),
+                mock.patch("kami_city_pdf.extract_document_text", return_value=""),
+                mock.patch("kami_city_pdf.ocr_pdf_when_enabled", return_value=("", "")),
+            ):
+                with self.assertRaises(html_list_sites.EmptyPdfText):
+                    adapter.fetch_text(None, item, 1_000)
+            # OCR の掃き取りが読む所に、PDF が置いてある。
+            self.assertEqual((Path(work) / "pdfs/scans/7-1.pdf").read_bytes(), b"%PDF-scan")
+
+
+class ZenbunKaigirokuTest(unittest.TestCase):
+    """1 日分の会議録が 1 枚の HTML になっている議会（和歌山県・江別市・清水町）。"""
+
+    def test_wakayama_takes_the_whole_day_and_the_committees(self) -> None:
+        host = "https://www.pref.wakayama.lg.jp"
+        items, walk = discover_from(
+            html_list_sites.ZenbunKaigiroku(),
+            host + "/gijiroku/d00203238.html",
+            {
+                host + "/gijiroku/d00203238.html": '<a href="/gijiroku/d1.html">2月定例会</a><a href="/gijiroku/d2.html">９月定例会</a>',
+                host + "/gijiroku2/test.html": '<a href="/gijiroku2/d3.html">12月定例会</a>',
+                host + "/gijiroku/d1.html": (
+                    "<title>令和8年２月 和歌山県議会定例会会議録 目次 | 和歌山県議会</title>"
+                    '<a href="/gijiroku/d11.html">◎第１号全文</a><a href="/gijiroku/d12.html">議員 甲</a>'
+                    '<a href="/gijiroku/d13.html">◎第２号全文</a>'
+                ),
+                # 平成21年9月の目次は、頁の題に会議の名前が無い。
+                host + "/gijiroku/d2.html": (
+                    "<title>和歌山県議会</title><p>平成21年9月 和歌山県議会定例会会議録</p>"
+                    '<a href="/gijiroku/d21.html">◎第１号全文</a>'
+                ),
+                host + "/gijiroku2/d3.html": (
+                    "<title>令和5年12月和歌山県議会定例会（委員会） | 和歌山県議会</title>"
+                    '<a href="/gijiroku2/d31.html">総務委員会</a>'
+                ),
+            },
+        )
+        self.assertEqual(
+            [(item.title, item.year_label) for item in items],
+            [
+                ("令和8年2月 和歌山県議会定例会会議録 第1号", "令和8年"),
+                ("令和8年2月 和歌山県議会定例会会議録 第2号", "令和8年"),
+                ("平成21年9月 和歌山県議会定例会会議録 第1号", "平成21年"),
+                ("令和5年12月和歌山県議会総務委員会会議記録", "令和5年"),
+            ],
+        )
+        self.assertEqual(walk["missed_pages"], 0)
+
+    def test_tottori_names_the_committee_and_the_day_it_met(self) -> None:
+        host = "https://www.pref.tottori.lg.jp"
+        items, _walk = discover_from(
+            html_list_sites.ZenbunKaigiroku(),
+            host + "/88112.htm",
+            {
+                host + "/88112.htm": (
+                    '<a href="https://www.pref.tottori.dbsr.jp/">本会議会議録(外部リンク)</a>'
+                    '<a href="/297060.htm">令和3年度委員会会議録・活動報告</a><a href="/88205.htm">平成18年度委員会会議録・活動報告</a>'
+                ),
+                host + "/297060.htm": (
+                    '<a href="/297060.htm">令和3年度委員会会議録・活動報告</a><a href="/297978.htm">総務教育常任委員会</a>'
+                ),
+                host + "/88205.htm": '<a href="/dd.aspx?menuid=88135">総務警察常任委員会</a>',
+                host + "/297978.htm": (
+                    "<title>令和3年度総務教育常任委員会議事録/とりネット/鳥取県公式サイト</title><h3>令和4年3月22日会議録</h3>"
+                    '<a href="/item/1307212.htm#itemid1307212">令和4年3月22日会議録（確定版）</a>'
+                    '<a href="/item/1.htm">令和4年1月25～26日・所管事項に係る県外調査</a>'
+                ),
+                host + "/dd.aspx?menuid=88135": (
+                    "<title>総務警察常任委員会会議録・活動報告/とりネット/鳥取県公式サイト</title><h3>平成19年3月6(火)</h3>"
+                    '<a href="/item/277954.htm">平成19年3月6(火)（開会中）</a>'
+                    '<a href="/item/277946.htm">平成18年10月16日（月）～18日(水)</a>'
+                ),
+            },
+        )
+        self.assertEqual(
+            [(item.title, item.year_label, item.held_on) for item in items],
+            [
+                ("令和4年総務教育常任委員会（3月22日）", "令和4年", "2022-03-22"),
+                ("平成19年総務警察常任委員会（3月6日）", "平成19年", "2007-03-06"),
+            ],
+        )
+
+    def test_a_link_that_names_the_meeting_is_enough(self) -> None:
+        def listed(url: str, page: str) -> list[tuple[str, str, str | None]]:
+            adapter = html_list_sites.ZenbunKaigiroku()
+            pages = dict.fromkeys(adapter.site(url).entries, "")
+            items, _walk = discover_from(adapter, url, {**pages, url: page})
+            return [(item.title, item.year_label, item.held_on) for item in items]
+
+        self.assertEqual(
+            listed(
+                "https://www.pref.gunma.jp/site/gikai/174362.html",
+                '<a href="/site/gikai/24837.html">総務企画常任委員会（企画部関係：平成29年度）平成29年3月13日（月曜日）</a>',
+            ),
+            [("平成29年総務企画常任委員会（企画部関係）（3月13日）", "平成29年", "2017-03-13")],
+        )
+        self.assertEqual(
+            listed(
+                "https://www.city.uda.lg.jp/site/gikai/list11-47.html",
+                '<a href="/site/gikai/1295.html">平成26年12月定例会(第5日目)議事録</a>',
+            ),
+            [("平成26年12月定例会(第5日目)", "平成26年", None)],
+        )
+        self.assertEqual(
+            listed(
+                "https://www.tomiya-city.miyagi.jp/shisei/shigikai/gijiroku/",
+                '<a href="/shisei/shigikai/gijiroku/2020/06/sigikai2020220.html">'
+                "令和２年第１回富谷市議会定例会（開催日：2月20日～3月13日）</a>",
+            ),
+            [("令和2年第1回富谷市議会定例会（2月20日～3月13日）", "令和2年", "2020-02-20")],
+        )
+
+    def test_dates_written_in_kanji_are_read(self) -> None:
+        read = html_list_sites.ZenbunKaigiroku.kanji_day
+        self.assertEqual(read("平成十四年九月十九日（木曜日）午前十時開議"), "2002-09-19")
+        self.assertEqual(read("平成元年三月二十日"), "1989-03-20")
+        self.assertIsNone(read("平成14年9月19日"))
+
+    def test_ebetsu_names_the_day_after_the_heading_and_joins_the_pages(self) -> None:
+        base = "https://www.city.ebetsu.hokkaido.jp/site/gijiroku1/"
+        body = '<div id="main_body">{}</div><div id="section_footer">{}</div>'
+        pages = {
+            base: f'<a href="{base}100.html">平成14年分の目次</a>',
+            base + "100.html": (
+                "<h2>&nbsp;第1回定例会</h2><ul><li><a href='/site/gijiroku1/101.html'>平成14年2月20日（初日）</a></li></ul>"
+                "<h2>&nbsp;第2回定例会</h2><ul><li><a href='/site/gijiroku1/102.html'>平成14年6月5日（一般質問）</a></li>"
+                "<li>平成14年6月6日（一般質問）</li></ul>"
+            ),
+            base + "102.html": body.format("○議長 開議いたします。", "") + "<a href='/site/gijiroku1/103.html'>次ページ</a>",
+            base + "103.html": body.format("○議長 散会いたします。", "") + "<a href='/site/gijiroku1/102.html'>前ページ</a>",
+        }
+        adapter = html_list_sites.ZenbunKaigiroku()
+        items, _walk = discover_from(adapter, base, pages)
+        self.assertEqual(
+            [(item.title, item.held_on) for item in items],
+            [
+                ("平成14年第1回定例会（2月20日・初日）", "2002-02-20"),
+                ("平成14年第2回定例会（6月5日・一般質問）", "2002-06-05"),
+            ],
+        )
+        with (
+            mock.patch.object(html_list_sites, "fetch", lambda _session, url, **_kwargs: pages[url]),
+            mock.patch.object(html_list_sites.time, "sleep", lambda _seconds: None),
+        ):
+            text = adapter.fetch_text(None, items[1], 1_000)
+        self.assertEqual(text, "○議長 開議いたします。\n\n○議長 散会いたします。")
+
+    def test_shimizu_uses_the_agenda_page_of_a_one_day_session_itself(self) -> None:
+        host = "https://www.town.shimizu.hokkaido.jp/gikai/"
+        body = '<div class="page-title"></div>{}<div class="inquiry-box"></div>'
+        items, walk = discover_from(
+            html_list_sites.ZenbunKaigiroku(),
+            host + "proceeding/",
+            {
+                host + "proceeding/": (
+                    '<a href="/gikai/proceeding/details/1.html">令和8年第8回清水町議会臨時会（11月27日） 議事日程表</a>'
+                    '<a href="/gikai/proceeding/details/2.html">令和8年第6回清水町議会定例会（9月3日～15日） 議事日程表</a>'
+                ),
+                host + "committee/": '<a href="/gikai/committee/27/">平成27年</a>',
+                host + "committee/27/": '<a href="/gikai/committee/details/3.html">議会運営委員会 会議録</a>',
+                host + "past/kaigiroku/index.html": "",
+                host + "past/kaigiroku2/index.html": "",
+                host + "proceeding/details/1.html": (
+                    "<title>令和8年第8回清水町議会臨時会（11月27日） 議事日程表 | 清水町議会</title>"
+                    + body.format("<p>○議長（甲）これより開会します。</p>")
+                ),
+                host + "proceeding/details/2.html": (
+                    "<title>令和8年第6回清水町議会定例会（9月3日～15日） 議事日程表 | 清水町議会</title>"
+                    + body.format(
+                        '<p>9月3日</p><a href="a.html">当日の全会議録へ</a><p>9月14日</p><a href="b.html">当日の全会議録へ</a>'
+                    )
+                ),
+                host + "committee/details/3.html": (
+                    "<title>議会運営委員会 会議録 | 清水町議会</title>"
+                    + body.format('<p>12月1日</p><a href="/file/c.pdf">会議録</a>')
+                ),
+            },
+        )
+        self.assertEqual(
+            [(item.title, item.held_on) for item in items],
+            [
+                ("令和8年第8回清水町議会臨時会（11月27日）", "2026-11-27"),
+                ("令和8年第6回清水町議会定例会（9月3日）", "2026-09-03"),
+                ("令和8年第6回清水町議会定例会（9月14日）", "2026-09-14"),
+                # 平成27年の委員会は、題に年が無い。棚の年を付ける。
+                ("平成27年 議会運営委員会 会議録（12月1日）", "2015-12-01"),
+            ],
+        )
+        self.assertEqual(walk["missed_pages"], 0)
 
 
 if __name__ == "__main__":

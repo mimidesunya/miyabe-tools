@@ -12,6 +12,11 @@
 表示上は件数がそろって見える。2026-09-06 の点検では登録 105 件のうち
 21 件がこの形で失効し、およそ 6,600 件が更新されないままだった。
 
+旧版が消えずに残っていることもある。そのときは 404 にならないので、
+古い版を読み続けても件数はそろい、気づけない。2026-12-25 の点検では 105 件の
+うち 58 件がこの形で、半年から 2 年古い版を読んでいた。だから消えたかどうかに
+かかわらず、毎回、自治体の頁が指す今の版を見る。
+
 登録簿 `data/municipalities/reiki_system_urls.tsv` は git 管理なので、
 巡回の途中で書き換えない。引き直した URL は
 `work/reiki/source_url_overrides.json` へ積み、次に対象を読むときに
@@ -162,6 +167,21 @@ def resolve_h_chosonkai_source_url(
         return ""
 
 
+def h_chosonkai_edition(source_url: str) -> tuple[int, int] | None:
+    """URL の中の（自治体番号, 版番号）。読めなければ None。"""
+    match = re.search(r"(?i)/data/(\d+)/(\d+)/", str(source_url or ""))
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def is_newer_edition(resolved_url: str, source_url: str) -> bool:
+    """引き直した先が、同じ自治体の新しい版かどうか。"""
+    resolved = h_chosonkai_edition(resolved_url)
+    current = h_chosonkai_edition(source_url)
+    if resolved is None or current is None:
+        return False
+    return resolved[0] == current[0] and resolved[1] > current[1]
+
+
 def resolve_source_url(
     name: str,
     source_url: str,
@@ -192,9 +212,15 @@ def record_override(code: str, previous_url: str, resolved_url: str) -> None:
         return
     path = reiki_targets.source_url_overrides_path()
     overrides = load_overrides()
+    replaces = str(previous_url or "").strip()
+    earlier = overrides.get(normalized_code)
+    if earlier and earlier.get("url") == replaces and earlier.get("replaces"):
+        # 上書き済みの URL をもう一度引き直した。突き合わせる相手は TSV の値なので、
+        # 途中の URL ではなく、最初に置き換えた TSV の値を引き継ぐ。
+        replaces = earlier["replaces"]
     overrides[normalized_code] = {
         "url": str(resolved_url).strip(),
-        "replaces": str(previous_url or "").strip(),
+        "replaces": replaces,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(path.suffix + ".tmp")
@@ -206,7 +232,7 @@ def record_override(code: str, previous_url: str, resolved_url: str) -> None:
 
 
 def ensure_source_url(target: dict, session: requests.Session | None = None) -> dict:
-    """取得元が消えていれば引き直し、差し替えた対象を返す。
+    """取得元が消えたか、新しい版が出ていれば引き直し、差し替えた対象を返す。
 
     版番号を URL に持つ取得元だけを見る。それ以外は通信しない。
     """
@@ -215,17 +241,18 @@ def ensure_source_url(target: dict, session: requests.Session | None = None) -> 
         return target
 
     requester = session or build_session()
-    if not source_url_is_dead(source_url, session=requester):
-        return target
-
     name = str(target.get("name", "")).strip()
     resolved_url = resolve_source_url(name, source_url, session=requester)
-    if resolved_url == "" or resolved_url == source_url:
-        print(
-            f"[WARN] {name} の取得元 URL が失効していますが、引き直せませんでした: {source_url}",
-            flush=True,
-        )
-        return target
+    if not is_newer_edition(resolved_url, source_url):
+        # 新しい版は見当たらない。今の URL が生きていれば、そのまま使う。
+        if not source_url_is_dead(source_url, session=requester):
+            return target
+        if resolved_url == "" or resolved_url == source_url:
+            print(
+                f"[WARN] {name} の取得元 URL が失効していますが、引き直せませんでした: {source_url}",
+                flush=True,
+            )
+            return target
     if source_url_is_dead(resolved_url, session=requester):
         print(
             f"[WARN] {name} の引き直した URL も開けません: {resolved_url}",
@@ -235,9 +262,7 @@ def ensure_source_url(target: dict, session: requests.Session | None = None) -> 
 
     record_override(str(target.get("code", "")), source_url, resolved_url)
     print(
-        f"[WARN] {name} の取得元 URL が失効していたので引き直しました: "
-        f"{source_url} -> {resolved_url} "
-        f"（reiki_system_urls.tsv も更新してください）",
+        f"[INFO] {name} の取得元 URL を今の版へ引き直しました: {source_url} -> {resolved_url}",
         flush=True,
     )
     slug = str(target.get("slug", "")).strip()

@@ -23,7 +23,7 @@ def api(tmp_path):
     # PHPの自治体名解決とクエリ前処理はキャッシュを書く。ソースを小さな一時配置へ
     # コピーし、既存config・work・background_tasksには触れない。
     for name in (
-        "app/api/search.php", "app/api/document.php", "lib/opensearch_search.php",
+        "app/api/search.php", "app/api/document.php", "lib/opensearch_search.php", "lib/reiki/source_manifest.php",
         "lib/japanese_search.php", "lib/municipalities.php", "lib/hyoka_display.php",
         "lib/python/japanese_search_tokenizer.py",
         "data/municipalities/municipality_master.tsv",

@@ -15,6 +15,7 @@ from tools.tasks.runner import process_group_popen_kwargs, terminate_process_gro
 from tools.tasks import status as batch_status
 from tools.tasks import generation_sweep_state
 from tools.tasks import index_outbox
+from tools.gijiroku import gijiroku_storage
 from tools.gijiroku import gijiroku_targets
 from tools.gijiroku import audit_minutes_registry
 from tools.reiki import reiki_targets
@@ -677,6 +678,16 @@ def sweep_pdf_ocr(limit: int = 0) -> dict[str, object]:
         return {"error": str(exc)}
 
 
+# 会議録の置き場が 2 か所に分かれている自治体の、2 つ目の置き場を見る（`data/municipalities/assembly_minutes_second_sources.tsv`）。
+@app.task(name="deploy.scraper_runtime.celery.tasks.sweep_second_sources")
+def sweep_second_sources() -> dict[str, object]:
+    try:
+        _run_command("minutes second sources", _python_command() + ["tools/tasks/second_sources_sweep.py"])
+    except Exception as exc:
+        return {"error": str(exc)}
+    return {"ok": True}
+
+
 # 取得元 URL が空の自治体を、少しずつ探索して埋める。
 #
 # 登録簿に URL が無い自治体は巡回のキューに載らない。載らないので、
@@ -888,7 +899,7 @@ def sweep_stale_parser_generation(limit: int = 0) -> dict[str, object]:
     if search_dir not in _sys.path:
         _sys.path.insert(0, search_dir)
     from opensearch_client import OpenSearchClient  # type: ignore
-    from parser_generation import PARSER_GENERATION  # type: ignore
+    from parser_generation import PARSER_GENERATIONS  # type: ignore
     import stale_generation  # type: ignore
 
     sweep_limit = int(limit or 0) or stale_generation.DEFAULT_SWEEP_LIMIT
@@ -941,7 +952,7 @@ def sweep_stale_parser_generation(limit: int = 0) -> dict[str, object]:
         try:
             # 0 件のまま変わらない自治体を後で外すので、少し多めに取る。
             stale = stale_generation.stale_slugs(
-                client, alias, doc_type, PARSER_GENERATION, limit=sweep_limit * 2
+                client, alias, doc_type, PARSER_GENERATIONS[doc_type], limit=sweep_limit * 2
             )
         except Exception as exc:
             # 索引が読めないのは掃き取り側の都合。次の周回でやり直す。
@@ -973,7 +984,7 @@ def sweep_stale_parser_generation(limit: int = 0) -> dict[str, object]:
     total = sum(len(items) for items in requeued.values())
     if total > 0:
         print(
-            f"[CELERY] 世代 {PARSER_GENERATION} より古い {total} 件を再索引に積みました: {requeued}",
+            f"[CELERY] 世代 {PARSER_GENERATIONS} より古い {total} 件を再索引に積みました: {requeued}",
             flush=True,
         )
     return {"ok": True, "task": "sweep_stale_parser_generation", "requeued": requeued}
@@ -1178,9 +1189,11 @@ def _declared_totals(kind: str, targets: list[dict[str, object]]) -> dict[str, i
             continue
         try:
             if kind == "gijiroku":
-                state_path = _Path(str(target["downloads_dir"])).parent / "scrape_state.json"
-                payload = _json.loads(state_path.read_text(encoding="utf-8"))
-                coverage = payload.get("source_coverage") or {}
+                # scrape_state.json は実行の頭で消えるので、取得中の自治体では母数が読めない。
+                work_dir = _Path(str(target["downloads_dir"])).parent
+                coverage = gijiroku_storage.load_source_coverage(
+                    work_dir, gijiroku_storage.load_state(work_dir / "scrape_state.json")
+                )
             else:
                 coverage_path = _Path(str(target["source_dir"])).parent / "source_coverage.json"
                 coverage = _json.loads(coverage_path.read_text(encoding="utf-8"))
@@ -1197,6 +1210,23 @@ def _declared_totals(kind: str, targets: list[dict[str, object]]) -> dict[str, i
 # 工程ごとの成功は既に記録している。足りないのは端から端までの答えで、
 # 「この自治体は公開検索に出ているか」を誰も見ていなかった。能代市は取得の
 # 失敗が記録され続けていたのに、何ヶ月も誰の目にも入らなかった。
+def _offered_meeting_types(targets: list[dict[str, object]]):
+    """自治体の、取得元の検索に並ぶ会議種別を返す関数。記録が無ければ None。"""
+    from pathlib import Path as _Path
+
+    work_dirs = {
+        str(target.get("slug") or ""): _Path(str(target["downloads_dir"])).parent
+        for target in targets
+        if target.get("downloads_dir")
+    }
+
+    def offered(slug: str) -> list[str] | None:
+        work_dir = work_dirs.get(slug)
+        return gijiroku_storage.load_offered_meeting_types(work_dir) if work_dir else None
+
+    return offered
+
+
 def _slug_medians(client, alias: str, field: str) -> dict[str, int]:
     """自治体ごとの中央値を返す。"""
     response = client.request(
@@ -1659,10 +1689,51 @@ def write_coverage_ledger() -> dict[str, object]:
             section["stale_rows"] = coverage_ledger.stale_rows(
                 newest_by_slug,
                 today=_today_text(),
+                days=coverage_ledger.stale_days(kind),
                 dated_by_slug=dated_by_slug,
                 totals_by_slug=counts_by_slug,
             )
             section["stale"] = len(section["stale_rows"])
+            if kind == "gijiroku":
+                # 取得元は委員会があると言っているのに、1 件も公開していない自治体。
+                committee_by_slug = _slug_counts(
+                    client,
+                    alias,
+                    {
+                        "bool": {
+                            "should": [
+                                {"match_phrase": {field: word}}
+                                for field in ("meeting_name", "title")
+                                for word in ("委員会", "協議会", "分科会", "審査会")
+                            ]
+                            + [
+                                # 「総務」「文教厚生」のように、委員会と書かずに並べる取得元がある（新潟市・高崎市）。
+                                # 本会議の言い回しを含まない会議名も、本会議以外の会議があるしるしとみる。
+                                {
+                                    "bool": {
+                                        "filter": [{"exists": {"field": "meeting_name"}}],
+                                        "must_not": [
+                                            {"match_phrase": {"meeting_name": word}}
+                                            for word in ("定例会", "臨時会", "本会議", "定例月議会", "緊急議会", "随時会議")
+                                        ],
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                )
+                section["missing_committee_rows"] = coverage_ledger.missing_committee_rows(
+                    counts_by_slug, committee_by_slug, _offered_meeting_types(targets)
+                )
+                section["missing_committee"] = len(section["missing_committee_rows"])
+                # 議会の会議録ではないものを集めているか、本文の字が化けている自治体。
+                council_by_slug = _slug_counts(
+                    client,
+                    alias,
+                    {"bool": {"should": [{"match_phrase": {"body": word}} for word in coverage_ledger.COUNCIL_WORDS]}},
+                )
+                section["not_council_rows"] = coverage_ledger.not_council_rows(counts_by_slug, council_by_slug)
+                section["not_council"] = len(section["not_council_rows"])
         except Exception as exc:
             print(f"[CELERY] {kind} 件数の偏りを見られませんでした: {exc}", flush=True)
             # 見られなかったことを「偏り 0 件」と書かない。
@@ -1681,6 +1752,10 @@ def write_coverage_ledger() -> dict[str, object]:
             section["stale"] = None
             section["empty_date_rows"] = []
             section["empty_date"] = None
+            section["missing_committee_rows"] = []
+            section["missing_committee"] = None
+            section["not_council_rows"] = []
+            section["not_council"] = None
             section["errors"] = [f"件数の偏りを見られなかった: {exc}"]
         sections.append(section)
         print(
@@ -1695,7 +1770,9 @@ def write_coverage_ledger() -> dict[str, object]:
             f"、本文が仲間より極端に短い {section.get('short_body', 0)} 件"
             f"（うち分割では説明できない {section.get('short_body_severe', 0)} 件）"
             f"、日付がほぼ読めない {section.get('empty_date', 0)} 件"
-            f"、更新が{coverage_ledger.STALE_DAYS}日以上止まっている {section.get('stale', 0)} 件",
+            f"、委員会が丸ごと無い {section.get('missing_committee', 0)} 件"
+            f"、議会の言葉が出てこない {section.get('not_council', 0)} 件"
+            f"、更新が{coverage_ledger.stale_days(kind)}日以上止まっている {section.get('stale', 0)} 件",
             flush=True,
         )
     if sections:

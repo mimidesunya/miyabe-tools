@@ -64,6 +64,17 @@ try {
     $error = '文書を読み込めませんでした。';
 }
 
+// 重なりとしてまとめた会議録の古い番号なら、残した方の頁へ移す。検索エンジンにも移転先が伝わる。
+$currentId = (string)($document['id'] ?? '');
+if ($docType === 'minutes' && $currentId !== '' && $currentId !== trim($id)) {
+    header('Location: /search/detail/?' . http_build_query(array_filter([
+        'id' => $currentId,
+        'doc_type' => 'minutes',
+        'q' => $query,
+    ], static fn(string $value): bool => $value !== '')), true, 301);
+    exit;
+}
+
 // ID の頭（hyoka: など）で引いた種別を使う。doc_type を付け忘れた URL でも事務事業評価の欄を出す。
 if (is_array($document) && isset($document['doc_type'])) {
     $docType = miyabe_search_normalize_doc_type((string)$document['doc_type']);
@@ -172,6 +183,9 @@ $boot = [
                 <?php endif; ?>
                 <?php if ($docType === 'hyoka' && ($document['status'] ?? '') === 'gone'): ?>
                     <p class="message">取得元の掲載ページで見つからない文書です。最後に取得した本文を表示しています。</p>
+                <?php endif; ?>
+                <?php if ($docType === 'reiki' && ($document['source_withdrawn_on'] ?? '') !== ''): ?>
+                    <p class="message"><?php echo search_detail_h(reiki_withdrawn_notice((string)$document['source_withdrawn_on'])); ?></p>
                 <?php endif; ?>
                 <?php if ($docType === 'hyoka' && $pageNumber === 0): ?>
                     <p>保存済み本文の頁区切りを確認できないため、文書全体を表示しています。</p>

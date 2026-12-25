@@ -134,6 +134,9 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
       document.source_page_link = document.source_url;
       document.page_split_reason = "saved_text_no_page_boundaries";
     }
+    if (url.searchParams.get("id") === "withdrawn") {
+      document.source_withdrawn_on = "2026-12-25";
+    }
     res.setHeader("Content-Type", "application/json");
     if (url.pathname === "/api/gikai-live-search.php") {
       const q = url.searchParams.get("q");
@@ -451,6 +454,14 @@ test("hyoka MCP contract through a local public API mock", { timeout: 30000 }, a
         assert.match(result.content[0].text, /頁区切りなし/);
       }
     }
+  });
+
+  await t.test("says when the municipality no longer lists an ordinance", async () => {
+    const withdrawn = await rpc(base, "tools/call", { name: "get_municipal_document", arguments: { id: "withdrawn", doc_type: "reiki" } });
+    assert.equal(withdrawn.structuredContent.document.source_withdrawn_on, "2026-12-25");
+    assert.match(withdrawn.content[0].text, /例規集にはもう載っていない（2026-12-25 に確認）/);
+    const listed = await rpc(base, "tools/call", { name: "get_municipal_document", arguments: { id: "listed", doc_type: "reiki" } });
+    assert.doesNotMatch(listed.content[0].text, /もう載っていない/);
   });
 
   await t.test("rejects invalid hyoka filters before calling REST", async () => {

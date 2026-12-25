@@ -403,6 +403,38 @@ class ShortBodyRowsTest(unittest.TestCase):
         self.assertEqual(rows, [])
 
 
+class MissingCommitteeRowsTest(unittest.TestCase):
+    """取得元は委員会があると言っているのに、本会議しか公開していない自治体。"""
+
+    def test_only_offered_and_absent_committees_are_reported(self) -> None:
+        offered = {
+            "toyama": ["本会議＜定例会＞", "予算特別委員会", "経営企画委員会"],
+            "tainai": ["本会議", "委員会"],
+            "honkaigi": ["本会議＜定例会＞", "本会議＜臨時会＞"],
+            "sapporo": ["本会議", "議会運営委員会"],
+            "small": ["本会議", "総務委員会"],
+        }
+        rows = ledger.missing_committee_rows(
+            {"toyama": 1013, "tainai": 577, "honkaigi": 200, "sapporo": 5000, "small": 12, "unknown": 300},
+            {"sapporo": 3202},
+            offered.get,
+        )
+        self.assertEqual([row["slug"] for row in rows], ["toyama", "tainai"])
+        self.assertEqual(rows[0], {"slug": "toyama", "documents": 1013, "offered": ["予算特別委員会", "経営企画委員会"], "offered_count": 2})
+
+
+class NotCouncilRowsTest(unittest.TestCase):
+    """議会の会議録ではないものを集めているか、本文の字が化けている自治体。"""
+
+    def test_missing_council_words_are_reported(self) -> None:
+        rows = ledger.not_council_rows(
+            {"ebetsu": 267, "owani": 147, "normal": 500, "tiny": 1, "gone": 0},
+            {"ebetsu": 11, "owani": 10, "normal": 480},
+        )
+        self.assertEqual([row["slug"] for row in rows], ["ebetsu", "owani"])
+        self.assertEqual(rows[0], {"slug": "ebetsu", "documents": 267, "without": 256, "ratio": 0.959})
+
+
 class SevereShortBodyTest(unittest.TestCase):
     """短さが分割で説明できるものと、できないものを分けること。
 

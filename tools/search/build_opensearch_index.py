@@ -15,7 +15,7 @@ import os
 import re
 import sys
 from collections import Counter, deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -35,9 +35,11 @@ sys.path.append(str(Path(__file__).resolve().parents[2] / "lib" / "python"))
 import gijiroku_targets  # type: ignore
 import reiki_targets  # type: ignore
 import build_locks  # type: ignore
+import second_sources  # type: ignore
 from opensearch_mappings import build_index_body, load_index_mappings
 import hyoka_source_records
-from parser_generation import PARSER_GENERATION  # type: ignore
+from parser_generation import PARSER_GENERATIONS  # type: ignore
+from same_speech import SameDayFilter, SameSpeechFilter  # type: ignore
 from scraped_source_records import (  # type: ignore
     OTHER_MEETING_KIND,
     SOURCE_URL_HEADER_PATTERN,
@@ -279,7 +281,7 @@ def minutes_empty_result_is_current(target: dict[str, Any]) -> bool:
         return False
     if int(payload.get("yielded", -1)) != 0:
         return False
-    if payload.get("parser_generation") != PARSER_GENERATION:
+    if payload.get("parser_generation") != PARSER_GENERATIONS["minutes"]:
         return False
     recorded = payload.get("source_signature")
     if not isinstance(recorded, dict):
@@ -525,6 +527,38 @@ def preferred_reiki_sidecar(files: dict[str, Path], key: str) -> Path | None:
 
 
 DOCUMENT_KINDS_FILENAME = "document_kinds.json"
+# 重なりとして載せなかった会議録の番号 → 載せた方の番号。前に配ったリンクを、残した方へつなぐ
+# （lib/opensearch_search.php の miyabe_search_merged_minutes_id が読む）。
+MERGED_DOCUMENTS_FILENAME = "merged_documents.json"
+
+
+def merged_document_ids(slug: str, merged: Mapping[str, str], kept: set[str]) -> dict[str, str]:
+    """置き場所どうしの「落とした → 残した」を、文書の番号にする。残した方も後で落ちたら、その先まで辿る。"""
+    ids: dict[str, str] = {}
+    for dropped, target in merged.items():
+        seen = {dropped}
+        while target not in kept and target in merged and target not in seen:
+            seen.add(target)
+            target = merged[target]
+        if target in kept:
+            ids[stable_local_id(slug, dropped)] = stable_local_id(slug, target)
+    return ids
+
+
+def write_merged_documents(work_dir: Path, ids: Mapping[str, str]) -> None:
+    path = work_dir / MERGED_DOCUMENTS_FILENAME
+    try:
+        if not ids:
+            path.unlink(missing_ok=True)
+            return
+        temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        temporary.write_text(
+            json.dumps({"version": 1, "documents": dict(sorted(ids.items()))}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(path)
+    except Exception as exc:
+        print(f"[WARN] failed to write {path}: {exc}", file=sys.stderr)
 
 
 def write_document_kind_counts(
@@ -537,6 +571,7 @@ def write_document_kind_counts(
     deduplicated: int,
     yielded: int,
     source_signature: dict[str, int] | None = None,
+    merged_ids: Mapping[str, str] | None = None,
 ) -> None:
     """取得したファイルの種別内訳を取得元ごとに残す。
 
@@ -580,15 +615,17 @@ def write_document_kind_counts(
     if source_signature is not None:
         # 次にこの自治体を積み直す価値があるかを、掃き取りが判断する材料。
         # 世代も保存ファイルも同じなら、索引し直しても同じ結果にしかならない。
-        payload["parser_generation"] = PARSER_GENERATION
+        payload["parser_generation"] = PARSER_GENERATIONS["minutes"]
         payload["source_signature"] = dict(source_signature)
     path = work_dir / DOCUMENT_KINDS_FILENAME
     try:
-        temporary = path.with_suffix(".json.tmp")
+        # 名前を分けないと、同じ自治体を作り直す別のプロセスと一時ファイルを取り合う（status.py と同じ）。
+        temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(path)
     except Exception as exc:
         print(f"[WARN] failed to write {path}: {exc}", file=sys.stderr)
+    write_merged_documents(work_dir, merged_ids or {})
 
 
 # 保存ファイルの頭には、年ラベル・題名に続けて `出典: <URL>` が入る。
@@ -792,14 +829,25 @@ def iter_minutes_documents(
         # 同じ本文を複数の会議種別に置く取得元がある。北海道議会の連合審査会は
         # 「総務」「産炭地域」「連合審査会」の 3 つに同じ本文が入っており、
         # 検索結果に同じ会議が 3 回並ぶ。自治体ごとに 1 回だけ載せる。
-        seen_bodies: set[str] = set()
+        seen_bodies: dict[str, str] = {}
+        merged: dict[str, str] = {}
 
-        def read_plain_content(path: Path) -> str:
-            plain = build_minutes_record(path, downloads_dir, meta_map, indexed_at)
+        def read_minutes(path: Path) -> tuple[str | None, str]:
+            try:
+                other = build_minutes_record(path, downloads_dir, meta_map, indexed_at)
+            except Exception:
+                # 比べる相手が読めないだけなら、手元の方を載せる。相手の失敗は、その番が来たときに数える。
+                return None, ""
             # 中身が別の会議のものなら、記号の付いた方が正しい。
-            if plain is None or plain.doc_type != "minutes":
-                return ""
-            return str(plain.content or "")
+            if other is None or other.doc_type != "minutes":
+                return None, ""
+            return plausible_meeting_date(other.held_on), str(other.content or "")
+
+        # 検索のことば別の一覧から取った写しなど、置き場所だけが違う同じ会議録（桑名市・島原市）。
+        same_speech = SameSpeechFilter(
+            ((path, path.relative_to(downloads_dir).as_posix()) for path in source_files), read_minutes
+        )
+        same_day = SameDayFilter()
 
         for file_path in source_files:
             try:
@@ -860,15 +908,29 @@ def iter_minutes_documents(
             # 別物として二つとも載せていた。取得元の住所は文書の中身ではない。
             # 取った一覧の違いで年ラベルの行も違う同じ会議録がある（duplicate_body_keys）。
             body_keys = duplicate_body_keys(str(record.content or ""), record.rel_path)
-            if any(key in seen_bodies for key in body_keys) or repeats_plain_named_file(
-                file_path, record.rel_path, str(record.content or ""), read_plain_content
+            held_on = plausible_meeting_date(record.held_on)
+            twin = next((seen_bodies[key] for key in body_keys if key in seen_bodies), "")
+            if not twin and repeats_plain_named_file(
+                file_path, record.rel_path, str(record.content or ""), lambda path: read_minutes(path)[1]
             ):
+                twin = str(Path(record.rel_path).with_name(_NAME_SUFFIX_RE.sub("", file_path.name)).as_posix())
+            if not twin:
+                twin = same_speech.repeat_of(file_path, record.rel_path, held_on, str(record.content or ""))
+            names = f"{record.meeting_name or ''} {record.title or ''}"
+            on_second_shelf = second_sources.on_shelf(record.rel_path)
+            if not twin and on_second_shelf:
+                twin = same_day.repeat_of(held_on, names)
+            if twin:
+                merged[record.rel_path] = twin
                 kind_counts["duplicate_body"] = kind_counts.get("duplicate_body", 0) + 1
                 record_source_integrity_outcome(
                     "minutes", target_slug, file_path, "duplicate_body"
                 )
                 continue
-            seen_bodies.update(body_keys)
+            seen_bodies.update(dict.fromkeys(body_keys, record.rel_path))
+            same_speech.keep(record.rel_path, held_on, str(record.content or ""))
+            if not on_second_shelf:
+                same_day.keep(record.rel_path, held_on, names)
             deduplicated_count += 1
             local_id = stable_local_id(meta["slug"], record.rel_path)
             title = clean_text(record.title)
@@ -876,7 +938,6 @@ def iter_minutes_documents(
             body = str(record.content or "")
             title_terms = " ".join(part for part in [record.title_terms, record.meeting_name_terms] if clean_text(part))
             source_url = clean_text(record.source_url)
-            held_on = plausible_meeting_date(record.held_on)
             document = {
                 **meta,
                 "doc_type": "minutes",
@@ -890,7 +951,7 @@ def iter_minutes_documents(
                 "source_file": record.rel_path,
                 "source_system": source_system,
                 "indexed_at": indexed_at,
-                "parser_generation": PARSER_GENERATION,
+                "parser_generation": PARSER_GENERATIONS["minutes"],
                 "updated_at": normalize_datetime(record.indexed_at) or indexed_at,
                 "sort_date": held_on,
                 "assembly_name": assembly_name,
@@ -929,6 +990,7 @@ def iter_minutes_documents(
                 deduplicated=deduplicated_count,
                 yielded=yielded_count,
                 source_signature=minutes_source_signature(source_files),
+                merged_ids=merged_document_ids(meta["slug"], merged, set(seen_bodies.values())),
             )
         if truncated:
             mark_pending_sources_as_limited("minutes", target_slug)
@@ -1119,7 +1181,7 @@ def iter_reiki_documents(
                 "source_file": clean_text(record.get("source_file")) or detail_file,
                 "source_system": source_system,
                 "indexed_at": indexed_at,
-                "parser_generation": PARSER_GENERATION,
+                "parser_generation": PARSER_GENERATIONS["reiki"],
                 "updated_at": updated_at,
                 # 公布日が読めないときに取得日を入れると、昭和 26 年の規則が
                 # 今日の日付で「最新」に見える。日付が無いなら持たせない。
@@ -1234,7 +1296,7 @@ def iter_hyoka_documents(
                     "source_url": source_url, "detail_url": page_link,
                     "source_page_url": entry.get("page_url"), "source_page_link": page_link,
                     "source_file": entry.get("file"), "source_system": "hyoka_manifest",
-                    "indexed_at": utc_now_iso(), "parser_generation": PARSER_GENERATION,
+                    "indexed_at": utc_now_iso(), "parser_generation": PARSER_GENERATIONS["hyoka"],
                     "updated_at": normalize_datetime(manifest.get("updated_at")),
                     "fiscal_year": fiscal_year, "year_label": entry.get("year_label"),
                     "kind": entry.get("kind"), "link_text": entry.get("link_text"), "heading": entry.get("heading"),

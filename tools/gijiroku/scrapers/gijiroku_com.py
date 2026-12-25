@@ -575,6 +575,16 @@ def legacy_voices_walk_state(walk: dict, discovered: int) -> str:
 SECTION_PATHS = (
     "g08v_viewh.asp", "g08v_views.asp", "g08v_view.asp", "index.asp", "viewh.html", "views.html",
 )
+# 議会のサイトごと sites.gijiroku.com に移した取得元（戸田市）は、年の一覧がこの頁にある。年の頁は
+# 今までと同じく、会議の一覧を枠（BOTTOM）で出す。移る前の g08v_viewh.asp も残っているが、
+# 令和7年で止まっている。
+SITES_SECTION_PATHS = ("../GD024/GD024_001?menu=000024",)
+
+
+def section_paths(base_url: str) -> tuple[str, ...]:
+    """年の一覧がある頁。無い名前も混ざる。"""
+    host = (urlsplit(base_url).hostname or "").lower()
+    return SITES_SECTION_PATHS if host.endswith(".sites.gijiroku.com") else SECTION_PATHS
 
 
 def meeting_list_frame(page):
@@ -621,7 +631,7 @@ def discover_meeting_items(
     # FYY と TYY の両方を持つものだけを拾うので、入口ページを見ても
     # 関係ないリンクは混ざらない。
     # 2026 年の新しい版は viewh.html / views.html で、年度の一覧を JavaScript が書く（遠賀町）。
-    for section_path in SECTION_PATHS:
+    for section_path in section_paths(base_url):
         section_url = urljoin(base_url, section_path)
         page.goto(section_url, wait_until="domcontentloaded", timeout=timeout_ms)
         try:

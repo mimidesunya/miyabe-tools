@@ -90,6 +90,77 @@ class DocumentKindCountsTest(unittest.TestCase):
             )
 
 
+class SameSpeechTest(unittest.TestCase):
+    """検索のことば別に取った写しは、年度別の一覧から取った方だけを載せる。"""
+
+    SPEECH = "◯議長（山田太郎君）　これより本日の会議を開きます。" + "質問いたします。" * 80
+
+    def _index(self, unreadable: str = "") -> tuple[list[str], dict[str, int]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            downloads = root / "downloads"
+            names = ["子育て/子育て/08月31日－本文.txt", "令和8年/定例会/08月31日－本文.txt"]
+            records = {}
+            for name in names:
+                path = downloads / name
+                path.parent.mkdir(parents=True)
+                path.write_text("x", encoding="utf-8")
+                records[path] = record(path, f"{name}\nヒット {len(name)} 発言\n{self.SPEECH}")
+                records[path].rel_path = name
+
+            def build(path: Path, *_):
+                if unreadable and path == downloads / unreadable:
+                    raise ValueError("壊れた gzip")
+                return records[path]
+
+            target = {
+                "slug": "24205-kuwana-shi",
+                "code": "24205",
+                "name": "桑名市",
+                "downloads_dir": str(downloads),
+                "index_json_path": str(root / "meetings_index.json"),
+                "work_dir": str(root),
+                "system_type": "fixture",
+            }
+            indexer.reset_source_integrity_tracking()
+            with (
+                mock.patch.object(gijiroku_targets, "iter_gijiroku_targets", return_value=iter([target])),
+                mock.patch.object(indexer, "choose_minutes_source_files", return_value=list(records)),
+                mock.patch.object(indexer, "parse_minutes_source_meta", return_value={}),
+                mock.patch.object(indexer, "build_minutes_record", side_effect=build),
+            ):
+                documents = list(indexer.iter_minutes_documents(strict=False))
+            kinds = json.loads((root / "document_kinds.json").read_text(encoding="utf-8"))["kinds"]
+            self.assertEqual(list(root.glob("*.tmp")), [])
+            links = root / "merged_documents.json"
+            self.merged = json.loads(links.read_text(encoding="utf-8"))["documents"] if links.exists() else {}
+            return [document["source_file"] for _id, document in documents], kinds
+
+    def test_the_copy_is_counted_as_a_duplicate(self) -> None:
+        files, kinds = self._index()
+        self.assertEqual(files, ["令和8年/定例会/08月31日－本文.txt"])
+        self.assertEqual(kinds, {"duplicate_body": 1, "minutes": 1})
+        # 前に配った「子育て」の写しへのリンクは、残した方へつながる。
+        dropped, kept = (
+            indexer.stable_local_id("24205-kuwana-shi", name)
+            for name in ("子育て/子育て/08月31日－本文.txt", "令和8年/定例会/08月31日－本文.txt")
+        )
+        self.assertEqual(self.merged, {dropped: kept})
+
+    def test_links_follow_a_chain_to_the_one_that_stays(self) -> None:
+        ids = indexer.merged_document_ids(
+            "x", {"a": "b", "b": "c", "d": "無い", "e": "f", "f": "e"}, {"c"}
+        )
+        key = lambda name: indexer.stable_local_id("x", name)
+        self.assertEqual(ids, {key("a"): key("c"), key("b"): key("c")})
+
+    def test_the_copy_stays_when_the_other_file_is_broken(self) -> None:
+        files, kinds = self._index(unreadable="令和8年/定例会/08月31日－本文.txt")
+        self.assertEqual(files, ["子育て/子育て/08月31日－本文.txt"])
+        self.assertEqual(kinds, {"minutes": 1, "unreadable": 1})
+        self.assertEqual(self.merged, {})
+
+
 class EmptyResultIsCurrentTest(unittest.TestCase):
     """0 件の結果が今も有効なら、掃き取りは積み直さない。"""
 
@@ -146,7 +217,7 @@ class EmptyResultIsCurrentTest(unittest.TestCase):
 
     def test_another_parser_generation_makes_it_stale(self) -> None:
         self._index()
-        with mock.patch.object(indexer, "PARSER_GENERATION", indexer.PARSER_GENERATION + 1):
+        with mock.patch.dict(indexer.PARSER_GENERATIONS, minutes=indexer.PARSER_GENERATIONS["minutes"] + 1):
             self.assertFalse(indexer.minutes_empty_result_is_current(self.target))
 
     def test_an_old_payload_without_signature_is_not_trusted(self) -> None:

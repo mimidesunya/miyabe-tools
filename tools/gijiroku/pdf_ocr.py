@@ -59,6 +59,11 @@ POLL_SECONDS = 1.0
 DEFAULT_MAX_PAGES = 1000
 # 同じ PDF を試す回数。取れないものは何度やっても取れない。
 MAX_ATTEMPTS = 2
+# 読み方の版。読めるものが増える直しを入れたら上げる。前の版で読めなかった PDF は、
+# 試した回数を数え直してもう一度読む（読めたものは読み直さない）。記録に無ければ 1。
+# 2: 固まった頁を早く止めて頁ごとに読み直す（2026-12-24）。それまでの失敗 47 件は
+#    すべて「時間切れ（1800秒）」で、2 回で打ち切られたまま残っていた。
+READER_GENERATION = 2
 # 同時に GPU で読む本数。1 本 3.3GB で、8GB の RTX 2070 SUPER に 3 本並べると 1 本が落ちた。
 DEFAULT_GPU_SLOTS = 2
 JST = timezone(timedelta(hours=9))
@@ -353,6 +358,16 @@ def file_digest(path: Path) -> str:
         return ""
 
 
+def is_settled(entry: dict) -> bool:
+    """もう試さなくてよい記録か。読めたものと、今の読み方で試し尽くしたもの。"""
+    if str(entry.get("status") or "") == "ok":
+        return True
+    try:
+        return int(entry.get("reader") or 1) >= READER_GENERATION and int(entry.get("attempts") or 0) >= MAX_ATTEMPTS
+    except (TypeError, ValueError):
+        return False
+
+
 def should_try(work_dir: Path, key: str, digest: str) -> bool:
     """まだ試す価値があるか。
 
@@ -365,22 +380,21 @@ def should_try(work_dir: Path, key: str, digest: str) -> bool:
     if digest and str(entry.get("digest") or "") != digest:
         # 元の PDF が変わった。前回の結果は（読めていても）当てにならないので読み直す。
         return True
-    if str(entry.get("status") or "") == "ok":
-        return False
-    return int(entry.get("attempts") or 0) < MAX_ATTEMPTS
+    return not is_settled(entry)
 
 
 def record_attempt(work_dir: Path, key: str, digest: str, *, status: str, reason: str = "") -> None:
     payload = load_attempts(work_dir)
     entry = payload.get(str(key)) or {}
     attempts = int(entry.get("attempts") or 0)
-    if digest and str(entry.get("digest") or "") != digest:
+    if (digest and str(entry.get("digest") or "") != digest) or int(entry.get("reader") or 1) < READER_GENERATION:
         attempts = 0
     payload[str(key)] = {
         "attempts": attempts + 1,
         "digest": digest,
         "status": status,
         "reason": reason,
+        "reader": READER_GENERATION,
         "last_at": now_text(),
     }
     save_attempts(work_dir, payload)

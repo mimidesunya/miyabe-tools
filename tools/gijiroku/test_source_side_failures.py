@@ -109,30 +109,25 @@ class ClassifyFetchFailureTest(unittest.TestCase):
         )
 
 
-class DisallowedArchiveTest(unittest.TestCase):
-    def test_warp_is_not_fetched(self) -> None:
-        item = kami_city_pdf.PdfMeetingItem(
-            title="平成29年度 決算 提出資料",
-            url="https://warp.ndl.go.jp/info:ndljp/pid/13343723/www.city.example.lg.jp/a.pdf",
-            year_label="平成29年",
-            source_year=2017,
-            source_fino=None,
-            page_url="https://www.city.example.lg.jp/gikai/kaigiroku.html",
-            page_title="会議録",
-            meeting_group=None,
+class WebArchiveTest(unittest.TestCase):
+    """国立国会図書館 WARP は、保存した PDF を枠の中に出す頁を返す（飯塚市 225 件）。"""
+
+    URL = "https://warp.ndl.go.jp/info:ndljp/pid/13343723/www.city.example.lg.jp/a.pdf"
+    FRAME = (
+        '<!DOCTYPE html><html>' + " " * 5000 + '<iframe aria-live="polite" id="pywb-frame" class="warp-frame" '
+        ':class="{open}" src="{src}" seamless></iframe></html>'
+    )
+
+    def test_the_document_inside_the_frame_is_taken(self) -> None:
+        page = self.FRAME.replace("{src}", "/20240305/20240304141524/www.city.example.lg.jp/a.pdf").encode("utf-8")
+        self.assertEqual(
+            kami_city_pdf.linked_pdf_url(page, self.URL),
+            "https://warp.ndl.go.jp/20240305/20240304141524/www.city.example.lg.jp/a.pdf",
         )
 
-        class _NoNetwork:
-            def get(self, *_args, **_kwargs):
-                raise AssertionError("WARP へ取りに行ってはいけない")
-
-        result = kami_city_pdf.process_pdf_meeting_plan(
-            _NoNetwork(),
-            {"item": item, "pdf_path": Path(tempfile.gettempdir()) / "never-written.pdf"},
-            no_resume=False,
-            timeout_ms=1000,
-        )
-        self.assertEqual(result["status"], "external_unavailable")
+    def test_a_frame_to_another_site_is_not_followed(self) -> None:
+        page = self.FRAME.replace("{src}", "https://example.com/a.pdf").encode("utf-8")
+        self.assertEqual(kami_city_pdf.linked_pdf_url(page, self.URL), "")
 
 
 class LocalPdfReuseTest(unittest.TestCase):

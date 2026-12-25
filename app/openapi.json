@@ -2635,7 +2635,11 @@
           },
           "status": {
             "type": "string",
-            "description": "hyoka の取得元の状態。gone は取得元から消えた保存済み文書。"
+            "description": "取得元の状態。gone は取得元から消えた保存済み文書。hyoka と、1 件を取り出した reiki に入る。"
+          },
+          "source_withdrawn_on": {
+            "type": "string",
+            "description": "1 件を取り出した reiki で、自治体が例規集から外したのを確かめた日（YYYY-MM-DD）。外された例規だけに入り、廃止か公開の取りやめかは分からない。"
           },
           "text_status": {
             "type": "string",

@@ -264,7 +264,7 @@ def write_unconfirmed(spec: BatchSpec, targets: list[dict]) -> list[dict]:
     rows.sort(key=lambda row: (row["days"] is not None, -(row["days"] or 0), row["slug"]))
     path = batch_status.status_path(f"{spec.task_name}_unconfirmed")
     payload = {"generated_at": batch_status.now_text(), "days": UNCONFIRMED_DAYS, "count": len(rows), "items": rows}
-    temporary = path.with_suffix(".json.tmp")
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

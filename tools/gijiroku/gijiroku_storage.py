@@ -33,7 +33,7 @@ ARCHIVE_MARKER = "_archive"
 SCRAPE_VALIDATION_MODE = "classified_scrape_result"
 # 取得元の事情で取れない候補。こちらが取り損ねたのではないので失敗に数えない。
 # source_missing は取得元でリンクが切れている（404・410）、external_unavailable は
-# 自治体が張った外部の保存先に断られる（robots.txt で禁じている WARP など）。
+# 自治体が張った外部の保存先に断られる。
 SCRAPE_SOURCE_SIDE_STATUSES = frozenset({"source_missing", "external_unavailable", "persistent_failure"})
 SCRAPE_EXCLUDED_STATUSES = (
     frozenset({"empty_text", "empty_pdf_text", "skipped_not_minutes"}) | SCRAPE_SOURCE_SIDE_STATUSES

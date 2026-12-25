@@ -150,7 +150,7 @@ def save_source_coverage(work_root: Path, payload: dict) -> Path:
     path = source_coverage_path(work_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-    temporary = path.with_suffix(".json.tmp")
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     temporary.write_text(body, encoding="utf-8")
     os.replace(temporary, path)
     return path

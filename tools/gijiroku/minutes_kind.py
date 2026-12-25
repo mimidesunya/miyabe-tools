@@ -26,7 +26,8 @@ YEAR_LABEL_GAP = 2
 # 同じ種類の判定が要る。案件N・議会だよりは会議録の題名にはならない。
 SKIP_LABEL_RE = re.compile(
     r"^(?:"
-    r".*目次(?:\s*[\[［【].*[\]］】])?"
+    # 「令和4年第1回熊野町議会定例会（目次）」（熊野町）は閉じ括弧で終わる。
+    r".*目次[）)]?(?:\s*[\[［【].*[\]］】])?"
     r"|表紙|扉|奥付|索引"
     r"|資料(?:[①-⑳\d０-９一二三四五六七八九十]+)?"
     r"(?:\s*[（(].*[）)])?"
@@ -72,7 +73,8 @@ SKIP_LABEL_RE = re.compile(
     r")$"
 )
 COVER_IN_TITLE_RE = re.compile(r"表紙")
-NEWSLETTER_RE = re.compile(r"議会だより|議会広報|CS議会広報")
+# 「議会広報広聴委員会」（江別市）「議会だより編集特別委員会」は会議の名前。
+NEWSLETTER_RE = re.compile(r"(?:議会だより|議会広報)(?!\S{0,12}(?:委員会|協議会|部会))")
 # 「広報広聴委員会会議録」は会議録。題名が広報そのものだけを落とす。
 PUBLICITY_ONLY_RE = re.compile(r"^広報(?:紙|誌)?(?:\s|[第0-9０-９]|$)")
 # 汎用 PDF の取得元で、会議録と同じ一覧に並んでいた会議の添え物。題名の後ろに
@@ -99,6 +101,7 @@ NEWSLETTER_BODY_RE = re.compile(r"議会だより|議会便り|ぎかいだよ�
 NEWSLETTER_ISSUE_RE = re.compile(r"(?:No|NO|№|Vol)\.?[0-9０-９]+")
 # 会議が開かれた記録にしか出てこない語。議会だよりにも「開会」「委員長」は出るので、
 # 会議録と議会だよりを分けるときはこちらだけを見る。
+COMMITTEE_MINUTES_LINE_RE = re.compile(r"^\S{2,30}(?:委員会|協議会)(?:会議録|会議記録|議事録|記録)$")
 MINUTES_ONLY_MARKERS = ("出席議員", "欠席議員", "会議録署名", "これより会議を開", "出席委員", "欠席委員")
 # 会議の添え物（日程表・結果・通告一覧）が本文の冒頭で名乗る語。
 # 菊陽町の会議結果は「４　議決件数　５件」「５　議決の状況」で始まり、
@@ -561,7 +564,8 @@ def minutes_marker_count(text: str) -> int:
 # PDF の抽出に失敗すると、文字ではなくグリフ名が並ぶ（垂水市の本文 190 万字は
 # `/g5140 /g5777 /g14814` で始まる）。ラテン補助は 0 なので文字化けの判定には
 # 当たらないが、日本語としては読めない。会議録として載せる意味がない。
-_GLYPH_NAME_RE = re.compile(r"/g[0-9]{2,}")
+# 美深町の PDF は全部の頁が `/TypeOne0/TypeOne1` の形になる（2026-12-25）。
+_GLYPH_NAME_RE = re.compile(r"/(?:g[0-9]{2,}|TypeOne[0-9]+)")
 
 
 def body_is_unreadable_glyph_names(text: str) -> bool:
@@ -573,6 +577,22 @@ def body_is_unreadable_glyph_names(text: str) -> bool:
     glyphs = _GLYPH_NAME_RE.findall(sample)
     # 本文の大半がグリフ名で埋まっているときだけ。
     return len("".join(glyphs)) * 2 >= len(sample)
+
+
+# 字の対応表が無い PDF を読むと、日本語の代わりに使うはずのない文字が並ぶことがある。
+# 西桂町の平成18〜20年度の会議録は `೔ʢॳ೔ʣ ࿨உ`（インド・チベットの文字）になり、
+# 本文があるものとして保存されていた（2026-12-25）。
+_FOREIGN_SCRIPT_RE = re.compile("[\u0250-\u02af\u0530-\u1fff\uac00-\ud7af]")
+
+
+def body_is_wrong_script(text: str) -> bool:
+    """日本語の会議録に出るはずのない文字が、本文の 2 割を超えて並んでいるか。"""
+    sample = re.sub(r"\s+", "", str(text or "")[:4000])
+    return len(_FOREIGN_SCRIPT_RE.findall(sample)) * 5 >= max(len(sample), 1)
+
+
+def body_reads_as_japanese(text: str) -> bool:
+    return _japanese_ratio(re.sub(r"\s+", "", str(text or ""))) >= 0.3
 
 
 def body_is_only_a_pdf_notice(text: str) -> bool:
@@ -625,6 +645,9 @@ def body_is_newsletter(text: str) -> bool:
     if _has_minutes_only_markers(text):
         return False
     squeezed = [_MARKER_SPACE_RE.sub("", line) for line in lines]
+    if any(COMMITTEE_MINUTES_LINE_RE.match(line) for line in squeezed[:3]):
+        # 清水町の「広報広聴常任委員会会議録」は、議件が「議会だより第178号の発行について」。
+        return False
     for index, line in enumerate(squeezed):
         # 「議会」「だより」が別の行に割れている（丹波山村）ので隣の行と繋げても見る。
         pair = line + (squeezed[index + 1] if index + 1 < len(squeezed) else "")
@@ -1053,6 +1076,27 @@ def month_day_in_text(text: str, month: int, day: int) -> bool:
 _OPENING_MARKERS = ("開議", "開会", "開　議", "開　会", "出席議員", "出席委員")
 
 
+# 題名が名乗る会議の月。「令和3年11月臨時会」「3月定例会」。
+# 「12月定例会」「第3回（9月）定例会」「第3回定例会（9月）」。
+_SESSION_MONTH_RE = re.compile(
+    r"(?<![0-9])([0-9]{1,2})\s*月\s*[)）]?\s*(?:定例|臨時)|(?:定例|臨時)会?\s*[(（]([0-9]{1,2})\s*月[)）]"
+)
+
+
+def _far_from_session_month(title: str, month: int) -> bool:
+    """題名が名乗る会議の月から 2 か月以上離れた月か。
+
+    尾花沢市の「令和3年11月臨時会」は本文に日付が無く、報告に出てくる 9月28日 が開催日に
+    なっていた（2026-12-25）。会期は前後の月へはみ出すので、隣の月までは認める。
+    """
+    match = _SESSION_MONTH_RE.search(to_ascii_digits(normalize_compatibility_forms(str(title or ""))))
+    named = int(match.group(1) or match.group(2)) if match else 0
+    if not 1 <= named <= 12:
+        return False
+    gap = abs(named - month)
+    return min(gap, 12 - gap) >= 2
+
+
 def _month_days_before_opening(text: str) -> set[tuple[int, int]]:
     # 表紙・目次が長い取得元があるので、行数ではなく文字数で頭を切る。
     head = normalize_compatibility_forms(str(text or "")[:6000])
@@ -1086,10 +1130,35 @@ def _month_days_before_opening(text: str) -> set[tuple[int, int]]:
                 day = int(to_ascii_digits(match.group(3)))
             if 1 <= month <= 12 and 1 <= day <= 31:
                 found.append((month, day))
+    if not found:
+        # 「開会」を日付の前に書く取得元。比布町は表に「開会令和８年３月１２日午後３時００分」と
+        # あり、本文の視察の日程（令和7年10月28日（火））が曜日の分で勝っていた（2026-12-25）。
+        # 時刻まで続くものだけを見る。会期の「開会 3月2日 閉会 3月20日」は拾わない。
+        for match in ERA_DATE_RE.finditer(head):
+            lead = _MARKER_SPACE_RE.sub("", head[max(0, match.start() - 12) : match.start()])
+            tail = _MARKER_SPACE_RE.sub("", head[match.end() : match.end() + 12])
+            if lead.endswith(("開会", "開議")) and tail.startswith(("午前", "午後")):
+                month = int(to_ascii_digits(match.group(3)))
+                day = int(to_ascii_digits(match.group(4)))
+                if 1 <= month <= 12 and 1 <= day <= 31:
+                    found.append((month, day))
     # 連日にわたる本文では、前の日の開議も同じ本文に載る。この号の会議日は
     # **最後に開いた日**ではなく最初の日でもなく、題名やファイル名と一致する日
     # である。一致が無いときは、本文に出た順の最初を採る（従来どおり）。
     return found
+
+
+# 元号の頭文字と点だけで書いた題名の日付。芸西村の「R8.3.10　会議録」は、本文にも
+# 日付の無い回があり、開催日が空か、本文のよその日付になっていた（2026-12-25）。
+_SHORT_ERA_DATE_RE = re.compile(r"(?<![A-Za-z0-9])([RHS])(\d{1,2})[.．](\d{1,2})[.．](\d{1,2})(?!\d)")
+_SHORT_ERA_NAMES = {"R": "令和", "H": "平成", "S": "昭和"}
+
+
+def _spell_out_short_era_dates(title: str) -> str:
+    return _SHORT_ERA_DATE_RE.sub(
+        lambda m: f"{_SHORT_ERA_NAMES[m[1]]}{int(m[2])}年{int(m[3])}月{int(m[4])}日 ",
+        str(title or ""),
+    )
 
 
 def extract_plausible_held_on(
@@ -1106,6 +1175,7 @@ def extract_plausible_held_on(
     先頭の「令和９年」は「６／７」の誤読であることがある。年ラベルやファイル名の
     R6/R7 より OCR が勝つと、まだ開かれていない日が新しい順の先頭に来る。
     """
+    title = _spell_out_short_era_dates(title)
     expected_year = gregorian_year_from_label(year_label, source_year)
     if expected_year is None:
         # 年ラベルの位置に年が入っていない取得元がある。世田谷区は
@@ -1201,8 +1271,15 @@ def extract_plausible_held_on(
         # 日付のすぐあとに「開議」「開会」が続く行は、その会議が開かれた日である。
         # 題名とファイル名は会期の初日を指したままのことがあり（`第5号` なのに
         # `6月10日開会`）、一致だけで決めると実際の開議日を捨てる。
-        if (candidate.month, candidate.day) in opening_month_days:
+        opened = (candidate.month, candidate.day) in opening_month_days
+        if opened:
             score += 18
+        elif (
+            candidate.source != "filename"
+            and not title_has_month_day
+            and _far_from_session_month(title, candidate.month)
+        ):
+            continue
         scored.append((score, iso))
     if not scored:
         return None

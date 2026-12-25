@@ -8,6 +8,12 @@
 寝屋川市・大田市・みやき町が 10 月から止まっていた）。見つかった入口は、登録簿の URL がその死んだ入口のままの
 間だけ重ねる（`discovered_sources.apply_to_row`）。
 
+例規は、入口が生きていても探し直す。別のシステムへ移したあとも元の置き場を残す
+自治体があり（茨城県・日光市・真鶴町など、2026-12-25 に 14 自治体）、失敗もせず
+件数もそろうので、古い版を読み続けていることに気づけない。1 年のあいだ新しい例規が
+無い自治体（取りこぼし台帳の `stale_rows`）を探し直し、見つけた入口の「内容現在」の
+日付が、今の入口より新しいときだけ移る。
+
 登録簿に URL が無い自治体は `crawl_status=unresolved` で、巡回のキューに
 載らない。載らないので何度放置しても状態は変わらない。2026-09-06 の点検で
 会議録 245 自治体、例規集 27 自治体がこの形だった。
@@ -30,11 +36,12 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import socket
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(WORKSPACE_ROOT))
@@ -43,6 +50,7 @@ sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 sys.path.append(str(WORKSPACE_ROOT / "tools" / "reiki"))
 
 import discovered_sources  # noqa: E402
+from tools.tasks import coverage_ledger  # noqa: E402
 from tools.tasks import status as batch_status  # noqa: E402
 
 DATA_ROOT = WORKSPACE_ROOT / "data"
@@ -55,6 +63,9 @@ REGISTRY = {
 DEFAULT_LIMIT = 20
 # 失敗や取り切れない走査がこれだけ続いたら、入口が生きているかを見る。
 STALL_DAYS = 14
+# 入口が生きているのに内容が古い自治体を、もう一度探すまでの間隔。ほとんどは
+# 自治体が載せ替えていないだけなので、急がない。
+STALE_RETRY_DAYS = 60
 # 名前が引けないのがこちらの回線のせいでないかを見る相手。
 CONTROL_HOST = "www.digital.go.jp"
 
@@ -252,6 +263,95 @@ def dead_reiki_entries() -> dict[str, str]:
     return entries
 
 
+CONTENT_DATE_RE = re.compile(r"(?:(令和|平成)\s*([0-9]{1,2}|元)|(20[0-9]{2}))\s*[年/.]\s*([0-9]{1,2})\s*[月/.]\s*([0-9]{1,2})")
+FRAME_RE = re.compile(r"""<i?frame[^>]+src=["']([^"']+)""", re.I)
+
+
+def content_date_in(html: str) -> date | None:
+    """例規集の入口に書かれた「内容現在 令和8年10月1日」の日付。"""
+    text = re.sub(r"(?s)<script.*?</script>|<[^>]+>", " ", html).translate(
+        str.maketrans("０１２３４５６７８９", "0123456789"))
+    best: date | None = None
+    for match in CONTENT_DATE_RE.finditer(text):
+        around = text[max(0, match.start() - 14):match.start()] + text[match.end():match.end() + 14]
+        if "現在" not in around and "更新" not in around:
+            continue
+        era, era_year, year, month, day = match.groups()
+        number = int(year) if year else {"令和": 2018, "平成": 1988}[era] + (1 if era_year == "元" else int(era_year))
+        try:
+            found = date(number, int(month), int(day))
+        except ValueError:
+            continue
+        best = max(best, found) if best else found
+    return best
+
+
+def content_date(session, url: str) -> date | None:
+    """入口（と、その枠の中の頁）を開いて、内容の日付を読む。読めなければ None。"""
+    import discover_reiki_urls
+
+    status, final, html = discover_reiki_urls.fetch(session, url)
+    if status != 200:
+        return None
+    found = content_date_in(html)
+    for frame in FRAME_RE.findall(html)[:4]:
+        if found is not None:
+            break
+        status, _final, inner = discover_reiki_urls.fetch(session, urljoin(final, frame))
+        found = content_date_in(inner) if status == 200 else None
+    return found
+
+
+def stale_reiki_entries() -> dict[str, str]:
+    """入口は生きているのに、新しい例規が長く増えていない自治体と、その入口。
+
+    公布日がほとんど読めない自治体（板柳町）は古さを測れないので、あわせて見る。
+    """
+    import reiki_targets
+
+    slugs = {
+        str(row.get("slug") or "")
+        for section in coverage_ledger.read_ledger().get("sections", [])
+        if section.get("doc_type") == "reiki"
+        for row in (section.get("stale_rows") or []) + (section.get("empty_date_rows") or [])
+    }
+    return {
+        str(target.get("code") or "").strip(): str(target.get("source_url") or "").strip()
+        for target in reiki_targets.iter_reiki_targets()
+        if str(target.get("slug") or "") in slugs and str(target.get("source_url") or "").strip()
+    }
+
+
+def newer_than_registered(session, found: dict[str, str], registered_url: str,
+                          code: str = "", name: str = "") -> dict[str, str]:
+    """生きている入口から移ってよいのは、見つけた入口の内容のほうが新しいときだけ。
+
+    公式サイトのリンクが古い入口や総合案内のままの自治体（苫前町・長瀞町）は、
+    g-reiki の置き場を名前から当てて確かめる。
+    """
+    import discover_reiki_urls
+
+    current = content_date(session, registered_url)
+    if current is None:
+        return {**found, "confidence": "low", "note": f"今の入口の内容の日付が読めない: {found['note']}"}
+    candidates = [found] if discovered_sources.is_usable(found) and found["url"].strip() != registered_url else []
+    for url in discover_reiki_urls.guessed_g_reiki_urls(code) if name else []:
+        if url != registered_url and not discover_reiki_urls.registered_elsewhere(url, code):
+            candidates.append({"url": url, "system_type": "g-reiki", "confidence": "high", "note": "g-reiki の置き場を名前から当てた"})
+    seen: date | None = None
+    for candidate in candidates:
+        newer = content_date(session, candidate["url"])
+        if newer is not None and newer > current and (
+            candidate is found or discover_reiki_urls.names_municipality(session, candidate["url"], name)
+        ):
+            return {**candidate, "note": f"内容が新しい入口へ移った（{current} → {newer}）: {candidate['note']}"}
+        seen = seen or newer
+    if not candidates or candidates[0] is not found:
+        return found
+    return {**found, "confidence": "low",
+            "note": f"別の入口があるが、内容が新しいと確かめられない（今 {current}、見つけた入口 {seen}）: {found['note']}"}
+
+
 def due_dead_entries(task_name: str, dead: dict[str, str], *, retry_days: int) -> list[str]:
     """入口が死んだ自治体のうち、この入口でまだ探し直していないもの。
 
@@ -341,6 +441,9 @@ def run(task_name: str, *, limit: int = DEFAULT_LIMIT, retry_days: int = 14,
     # 何度探しても見つからないものが多く、そちらを先にすると枠が残らない。
     dead = dead_entries(task_name)
     codes = due_dead_entries(task_name, dead, retry_days=retry_days)
+    # 次に、入口は生きているのに内容が古いもの（例規だけ）。
+    stale = {code: url for code, url in stale_reiki_entries().items() if code not in dead} if task_name == "reiki" else {}
+    codes += due_dead_entries(task_name, stale, retry_days=max(retry_days, STALE_RETRY_DAYS))
     if limit:
         codes = codes[:limit]
     if not limit or len(codes) < limit:
@@ -366,7 +469,7 @@ def run(task_name: str, *, limit: int = DEFAULT_LIMIT, retry_days: int = 14,
     for index, code in enumerate(codes, 1):
         name = names.get(code, "")
         homepage = homepages.get(code, "")
-        replaces_url = dead.get(code, "")
+        replaces_url = dead.get(code, "") or stale.get(code, "")
         if not homepage:
             if not dry_run:
                 discovered_sources.record(task_name, code, confidence="none",
@@ -376,6 +479,8 @@ def run(task_name: str, *, limit: int = DEFAULT_LIMIT, retry_days: int = 14,
         try:
             behind = search_system_behind(replaces_url) if task_name == "gijiroku" and replaces_url else None
             found = behind or discover(session, code, name, homepage)
+            if code in stale:
+                found = newer_than_registered(session, found, replaces_url, code, name)
         except Exception as error:
             found = {"url": "", "system_type": "", "confidence": "none", "note": f"error: {error}"}
 

@@ -26,7 +26,7 @@ PROJECT_ID = f"hyoka-project:{SLUG}:{DOC}:{DOC}-1"
 def api(tmp_path):
     for name in (
         "app/api/hyoka-projects.php", "app/api/hyoka-aggregate.php", "app/api/hyoka-project.php",
-        "lib/hyoka_projects.php", "lib/opensearch_search.php", "lib/japanese_search.php", "lib/municipalities.php",
+        "lib/hyoka_projects.php", "lib/opensearch_search.php", "lib/reiki/source_manifest.php", "lib/japanese_search.php", "lib/municipalities.php",
         "lib/hyoka_display.php", "lib/python/japanese_search_tokenizer.py",
         "data/municipalities/municipality_master.tsv",
         "data/municipalities/assembly_minutes_system_urls.tsv", "data/municipalities/reiki_system_urls.tsv",

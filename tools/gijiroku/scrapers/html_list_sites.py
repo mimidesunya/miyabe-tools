@@ -20,6 +20,10 @@
 | echizen-search | 越前市議会（poseidon） | `Record/?treedepth=年` | `Document4/index.exe` |
 | yoshinogawa-asp | 吉野川市議会（ASP） | `index.asp` の年見出し | 日ごとの枠の発言ページを連結 |
 | iwate-kengikai | 岩手県議会（県の会議録システム） | `Zenbun/` のツリー（年 → 定例会 → 種別） | 目次の日の範囲 `page/<id>/<開始>/<終了>` |
+| tonami-kaigiroku | 砺波市議会（WordPress） | 入口（今年）と会議録ライブラリ（去年まで）→ 会議ごとの一覧 | 「議事日程・名簿」と「本文」の記事を連結 |
+| kochi-gijiroku | 安芸市・南国市・須崎市・中土佐町・四万十町 | `index.php?hdngo=令和&hdnYear=5` → 会期 `giji_kaisai.php` | `giji_dtl.php`（日ごとにつなぐ。添付だけの頁は PDF） |
+| frame-kaigiroku | 明和町・小鹿野町 | 一覧 1 枚に会議が全部 | 会議ごとのフレームの目次に並ぶ日ごとの頁 |
+| zenbun-kaigiroku | 和歌山県・江別市・清水町（北海道） | 年ごと・会期ごとの目次 | 1 日分の全文の頁（委員会の一部は PDF） |
 
 使い方:
     python3 tools/gijiroku/scrapers/html_list_sites.py --slug 13102-chuo-ku --max-meetings 3
@@ -29,12 +33,15 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import html
 import os
 import re
 import sys
 import time
+import unicodedata
 from dataclasses import asdict, dataclass
+from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
@@ -60,6 +67,8 @@ class MeetingItem:
     url: str
     year_label: str
     meeting_group: str | None = None
+    # 取得元の書き方から開催日が決まるアダプタだけが入れる。空なら本文から探す。
+    held_on: str | None = None
 
 
 def now_ts() -> str:
@@ -207,14 +216,50 @@ def slice_between(page_html: str, start_markers: list[str], end_markers: list[st
 # ---------------------------------------------------------------- adapters
 
 
+class EmptyPdfText(RuntimeError):
+    """添付の PDF が紙を写しただけで、文字を持たない。取り損ねではない。"""
+
+
 class Adapter:
     system_type = ""
+    # 自治体ごとの作業場所。本体が入れる。手元の PDF を置くアダプタだけが使う。
+    work_dir: Path | None = None
 
     def discover(self, session: requests.Session, source_url: str, timeout_ms: int, walk: dict) -> list[MeetingItem]:
         raise NotImplementedError
 
     def fetch_text(self, session: requests.Session, item: MeetingItem, timeout_ms: int) -> str:
         raise NotImplementedError
+
+    # 紙を写しただけの PDF（中土佐町の平成23年度までなど）は、手元に置いて OCR の掃き取りのときに字にする。
+    def scan_path(self, key: str, number: int) -> Path:
+        return self.work_dir / "pdfs" / "scans" / f"{key}-{number}.pdf"
+
+    def kept_scans(self, key: str) -> list[Path]:
+        """前の周で取った、字の無い PDF。新しいうちは取り直さない。"""
+        import kami_city_pdf  # noqa: WPS433
+
+        paths: list[Path] = []
+        while self.work_dir is not None and kami_city_pdf.local_pdf_is_fresh(self.scan_path(key, len(paths) + 1)):
+            paths.append(self.scan_path(key, len(paths) + 1))
+        return paths
+
+    def keep_scans(self, key: str, documents: list[bytes]) -> list[Path]:
+        if self.work_dir is None:
+            return []
+        paths = [self.scan_path(key, number) for number in range(1, len(documents) + 1)]
+        for path, raw in zip(paths, documents):
+            gijiroku_storage.write_bytes(path, raw, compress=False)
+        return paths
+
+    @staticmethod
+    def scanned_text(paths: list[Path], url: str) -> str:
+        import kami_city_pdf  # noqa: WPS433
+
+        texts = [text for text in (kami_city_pdf.ocr_pdf_when_enabled(path)[0] for path in paths) if text]
+        if not texts:
+            raise EmptyPdfText(url)
+        return "\n\n".join(texts)
 
 
 class ShizuokaNotes(Adapter):
@@ -1055,11 +1100,873 @@ class IwateKengikai(Adapter):
         return html_to_text(slice_between(page_html, [self.BODY_START], ["</div>"]))
 
 
+class TonamiKaigiroku(Adapter):
+    """砺波市議会の会議録（`https://info.city.tonami.lg.jp/`、平成7年から）。
+
+    入口に今年の会議、「会議録ライブラリ」（`134-2/`）の 1 枚に去年までの会議
+    （本会議・常任委員会・特別委員会）が並ぶ。
+    会議ごとの一覧に 1 日 1 組の記事「…（第１号） 議事日程・名簿」「…（第１号）　本文」が
+    並ぶ。発言は本文の記事、開催日と出席者は名簿の記事にしか無いので、2 つをつないで
+    1 件にする（2026-12-25 時点で会議ごとの一覧 260 枚）。
+    """
+
+    system_type = "tonami-kaigiroku"
+    LISTING_RE = re.compile(r"/\d+-2/$")
+    POST_RE = re.compile(r"/\d+/$")
+    BODY_LABEL_RE = re.compile(r"\s*本文$")
+    ROSTER_LABEL_RE = re.compile(r"\s*(?:議事日程・)?名簿$")
+    GROUP_RE = re.compile(r"<title>[^<]*?【([^】]+)】")
+    HELD_RE = re.compile(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*午[前後][^\n]*?開[会議]")
+
+    def __init__(self) -> None:
+        # 本文の記事 → 名簿の記事。
+        self.rosters: dict[str, str] = {}
+
+    def discover(self, session, source_url, timeout_ms, walk):
+        links = anchors(fetch(session, source_url, timeout_ms=timeout_ms), source_url)
+        libraries = [url for url, text in links if text == "会議録ライブラリ" and url != source_url]
+        for library_url in dict.fromkeys(libraries):
+            links += anchors(fetch(session, library_url, timeout_ms=timeout_ms, referer=source_url), library_url)
+        # 使い方・お問い合わせも同じ形の URL なので、会議の名前が付いたものだけを開く。
+        listings = list(
+            dict.fromkeys(
+                url
+                for url, text in links
+                if self.LISTING_RE.search(url) and re.search(r"定例会|臨時会|委員会|協議会", text)
+            )
+        )
+        items: list[MeetingItem] = []
+        seen: set[str] = set()
+        # 入口からライブラリへのリンクが無くなったら、去年までの会議を丸ごと見失っている。
+        missed: list[str] = [] if libraries else [f"{source_url}: 会議録ライブラリへのリンクが見つかりません"]
+        for index, listing_url in enumerate(listings, start=1):
+            if index % 20 == 0:
+                # 一覧は 260 枚ある。黙って歩くと見張りに止まったと見なされる。
+                print(f"[INFO] 一覧 {index}/{len(listings)} 枚目 / 会議 {len(items)} 件", flush=True)
+            try:
+                listing = fetch(session, listing_url, timeout_ms=timeout_ms, referer=source_url)
+            except Exception as exc:
+                missed.append(f"{listing_url}: {exc}")
+                continue
+            time.sleep(1.0)
+            group = self.GROUP_RE.search(listing)
+            posts = [(url, text) for url, text in anchors(listing, listing_url) if self.POST_RE.search(url)]
+            # 名簿は本文のすぐ前に並ぶ。同じ会期に 2 回開いた委員会は題名も同じなので、
+            # 題名だけで引くと別の日の名簿が付く（令和7年6月の文教民生病院常任委員会など）。
+            rosters: dict[str, str] = {}
+            found = 0
+            for url, text in posts:
+                if self.ROSTER_LABEL_RE.search(text):
+                    rosters[self.ROSTER_LABEL_RE.sub("", text)] = url
+                if not self.BODY_LABEL_RE.search(text):
+                    continue
+                found += 1
+                title = self.BODY_LABEL_RE.sub("", text)
+                if url in seen or not title:
+                    continue
+                seen.add(url)
+                self.rosters[url] = rosters.pop(title, "")
+                items.append(
+                    MeetingItem(
+                        title=title,
+                        url=url,
+                        year_label=year_label_from(title) or "不明",
+                        meeting_group=normalize_space(html.unescape(group.group(1))) if group else None,
+                    )
+                )
+            if not found:
+                missed.append(f"{listing_url}: 本文の記事が見つかりません")
+        walk["missed_pages"] = len(missed)
+        walk["missed_examples"] = missed[:10]
+        return items
+
+    @staticmethod
+    def article_text(page_html: str) -> str:
+        return html_to_text(slice_between(page_html, ['<div class="article-content"'], ["<!-- .entry-content -->"]))
+
+    def fetch_text(self, session, item, timeout_ms):
+        roster = ""
+        roster_url = self.rosters.get(item.url, "")
+        if roster_url:
+            roster = self.article_text(fetch(session, roster_url, timeout_ms=timeout_ms, referer=item.url))
+            time.sleep(1.0)
+            item.held_on = self.held_on(item.title, roster)
+        body = self.article_text(fetch(session, item.url, timeout_ms=timeout_ms))
+        return "\n\n".join(part for part in (roster, body) if part)
+
+    @classmethod
+    def held_on(cls, title: str, roster: str) -> str | None:
+        """名簿の「８月２５日　午前１０時０５分　開会」に、題名の年を付ける。"""
+        year = minutes_kind.gregorian_year_from_label(title, None)
+        match = cls.HELD_RE.search(to_ascii_digits(roster))
+        if year is None or match is None:
+            return None
+        try:
+            return date(year, int(match.group(1)), int(match.group(2))).isoformat()
+        except ValueError:
+            return None
+
+
+class YawatahamaGikai(Adapter):
+    """八幡浜市議会の本会議（平成17年の合併から）。
+
+    「本会議」の頁の表に、会期 1 つが 1 行、開いた日「9/1」が 1 つずつ会議録の頁へのリンクとして並ぶ。
+    前の任期の分は、同じ形の別の頁（「平成21年8月28日～平成25年8月27日」など）にある。
+    日程・議案・賛否の欄は会議録ではないので採らない（2026-12-25 時点で 4 枚・427 件）。
+    """
+
+    system_type = "yawatahama-gikai"
+    TERM_RE = re.compile(r"平成\d+年\d+月\d+日\s*[～~〜]")
+    # 年の欄は「令和8年」「31年」「25」。元号の無いものは平成。
+    YEAR_RE = re.compile(r"(令和|平成)?\s*(元|\d{1,2})\s*年?")
+    SESSION_RE = re.compile(r"(\d{1,2})(?:月|/\d{1,2})")
+    DAY_RE = re.compile(r"(\d{1,2})/(\d{1,2})")
+
+    def discover(self, session, source_url, timeout_ms, walk):
+        entry = fetch(session, source_url, timeout_ms=timeout_ms)
+        pages = [(source_url, entry)]
+        missed: list[str] = []
+        for url, text in dict(anchors(entry, source_url)).items():
+            if not self.TERM_RE.search(to_ascii_digits(text)):
+                continue
+            time.sleep(1.0)
+            try:
+                pages.append((url, fetch(session, url, timeout_ms=timeout_ms, referer=source_url)))
+            except Exception as exc:
+                missed.append(f"{url}: {exc}")
+        if len(pages) + len(missed) == 1:
+            missed.append(f"{source_url}: 前の任期の頁へのリンクが見つかりません")
+        items: dict[str, MeetingItem] = {}
+        for url, page_html in pages:
+            found = self.rows(page_html, url)
+            if not found:
+                missed.append(f"{url}: 会議録へのリンクが見つかりません")
+            for item in found:
+                items.setdefault(item.url, item)
+        walk["missed_pages"] = len(missed)
+        walk["missed_examples"] = missed[:10]
+        return list(items.values())
+
+    @classmethod
+    def rows(cls, page_html: str, page_url: str) -> list[MeetingItem]:
+        items: list[MeetingItem] = []
+        year: tuple[str, int] | None = None
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page_html, flags=re.S | re.I):
+            cells = re.findall(r"<td\b[^>]*>(.*?)</td>", row, flags=re.S | re.I)
+            texts = [to_ascii_digits(normalize_space(html_to_text(cell))) for cell in cells]
+            written = cls.YEAR_RE.fullmatch(texts[0]) if texts else None
+            if written:
+                year = (written.group(1) or "平成", 1 if written.group(2) == "元" else int(written.group(2)))
+                cells, texts = cells[1:], texts[1:]
+            month = cls.SESSION_RE.fullmatch(texts[0]) if texts else None
+            if year is None or month is None:
+                continue
+            year_label = f"{year[0]}{year[1]}年"
+            kind = "臨時会" if any(text == "臨時" for text in texts) else "定例会"
+            meeting = f"{year_label}{int(month.group(1))}月{kind}"
+            for cell in cells[1:]:
+                for url, text in anchors(cell, page_url):
+                    day = cls.DAY_RE.fullmatch(to_ascii_digits(text))
+                    if day is None or url.lower().endswith(".pdf"):
+                        continue
+                    try:
+                        held_on = date(
+                            (2018 if year[0] == "令和" else 1988) + year[1], int(day.group(1)), int(day.group(2))
+                        ).isoformat()
+                    except ValueError:
+                        held_on = None
+                    items.append(
+                        MeetingItem(
+                            title=f"{meeting}（{int(day.group(1))}月{int(day.group(2))}日）",
+                            # 末尾の「/」が抜けたリンクが混ざる。
+                            url=url.rstrip("/") + "/",
+                            year_label=year_label,
+                            meeting_group=meeting,
+                            held_on=held_on,
+                        )
+                    )
+        return items
+
+    def fetch_text(self, session, item, timeout_ms):
+        page_html = fetch(session, item.url, timeout_ms=timeout_ms)
+        start = '<div class="text-beginning"'
+        if start not in page_html:
+            raise RuntimeError(f"本文の枠が見つかりません: {item.url}")
+        return html_to_text(slice_between(page_html, [start], ['<div class="inquiry']))
+
+
+class FrameKaigiroku(Adapter):
+    """1 回の会議がフレームで組まれた HTML の会議録（群馬県明和町・埼玉県小鹿野町）。
+
+    一覧の頁に会議が全部並び、リンク先は「目次」と「本文」の 2 枠に分かれている。目次の枠に
+    「第１日」「第６日」と日ごとの頁へのリンクがあれば日ごとに、無ければ本文の枠を 1 件に
+    採る（小鹿野町は 1 会期が 1 頁）。明和町の平成24年までは日ごとに枠が別で、上の枠に
+    「１号」「２号（一般質問）」と並ぶ。題名も目次の枠にしかない（2026-12-25）。
+    汎用の PDF 巡回では、フレームの中の HTML を会議録として拾えない。
+    """
+
+    system_type = "frame-kaigiroku"
+    MEETING_RE = re.compile(r"定例会|臨時会|特別委員会")
+    DAY_RE = re.compile(r"^第?\s*\d+\s*[日号]")
+    FRAME_RE = re.compile(r"<frame\b[^>]*\bsrc=[\"']([^\"']+)[\"'][^>]*>", re.I)
+    TITLE_RE = re.compile(r"<title>(.*?)</title>", re.I | re.S)
+
+    def discover(self, session, source_url, timeout_ms, walk):
+        entry = fetch(session, source_url, timeout_ms=timeout_ms)
+        host = urlsplit(source_url).netloc
+        meetings = list(
+            dict.fromkeys(
+                url.split("#", 1)[0]
+                for url, text in anchors(entry, source_url)
+                if self.MEETING_RE.search(text)
+                and urlsplit(url).netloc == host
+                and urlsplit(url).path.lower().endswith((".html", ".htm"))
+            )
+        )
+        items: list[MeetingItem] = []
+        missed: list[str] = []
+        for index, url in enumerate(meetings, start=1):
+            if index % 20 == 0:
+                print(f"[INFO] 会議 {index}/{len(meetings)} / 会議録 {len(items)} 件", flush=True)
+            try:
+                found = self.frames(session, url, timeout_ms)
+            except Exception as exc:
+                missed.append(f"{url}: {exc}")
+                continue
+            items.extend(found)
+        walk["missed_pages"] = len(missed)
+        walk["missed_examples"] = missed[:10]
+        return list({item.url: item for item in items}.values())
+
+    def frames(self, session, url: str, timeout_ms: int) -> list[MeetingItem]:
+        """1 回の会議の、日ごとの頁。"""
+        time.sleep(1.0)
+        frames = [urljoin(url, html.unescape(src)) for src in self.FRAME_RE.findall(fetch(session, url, timeout_ms=timeout_ms))]
+        if len(frames) < 2:
+            # 同じ一覧に並ぶ傍聴の案内など。会議録はどれも 2 つ以上の枠を持つ。
+            return []
+        # 枠は 上（題）・目次・本文 の順に並び、本文が最後。
+        main = frames[-1]
+        title = ""
+        days: dict[str, str] = {}
+        for frame in frames[:-1]:
+            time.sleep(1.0)
+            page_html = fetch(session, frame, timeout_ms=timeout_ms, referer=url)
+            named = self.TITLE_RE.search(page_html)
+            if named and self.MEETING_RE.search(named.group(1)):
+                title = title or normalize_space(html.unescape(named.group(1)))
+            for link, text in anchors(page_html, frame):
+                if self.DAY_RE.match(to_ascii_digits(text)) and "#" not in link:
+                    # 平成24年までの「１号」は、枠をもう一度組んだ頁（…-1-n.html）へ飛ぶ。
+                    days.setdefault(re.sub(r"-n\.html$", ".html", link), to_ascii_digits(text))
+        title = re.sub(r"\s*【.*$|\s*目次$", "", title)
+        return [
+            MeetingItem(
+                title=normalize_space(f"{title} {day}"),
+                url=link,
+                year_label=year_label_from(title) or "不明",
+                meeting_group=title or None,
+            )
+            for link, day in (days or {main: ""}).items()
+        ]
+
+    def fetch_text(self, session, item, timeout_ms):
+        return html_to_text(self.TITLE_RE.sub("", fetch(session, item.url, timeout_ms=timeout_ms)))
+
+
+class KochiGijiroku(Adapter):
+    """高知県内の市町が使う「議会議事録」（安芸市・南国市・須崎市・中土佐町・四万十町）。
+
+    `/gijiroku/` に年度の表があり、`index.php?hdngo=令和&hdnYear=5` でその年度の会議、
+    `giji_kaisai.php?hdnID=` で 1 会期の文書、`giji_dtl.php?hdnID=` で本文が出る。
+    入口の頁に並ぶのは今年度の分だけで、年度の切り替えは画面では送信フォームになっている
+    ため、汎用の巡回では今年度しか取れていなかった（2026-12-25。南国市は平成18年度から
+    載せているのに 42 件）。添付の PDF は URL が巡回のたびに変わる（`downfile`）ので、
+    1 件の URL には本文の頁を使う。
+
+    文書の分け方は自治体ごとに違う。
+    - 安芸市: 「平成23年12月19日 議事日程」に続けて、その日の質問・採決が 1 つずつ並ぶ。
+      1 日分をつないで 1 件にする。
+    - 南国市: 「議事録データ（一般質問１日目）」の PDF がある会期はそれを採る。
+      無い会期は、質問者ごとの頁を日ごとにつなぐ。
+    - 須崎市: 議案書・通告・議決一覧と並んだ「会議録」だけを採る。
+    - 四万十町: 「会議録」の区分（`hdnKatugi=130`）に、年ごとに 1 日 1 件で並ぶ。平成24年からの
+      文書名は「令和8年第4回臨時会10月26日」で「会議録」と書いていないため、会期の頁からは
+      議案書と見分けられない。
+    - 中土佐町: 「１日目 行政報告」と、日ごとに PDF が付く。
+    """
+
+    system_type = "kochi-gijiroku"
+    TERM_RE = re.compile(r"fncYearSet\('([^']+)',\s*'(\d+)'\)")
+    OPENED_RE = re.compile(r"[（(]\s*開[会催]日\s*[:：]\s*(\d{4})/(\d{1,2})/(\d{1,2})\s*[）)]")
+    # 南国市の「（一般質問）」「（その他）」、須崎市の「（本会議会議録）」。
+    CATEGORY_RE = re.compile(r"\s*[（(](一般質問|市長提案|議員提案|その他|議会日程|本会議会議録|委員会会議録)[）)]$")
+    # 会議録と同じ列に並ぶ、会議録でない文書。
+    SIDE_DOCUMENT_RE = re.compile(r"目次|会期日程|付託表|文書表|通告|議決一覧|議決結果")
+    MINUTES_LABEL_RE = re.compile(r"会議録|議事録")
+    DAY_HEAD_RE = re.compile(r"^((?:令和|平成)\s*(?:元|\d+)年\s*\d+月\s*\d+日)\s*議事日程$")
+    QUESTION_DAY_RE = re.compile(r"^(一般質問\s*\d+日目)")
+    # 質問者ごとの頁に分かれている自治体（南国市）。
+    QUESTIONER_HOST = "www.city.nankoku.lg.jp"
+    # 会議録と名の付いた文書だけを採る自治体。
+    MINUTES_ONLY_HOSTS = ("www.city.susaki.lg.jp",)
+    # 会議録の区分があり、年ごとの一覧に会議録だけが並ぶ自治体。
+    MINUTES_SHELVES = {"www.town.shimanto.lg.jp": "130"}
+    MONTH_DAY_RE = re.compile(r"(\d{1,2})\s*[月/]\s*(\d{1,2})")
+
+    def __init__(self) -> None:
+        # 1 件の URL → つなぐ頁の URL。
+        self.parts: dict[str, list[str]] = {}
+
+    def discover(self, session, source_url, timeout_ms, walk):
+        entry = fetch(session, source_url, timeout_ms=timeout_ms)
+        terms = list(dict.fromkeys(self.TERM_RE.findall(entry)))
+        missed: list[str] = [] if terms else [f"{source_url}: 年度の一覧が見つかりません"]
+        sessions: dict[str, tuple[str, str, int]] = {}
+        shelf = self.MINUTES_SHELVES.get(urlsplit(source_url).netloc)
+        shelved: dict[str, MeetingItem] = {}
+        for era, number in terms:
+            query = f"hdngo={quote(era)}&hdnYear={number}"
+            term_url = urljoin(source_url, f"index.php?hdnKatugi={shelf}&{query}" if shelf else f"index.php?{query}")
+            time.sleep(1.0)
+            try:
+                listing = fetch(session, term_url, timeout_ms=timeout_ms, referer=source_url)
+            except Exception as exc:
+                missed.append(f"{term_url}: {exc}")
+                continue
+            for url, text in anchors(listing, term_url):
+                if shelf and "giji_dtl.php" in url:
+                    shelved.setdefault(url, self.shelved_item(url, text, era, int(number)))
+                elif not shelf and "giji_kaisai.php" in url:
+                    sessions.setdefault(url, (text, era, int(number)))
+        items: list[MeetingItem] = list(shelved.values())
+        for index, (url, (name, era, number)) in enumerate(sessions.items(), start=1):
+            if index % 20 == 0:
+                print(f"[INFO] 会期 {index}/{len(sessions)} / 会議 {len(items)} 件", flush=True)
+            time.sleep(1.0)
+            try:
+                page_html = fetch(session, url, timeout_ms=timeout_ms, referer=source_url)
+            except Exception as exc:
+                missed.append(f"{url}: {exc}")
+                continue
+            documents = [(link, text) for link, text in anchors(page_html, url) if "giji_dtl.php" in link]
+            items.extend(self.meetings(name, self.year_label(name, era, number), documents))
+        walk["missed_pages"] = len(missed)
+        walk["missed_examples"] = missed[:10]
+        return items
+
+    @classmethod
+    def shelved_item(cls, url: str, text: str, era: str, number: int) -> MeetingItem:
+        """会議録の区分に並ぶ 1 件（四万十町）。"""
+        label = to_ascii_digits(normalize_space(text))
+        year_label = cls.year_label(label, era, number)
+        day = cls.MONTH_DAY_RE.search(label)
+        return MeetingItem(
+            title=label if cls.MINUTES_LABEL_RE.search(label) else f"{label} 会議録",
+            url=url,
+            year_label=year_label,
+            meeting_group=normalize_space(re.split(r"会議録|[（(]|\d{1,2}月", label)[0]) or None,
+            held_on=cls.iso_day(f"{year_label}{day.group(1)}月{day.group(2)}日") if day else None,
+        )
+
+    @classmethod
+    def year_label(cls, name: str, era: str, number: int) -> str:
+        """会期の年。名前に無ければ開会日、それも無ければ年度と月から決める（須崎市の古い会期）。"""
+        plain = to_ascii_digits(name)
+        written = year_label_from(plain)
+        if written:
+            return written
+        opened = cls.OPENED_RE.search(plain)
+        if opened:
+            return era_from_western(int(opened.group(1)))
+        western = {"昭和": 1925, "平成": 1988, "令和": 2018}.get(era, 0) + number
+        month = re.search(r"(\d{1,2})月", plain)
+        return era_from_western(western + (1 if month and int(month.group(1)) <= 3 else 0))
+
+    def meetings(self, name: str, year_label: str, documents: list[tuple[str, str]]) -> list[MeetingItem]:
+        """1 会期に並ぶ文書を、1 件ずつの会議録にまとめる。"""
+        plain_name = to_ascii_digits(name)
+        opened = self.OPENED_RE.search(plain_name)
+        opened_on = "-".join([opened.group(1), *(part.zfill(2) for part in opened.groups()[1:])]) if opened else None
+        meeting = normalize_space(self.OPENED_RE.sub("", plain_name))
+        rows = []
+        for url, text in documents:
+            label = to_ascii_digits(normalize_space(text.replace("\u00a0", " ")))
+            category = self.CATEGORY_RE.search(label)
+            label = self.CATEGORY_RE.sub("", label)
+            if category and category.group(1).endswith("会議録"):
+                label = f"{label} {category.group(1)}"
+            if not self.SIDE_DOCUMENT_RE.search(label):
+                rows.append((url, label))
+        named = [row for row in rows if self.MINUTES_LABEL_RE.search(row[1])]
+        host = urlsplit(documents[0][0]).netloc if documents else ""
+        if named or host in self.MINUTES_ONLY_HOSTS:
+            rows = named
+        groups: list[tuple[str, str | None, list[str]]] = []
+        if any(self.DAY_HEAD_RE.match(label) for _url, label in rows):
+            for url, label in rows:
+                day = self.DAY_HEAD_RE.match(label)
+                if day or not groups:
+                    groups.append((day.group(1).replace(" ", "") if day else label, self.iso_day(label), [url]))
+                else:
+                    groups[-1][2].append(url)
+        elif host == self.QUESTIONER_HOST and not named:
+            groups = self.question_days(rows, opened_on)
+        else:
+            groups = [(label, None, [url]) for url, label in rows]
+        items = []
+        for label, held_on, urls in groups:
+            self.parts[urls[0]] = urls
+            items.append(
+                MeetingItem(
+                    title=self.title(meeting, year_label, label),
+                    url=urls[0],
+                    year_label=year_label,
+                    meeting_group=meeting,
+                    held_on=held_on,
+                )
+            )
+        return items
+
+    @classmethod
+    def question_days(
+        cls, rows: list[tuple[str, str]], opened_on: str | None
+    ) -> list[tuple[str, str | None, list[str]]]:
+        """南国市の古い会期。初日・一般質問の日ごと・その後の質疑と採決に分ける。
+
+        質疑や採決の頁には日付が無く、何日目かも書いていないので、最後の一般質問より
+        後ろは 1 件にまとめる。
+        """
+        groups: list[tuple[str, str | None, list[str]]] = []
+        questions = [index for index, (_url, label) in enumerate(rows) if cls.QUESTION_DAY_RE.match(label)]
+        for index, (url, label) in enumerate(rows):
+            question = cls.QUESTION_DAY_RE.match(label)
+            heading = question.group(1).replace(" ", "") if question else ""
+            if not groups:
+                groups.append((heading or label, None if question else opened_on, [url]))
+            elif question and groups[-1][0] != heading:
+                groups.append((heading, None, [url]))
+            elif questions and index == questions[-1] + 1:
+                names = "・".join(dict.fromkeys(name for _url, name in rows[index:]))
+                groups.append((f"会議録（{names}）", None, [url]))
+            else:
+                groups[-1][2].append(url)
+        return groups
+
+    @staticmethod
+    def title(meeting: str, year_label: str, label: str) -> str:
+        """「令和7年 第440回市議会定例会 一般質問1日目」の形にする。"""
+        if ERA_YEAR_RE.search(label) and "会" in label:
+            return label
+        label = re.sub(r"^(?:PDF)?", "", unicodedata.normalize("NFKC", label))
+        head = meeting if ERA_YEAR_RE.search(meeting) else f"{year_label} {meeting}"
+        # 須崎市の文書名は会期の名前で始まる。南国市の「第440回市議会定例会初日」も同じ。
+        for part in sorted(re.split(r"[\s・]+", meeting), key=len, reverse=True):
+            if len(part) > 4 and part in label:
+                label = label.replace(part, "")
+        label = label.strip(" ・")
+        return normalize_space(f"{head} {label}") if label and label not in head else head
+
+    @staticmethod
+    def iso_day(value: str) -> str | None:
+        match = re.search(r"(令和|平成)\s*(元|\d+)年\s*(\d+)月\s*(\d+)日", value)
+        if match is None:
+            return None
+        year = {"平成": 1988, "令和": 2018}[match.group(1)] + (1 if match.group(2) == "元" else int(match.group(2)))
+        try:
+            return date(year, int(match.group(3)), int(match.group(4))).isoformat()
+        except ValueError:
+            return None
+
+    def fetch_text(self, session, item, timeout_ms):
+        texts = []
+        for index, url in enumerate(self.parts.get(item.url) or [item.url]):
+            if index:
+                time.sleep(1.0)
+            texts.append(self.document_text(session, url, timeout_ms))
+        return "\n\n".join(text for text in texts if text)
+
+    def document_text(self, session, url: str, timeout_ms: int) -> str:
+        """本文の頁の字。字が無く PDF だけが付いた頁は、PDF の字を読む。"""
+        import kami_city_pdf  # noqa: WPS433
+
+        key = parse_qs(urlsplit(url).query).get("hdnID", ["0"])[0]
+        scans = self.kept_scans(key)
+        if not scans:
+            page_html = fetch(session, url, timeout_ms=timeout_ms)
+            block = slice_between(page_html, ["<h2"], ['<form name="form"'])
+            body, _mark, _files = html_to_text(block).partition("○添付ファイル")
+            attached = list(dict.fromkeys(link for link, _text in anchors(block, url) if "downfile" in link))
+            if len(body) >= 400 or not attached:
+                return body.strip()
+            documents = []
+            for link in attached:
+                time.sleep(1.0)
+                documents.append(kami_city_pdf.request_pdf_bytes(session, link, timeout_ms))
+            texts = [text for text in map(kami_city_pdf.extract_document_text, documents) if text]
+            if texts:
+                return "\n\n".join([body.strip(), *texts]).strip()
+            scans = self.keep_scans(key, documents)
+        return self.scanned_text(scans, url)
+
+
+@dataclass(frozen=True)
+class ZenbunSite:
+    """1 日分の全文の頁を持つ議会の、入口からの辿り方。正規表現は「リンク文字列 URL」に当てる。"""
+
+    # 登録した入口のほかに見る一覧（委員会、古い年など）。
+    entries: tuple[str, ...]
+    # 1 日分の全文（または 1 回分の PDF）へのリンク。
+    day: str
+    # 本文の始まりと終わりの印。
+    body: tuple[tuple[str, ...], tuple[str, ...]]
+    # 年ごとに分かれた一覧の頁。
+    shelf: str = r"(?!)"
+    # 会期の頁。空なら、一覧の頁に日ごとのリンクがそのまま並ぶ。
+    session: str = ""
+    # 会期の名前にする見出し。空なら、会期の頁の題か、（会期の頁が無ければ）日ごとのリンクの文字を使う。
+    heading: str = ""
+    # 会期の頁の題（日ごとのリンクの文字）から落とす字。
+    title_trim: str = r"(?!)"
+    # 日ごとのリンクが無くても、会期の頁そのものが会議録になっている印（本文に当てる）。
+    whole: str = r"(?!)"
+    # 1 日分が何枚かに分かれているとき、続きの頁へのリンク。
+    following: str = r"(?!)"
+
+
+class ZenbunKaigiroku(Adapter):
+    """1 日分の会議録が 1 枚の HTML になっている議会（和歌山県・北海道江別市・北海道清水町）。
+
+    どこも PDF ではないので、汎用の PDF 巡回では議会だよりや委員会の要点しか取れていなかった
+    （2026-12-25）。議題や質問者ごとに切り出した頁も並ぶが、同じ中身なので全文だけを採る。
+
+    - 和歌山県: 目次の頁（会期ごと）に「◎第１号全文」が並ぶ。平成元年2月の分から。
+      委員会の会議記録（令和5年から）は別の一覧にあり、1 委員会が 1 頁。
+    - 江別市: 年ごとの目次に、会期の見出しと「令和7年3月3日（一般質問）」が並ぶ。
+      本会議は平成12年、委員会は令和4年から。まだ書いている途中の回は文字だけでリンクが無い。
+      平成20年代までは 1 日分が質問者ごとに分かれ、「次ページ」でつながっている。
+    - 清水町: 年 → 会期の議事日程表 →「当日の全会議録へ」。1 日だけの臨時会は、議事日程表の
+      頁がそのまま会議録になっている。委員会は表の「会議録」の PDF。平成28年までは別の棚。
+
+    次の 4 つは、会議録検索より前の年や委員会を、検索とは別に自分のサイトに置いている
+    （`tools/gijiroku/second_sources.py`）。
+
+    - 鳥取県: 委員会。年度 → 委員会 →「令和4年3月22日会議録」。平成18年度から。
+    - 群馬県: 平成28・29年度の委員会。リンクの文字が委員会の名前と日付。
+    - 宇陀市: 平成18〜26年の本会議。リンクの文字に日付は無く、本文の始めの「開会」の日を使う。
+    - 富谷市: 平成14年〜令和2年の本会議。会期の全部の日が 1 頁にある。
+    """
+
+    system_type = "zenbun-kaigiroku"
+    SITES = {
+        "www.pref.wakayama.lg.jp": ZenbunSite(
+            entries=("https://www.pref.wakayama.lg.jp/gijiroku2/test.html",),
+            session=r"^\S*(?:定例会|臨時会|特別委員会|議員初総会|全員協議会)\S* \S*/gijiroku2?/[dp]\d+\.html$",
+            day=r"第\d+号\s*全文|^\S*委員会\S* \S*/gijiroku2/",
+            title_trim=r"^県議会の活動[:：]|\s*目次$|[（(]委員会[)）]$",
+            whole=r"全員協議会記録|議員初総会|会議記録",
+            body=(('<div class="article"', '<div class="title"'), ("<!-- article -->", '<div id="footer"')),
+        ),
+        "www.city.ebetsu.hokkaido.jp": ZenbunSite(
+            entries=(),
+            shelf=r"^(?:令和|平成)\S*年分の目次 ",
+            day=r"^(?:令和|平成)(?:\d+|元)年\d+月\d+日.*(?:/site/gijiroku1/\d+\.html|\.pdf)$",
+            heading=r"h2",
+            following=r"^次ページ ",
+            body=(('<div id="main_body"',), ('<div id="section_footer"',)),
+        ),
+        "www.town.shimizu.hokkaido.jp": ZenbunSite(
+            entries=(
+                "https://www.town.shimizu.hokkaido.jp/gikai/committee/",
+                "https://www.town.shimizu.hokkaido.jp/gikai/past/kaigiroku/index.html",
+                "https://www.town.shimizu.hokkaido.jp/gikai/past/kaigiroku2/index.html",
+            ),
+            shelf=r"^(?:令和|平成)\S*年 \S*/(?:proceeding|committee|kaigiroku2?)/\d+/",
+            session=r"(?:日程表|会議録) \S*/details/",
+            day=r"^当日の全会議録|^会議録 \S*\.pdf$",
+            title_trim=r"\s*(?:議事日程表|会議日程表|会議録)$|[（(][^（()）]*月[^（()）]*[)）]\s*(?:議事|会議)日程表$",
+            whole=r"[○〇◯]\s*議長|[○〇◯]\s*委員長",
+            body=(('<div class="page-title"', '<div id="contents_in"'), ('<div class="inquiry-box"', "<!--main end-->")),
+        ),
+        "www.pref.tottori.lg.jp": ZenbunSite(
+            entries=(),
+            shelf=r"^\S*年度委員会会議録",
+            session=r"^(?!\S*年度)\S*(?:委員会|協議会) \S*/(?:dd\.aspx\?menuid=\d+|\d+\.htm)$",
+            # 平成18年度だけ「平成19年3月8日(木)（開会中）」と書く。「日」の抜けたものもある。
+            day=r"^(?:令和|平成)(?:\d+|元)年\d+月(?:\d+日\S*会議録\S*|\d+日?[（(].[)）][（(][開閉]会中[)）]) ",
+            title_trim=r"^(?:平成|令和)[^度]*度|/とりネット.*$|(?:会議録・活動報告|議事録|会議録)(?=$|/とりネット)",
+            body=(('<div class="Contents"',), ("<!-- ページ送り -->", '<div id="FooterPane"')),
+        ),
+        "www.pref.gunma.jp": ZenbunSite(
+            entries=("https://www.pref.gunma.jp/site/gikai/175648.html",),
+            day=r"^\S*委員会\S*(?:平成|令和)(?:\d+|元)年\d+月\d+日",
+            title_trim=r"[:：](?:平成|令和)[^度]*度",
+            body=(('<div id="main_body"',), ('<div id="section_footer"',)),
+        ),
+        "www.city.uda.lg.jp": ZenbunSite(
+            entries=(),
+            day=r"^(?:平成|令和)\S*(?:定例会|臨時会)\S*議事録 ",
+            title_trim=r"議事録$",
+            body=(('<div id="main_body"',), ('<div id="section_footer"',)),
+        ),
+        "www.tomiya-city.miyagi.jp": ZenbunSite(
+            entries=(),
+            shelf=r"^(?:平成|令和)\S*年 \S*/gijiroku/\d{4}/$",
+            day=r"(?:定例会|臨時会)\S* \S*/gijiroku/\d{4}/",
+            title_trim=r"開催日[:：]",
+            body=(('<div class="article__inner"',), ('<div class="article__contact"', '<aside class="sidebar"')),
+        ),
+    }
+    TITLE_RE = re.compile(r"<title>(.*?)</title>", re.I | re.S)
+    PAGE_HEADING_RE = re.compile(r"<h3[^>]*>(.*?)</h3>", re.I | re.S)
+    MEETING_NAME_RE = re.compile(r"(?:令和|平成|昭和)(?:\d+|元)年\d+月\s*\S*(?:定例会|臨時会)会議録")
+    # 和歌山県の平成14年までは「平成十四年九月十九日」と漢数字で書く。
+    KANJI_DAY_RE = re.compile(r"(昭和|平成)([元一二三四五六七八九十]+)年([一二三四五六七八九十]+)月([一二三四五六七八九十]+)日")
+    FULL_DAY_RE = re.compile(r"(令和|平成|昭和)\s*(元|\d+)年\s*(\d+)月\s*(\d+)日")
+    SHORT_DAY_RE = re.compile(r"(\d+)月\s*(\d+)日")
+    NUMBER_RE = re.compile(r"第\d+号")
+    ANCHOR_RE = re.compile(r"<a\b[^>]*?\bhref\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.I | re.S)
+
+    def site(self, url: str) -> ZenbunSite:
+        site = self.SITES.get(urlsplit(url).netloc)
+        if site is None:
+            raise RuntimeError(f"辿り方の決まりがありません: {url}")
+        return site
+
+    @classmethod
+    def links(cls, page_html: str, page_url: str, pattern: str) -> list[tuple[str, str, int]]:
+        """「リンク文字列 URL」に当たるリンクと、頁の中の位置。頁の中の位置への飛び先は同じ頁とみなす。"""
+        found: dict[str, tuple[str, str, int]] = {}
+        host = urlsplit(page_url).netloc
+        for match in cls.ANCHOR_RE.finditer(page_html):
+            url = urljoin(page_url, html.unescape(match.group(1)).strip()).split("#", 1)[0]
+            text = cls.plain(match.group(2))
+            if urlsplit(url).netloc == host and text and re.search(pattern, f"{text} {url}"):
+                found.setdefault(url, (url, text, match.start()))
+        return list(found.values())
+
+    @staticmethod
+    def plain(raw_html: str) -> str:
+        # 江別市の曜日には幅の無い空白（U+200B）が混ざる。
+        text = to_ascii_digits(html_to_text(raw_html)).replace(chr(0x200B), "")
+        return re.sub(r"\s+", " ", text).strip()
+
+    def discover(self, session, source_url, timeout_ms, walk):
+        site = self.site(source_url)
+        missed: list[str] = []
+        # 一覧の頁 → (中身, その頁の年)。清水町の平成27年の委員会は、題に年が無い。
+        listings: dict[str, tuple[str, str]] = {}
+
+        def open_page(url: str) -> str:
+            time.sleep(1.0)
+            try:
+                return fetch(session, url, timeout_ms=timeout_ms, referer=source_url)
+            except Exception as exc:
+                missed.append(f"{url}: {exc}")
+                return ""
+
+        for entry in (source_url, *site.entries):
+            page_html = open_page(entry)
+            listings[entry] = (page_html, "")
+            for url, text, _at in self.links(page_html, entry, site.shelf):
+                if url not in listings:
+                    listings[url] = (open_page(url), year_label_from(text))
+        items: dict[str, MeetingItem] = {}
+        if site.session:
+            sessions: dict[str, str] = {}
+            for url, (page_html, shelf_year) in listings.items():
+                for link, _text, _at in self.links(page_html, url, site.session):
+                    sessions.setdefault(link, shelf_year)
+            for index, (url, shelf_year) in enumerate(sessions.items(), start=1):
+                if index % 20 == 0:
+                    print(f"[INFO] 会期 {index}/{len(sessions)} / 会議録 {len(items)} 件", flush=True)
+                page_html = open_page(url)
+                if page_html:
+                    for item in self.session_items(site, page_html, url, shelf_year):
+                        items.setdefault(item.url, item)
+        else:
+            for url, (page_html, _shelf_year) in listings.items():
+                for item in self.listed_items(site, page_html, url):
+                    items.setdefault(item.url, item)
+        walk["missed_pages"] = len(missed)
+        walk["missed_examples"] = missed[:10]
+        return list(items.values())
+
+    def session_items(
+        self, site: ZenbunSite, page_html: str, page_url: str, shelf_year: str = ""
+    ) -> list[MeetingItem]:
+        """会期の頁に並ぶ、日ごとの会議録。"""
+        named = self.TITLE_RE.search(page_html)
+        # 清水町の平成28年までは、頁の題が「北海道清水町議会」で、会期の名前は見出しにある。
+        title = re.split(r"\s*[|｜]\s*", self.plain(named.group(1)))[0] if named else ""
+        committee = normalize_space(re.sub(site.title_trim, "", title))
+        if not ERA_YEAR_RE.search(title):
+            heading = self.PAGE_HEADING_RE.search(page_html)
+            title = self.plain(heading.group(1)) if heading else title
+        if not ERA_YEAR_RE.search(title):
+            # 和歌山県の平成21年9月〜22年2月の目次は、題が「和歌山県議会」だけ。
+            written = self.MEETING_NAME_RE.search(self.plain(page_html))
+            title = written.group(0) if written else title
+        meeting = normalize_space(re.sub(site.title_trim, "", title))
+        if shelf_year and not ERA_YEAR_RE.search(meeting):
+            meeting = f"{shelf_year} {meeting}"
+        year_label = year_label_from(meeting)
+        items = []
+        for url, text, at in self.links(page_html, page_url, site.day):
+            text = re.sub(r"(月\d+)(?=[（(])", r"\1日", text)
+            if self.FULL_DAY_RE.search(text):
+                # 鳥取県: 委員会の頁に「令和4年3月22日会議録」が並ぶ。頁の題の年度ではなく、開いた日の年を付ける。
+                items.append(self.day_item(committee, url, self.last_day(text, "")))
+                continue
+            number = self.NUMBER_RE.search(text)
+            before = self.plain(page_html[max(0, at - 1500):at])
+            if number:
+                name, held_on = f"{meeting} {number.group(0)}", None
+            elif text.endswith("委員会") and "/gijiroku2/" in url:
+                name, held_on = f"{re.sub(r'定例会$|臨時会$', '', meeting)}{text}会議記録", None
+            else:
+                held_on = self.last_day(before, year_label)
+                name = f"{meeting} 会議録" if urlsplit(url).path.lower().endswith(".pdf") else meeting
+                name += f"（{int(held_on[5:7])}月{int(held_on[8:10])}日）" if held_on else ""
+            items.append(self.item(name, url, meeting, year_label, held_on))
+        if not items and re.search(site.whole, self.body(site, page_html, page_url)):
+            # 1 日だけの会期は、題に開いた日がある（「令和7年第6回清水町議会臨時会（11月27日）」）。
+            held_on = self.last_day(title, year_label) if len(self.SHORT_DAY_RE.findall(title)) == 1 else None
+            day = f"（{int(held_on[5:7])}月{int(held_on[8:10])}日）" if held_on and "日" not in meeting else ""
+            items.append(self.item(f"{meeting}{day}", page_url, meeting, year_label, held_on))
+        return items
+
+    def listed_items(self, site: ZenbunSite, page_html: str, page_url: str) -> list[MeetingItem]:
+        """見出しの下に日ごとのリンクが並ぶ目次の頁。"""
+        if not site.heading:
+            return [
+                self.named_item(normalize_space(re.sub(site.title_trim, "", text)), url)
+                for url, text, _at in self.links(page_html, page_url, site.day)
+            ]
+        headings = [
+            (match.start(), self.plain(match.group(1)))
+            for match in re.finditer(rf"<{site.heading}\b[^>]*>(.*?)</{site.heading}>", page_html, flags=re.I | re.S)
+        ]
+        items = []
+        for url, text, at in self.links(page_html, page_url, site.day):
+            meeting = next((name for start, name in reversed(headings) if start < at), "")
+            year_label = year_label_from(text)
+            held_on = self.last_day(text, year_label)
+            rest = re.sub(
+                r"[（(][日月火水木金土](?:曜日?)?[)）]|\[PDF.*$", "", self.FULL_DAY_RE.sub("", text, count=1)
+            )
+            detail = "・".join(re.findall(r"[^（()）\s]+", rest))
+            day = f"{int(held_on[5:7])}月{int(held_on[8:10])}日" if held_on else text
+            name = f"{year_label}{meeting}（{day}{'・' + detail if detail else ''}）"
+            items.append(self.item(name, url, f"{year_label}{meeting}", year_label, held_on))
+        return items
+
+    def named_item(self, text: str, url: str) -> MeetingItem:
+        """リンクの文字がそのまま会議の名前になっている会議録。"""
+        written = self.FULL_DAY_RE.search(text)
+        if written:  # 群馬県「総務企画常任委員会（総務部関係）平成29年12月8日（金曜日）」
+            name = re.sub(r"\s*[（(][日月火水木金土]曜日?[)）]\s*$", "", self.FULL_DAY_RE.sub("", text, count=1))
+            return self.day_item(name, url, self.last_day(written.group(0), ""))
+        year_label = year_label_from(text)
+        opened = self.SHORT_DAY_RE.search(text)  # 富谷市「平成14年第4回富谷町議会定例会（12月12日～12月18日）」
+        held_on = self.last_day(opened.group(0), year_label) if opened else None
+        return self.item(text, url, re.sub(r"\s*[（(].*$", "", text), year_label, held_on)
+
+    def day_item(self, meeting: str, url: str, held_on: str | None) -> MeetingItem:
+        """会議の名前と開いた日だけが分かっている会議録。"""
+        if held_on is None:
+            return self.item(meeting, url, meeting, "", None)
+        item = self.item(meeting, url, meeting, "", held_on)
+        item.title = f"{item.year_label}{meeting}（{int(held_on[5:7])}月{int(held_on[8:10])}日）"
+        return item
+
+    @staticmethod
+    def item(title: str, url: str, meeting: str, year_label: str, held_on: str | None) -> MeetingItem:
+        if held_on:
+            # 「平成31年・令和元年」とまとめた頁の会議も、開いた日の元号にする。
+            year, month = int(held_on[:4]), int(held_on[5:7])
+            year_label = "平成31年" if year == 2019 and month < 5 else era_from_western(year)
+        return MeetingItem(
+            title=normalize_space(title),
+            url=url,
+            year_label=year_label or "不明",
+            meeting_group=meeting or None,
+            held_on=held_on,
+        )
+
+    @classmethod
+    def last_day(cls, text: str, year_label: str) -> str | None:
+        """文の中で最後に書いてある日。年が無ければ会期の年とみなす。"""
+        full = list(cls.FULL_DAY_RE.finditer(text))
+        short = list(cls.SHORT_DAY_RE.finditer(text))
+        if not short:
+            return None
+        written = full[-1].groups() if full and full[-1].end() >= short[-1].end() else None
+        if written is None:
+            year = ERA_YEAR_RE.search(year_label)
+            if year is None:
+                return None
+            written = (*year.groups(), *short[-1].groups())
+        western = {"昭和": 1925, "平成": 1988, "令和": 2018}[written[0]] + (1 if written[1] == "元" else int(written[1]))
+        try:
+            return date(western, int(written[2]), int(written[3])).isoformat()
+        except ValueError:
+            return None
+
+    @classmethod
+    def kanji_day(cls, text: str) -> str | None:
+        written = cls.KANJI_DAY_RE.search(text)
+        if written is None:
+            return None
+        digits = {"元": 1, **{char: index for index, char in enumerate("一二三四五六七八九", start=1)}}
+        numbers = []
+        for value in written.groups()[1:]:
+            tens, ten, ones = value.rpartition("十")
+            numbers.append((digits.get(tens, 1) * 10 if ten else 0) + digits.get(ones, 0))
+        try:
+            return date({"昭和": 1925, "平成": 1988}[written.group(1)] + numbers[0], *numbers[1:]).isoformat()
+        except ValueError:
+            return None
+
+    @staticmethod
+    def body(site: ZenbunSite, page_html: str, page_url: str) -> str:
+        text = html_to_text(slice_between(page_html, list(site.body[0]), list(site.body[1])))
+        if not text:
+            raise RuntimeError(f"本文の枠が見つかりません: {page_url}")
+        return text
+
+    def fetch_text(self, session, item, timeout_ms):
+        if not urlsplit(item.url).path.lower().endswith(".pdf"):
+            site = self.site(item.url)
+            texts: dict[str, str] = {}
+            url = item.url
+            while url and url not in texts:
+                if texts:
+                    time.sleep(1.0)
+                page_html = fetch(session, url, timeout_ms=timeout_ms)
+                texts[url] = self.body(site, page_html, url)
+                url = next((link for link, _text, _at in self.links(page_html, url, site.following)), "")
+            item.held_on = item.held_on or self.kanji_day(texts[item.url][:600])
+            return "\n\n".join(texts.values())
+        import kami_city_pdf  # noqa: WPS433
+
+        key = hashlib.sha1(item.url.encode("utf-8")).hexdigest()[:16]
+        scans = self.kept_scans(key)
+        if not scans:
+            raw = kami_city_pdf.request_pdf_bytes(session, item.url, timeout_ms)
+            text = kami_city_pdf.extract_document_text(raw)
+            if text:
+                return text
+            scans = self.keep_scans(key, [raw])
+        return self.scanned_text(scans, item.url)
+
+
 ADAPTERS: dict[str, Adapter] = {
     adapter.system_type: adapter
     for adapter in (
         ShizuokaNotes(), ChuoKugikai(), NakanoKugikai(), EchizenSearch(), YoshinogawaAsp(),
-        IzumiCake(), OumuDbpocket(), KinJsp(), Voicetechno(), IwateKengikai(),
+        IzumiCake(), OumuDbpocket(), KinJsp(), Voicetechno(), IwateKengikai(), TonamiKaigiroku(),
+        YawatahamaGikai(), KochiGijiroku(), FrameKaigiroku(), ZenbunKaigiroku(),
     )
 }
 
@@ -1073,7 +1980,9 @@ def emit_progress(current: int, total: int, state_path: Path, state: dict) -> No
 
 
 def build_meeting_text(item: MeetingItem, body_text: str) -> str:
-    held_on = minutes_kind.extract_plausible_held_on(body_text, title=item.title, year_label=item.year_label, filename=item.url)
+    held_on = item.held_on or minutes_kind.extract_plausible_held_on(
+        body_text, title=item.title, year_label=item.year_label, filename=item.url
+    )
     header = [item.title]
     if item.meeting_group:
         header.append(item.meeting_group)
@@ -1118,6 +2027,7 @@ def main() -> int:
     print(f"[INFO] Source URL: {target['source_url']}")
 
     session = requests.Session()
+    adapter.work_dir = work_dir
     print("[INFO] 会議一覧を収集中...")
     walk: dict = {}
     meeting_items = adapter.discover(session, str(target["source_url"]), args.timeout_ms, walk)
@@ -1166,6 +2076,7 @@ def main() -> int:
         if not args.no_resume and not work_items:
             print("[INFO] All expected outputs already exist; skipping download loop.", flush=True)
         saved_count = sum(1 for plan in planned_items if plan.get("existing_output") is not None)
+        empty_count = error_count = 0
         emit_progress(saved_count, len(meeting_items), state_path, state)
 
         for idx, plan in enumerate(work_items, start=1):
@@ -1189,9 +2100,14 @@ def main() -> int:
                     output_path = str(dest)
                     status = "saved_text"
                     saved_count += 1
+                except EmptyPdfText as exc:
+                    status = "empty_pdf_text"
+                    error_msg = str(exc)
+                    empty_count += 1
                 except Exception as exc:
                     status = "error"
                     error_msg = str(exc)
+                    error_count += 1
             state["items"][resume_key] = {
                 "title": item.title,
                 "year_label": item.year_label,
@@ -1207,6 +2123,15 @@ def main() -> int:
             if status == "saved_text" and args.delay_seconds > 0 and idx < len(work_items):
                 time.sleep(args.delay_seconds)
 
+    if empty_count:
+        # 字の無い PDF を取り損ねに数えると、その自治体はいつまでも「未完了」のままになる。
+        gijiroku_storage.apply_classified_scrape_validation(
+            state_path,
+            state,
+            discovered_count=len(meeting_items),
+            downloaded_count=saved_count,
+            status_counts={"saved_text": saved_count, "empty_pdf_text": empty_count, "error": error_count},
+        )
     print(f"[DONE] Saved index: {index_json}")
     print(f"[DONE] Result log : {result_csv}")
     return 0

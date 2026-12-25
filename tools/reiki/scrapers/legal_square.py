@@ -71,9 +71,19 @@ def stem_for(title: str, number: str, date: str) -> str:
     return digest
 
 
-def _cell_after_title(cells: list[str]) -> tuple[str, str, str]:
-    # cells = [例規名, 公布日, 番号, 所管課, ...] の並び。題名セルを除いた最初の3つを使う。
+def _cell_after_title(cells: list[str], title: str = "") -> tuple[str, str, str]:
+    """一覧の行のセルから (公布日, 番号, 所管課) を読む。
+
+    cells = [例規名, 公布日, 番号, 所管課, ...] の並び。title を渡すと題名のセルを除く。
+    除かないと、題名に「第○号」を含む例規で番号に題名がそのまま入る
+    （小牧市「小牧市第1号介護予防支援事業実施要綱」など、2026-12 に 406 行）。
+    """
     rest = [c for c in cells if c]
+    if title:
+        for index, cell in enumerate(rest):
+            if title in cell:
+                del rest[index]
+                break
     # 題名は a.viewerOpener 由来で別取得済みなので、日付/番号/所管を推定する。
     date = ""
     number = ""
@@ -86,6 +96,26 @@ def _cell_after_title(cells: list[str]) -> tuple[str, str, str]:
         elif date and number and not dept:
             dept = c
     return date, number, dept
+
+
+def read_row(html_dir: Path, title: str, cells: list[str]) -> tuple[str, str, str]:
+    """一覧の行から (保存名, 公布日, 番号) を決める。
+
+    保存名は題名・番号・公布日から作るので、番号の読み方を直すと名前が変わり、
+    前のファイルが残ったまま同じ例規が二重に載る。題名のセルも読んでいたころの
+    名前で保存したものがあれば、その名前を使い続ける。
+    """
+    date_text, number, _dept = _cell_after_title(cells, title)
+    stem = stem_for(title, number, date_text)
+    old_date, old_number, _dept = _cell_after_title(cells)
+    old_stem = stem_for(title, old_number, old_date)
+    if (
+        old_stem != stem
+        and reiki_io.existing_path(html_dir / f"{stem}.html") is None
+        and reiki_io.existing_path(html_dir / f"{old_stem}.html") is not None
+    ):
+        stem = old_stem
+    return stem, date_text, number
 
 
 def open_search(page, source_url: str, timeout_ms: int) -> None:
@@ -1235,8 +1265,7 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                 for i in range(count):
                     meta = rows[i]
                     title = str(meta.get("title", "")).strip()
-                    date_text, number, _dept = _cell_after_title(meta.get("cells", []))
-                    stem = stem_for(title, number, date_text)
+                    stem, date_text, number = read_row(html_dir, title, meta.get("cells", []))
                     if stem in seen_stems or stem in settled or stem in missing_at_source:
                         continue
                     filename = f"{stem}.html"
@@ -1416,7 +1445,9 @@ def run(slug: str, expected_system: str, *, force: bool, check_updates: bool, li
                 rows = page.evaluate(ROW_EVAL) or []
             except Exception:
                 return False
-            numbers = [_cell_after_title(row.get("cells", []))[1] for row in rows]
+            numbers = [
+                _cell_after_title(row.get("cells", []), str(row.get("title", "")).strip())[1] for row in rows
+            ]
             return numbers_contradict_kind(str(kind.get("text", "")), numbers)
 
         def settle_split(

@@ -299,6 +299,9 @@ function formatDocumentText(document: any): string {
     document.source_page_link ? `source page: ${document.source_page_link}` : "",
     document.source_page_url ? `found at: ${document.source_page_url}` : "",
     document.detail_url ? `detail: ${document.detail_url}` : "",
+    document.source_withdrawn_on
+      ? `注意: 自治体の例規集にはもう載っていない（${document.source_withdrawn_on} に確認）。前に集めた本文で、廃止か公開の取りやめかは分からない。`
+      : "",
     document.body_truncated ? `body: ${body}\n\n[本文は ${body.length}/${document.body_full_length} 文字で省略されています。max_body_chars を増やすと取得量を増やせます。]` : `body: ${body}`
   ].filter((value) => String(value || "").trim() !== "").join("\n");
 }
@@ -743,6 +746,7 @@ const documentCommonShape = {
   sha256: z.string().optional().describe("取得した原典のSHA-256。"),
   fetched_at: z.string().optional().describe("原典の取得日時。"),
   status: z.string().optional().describe("取得元の状態。gone は取得元から消えた保存済み文書。"),
+  source_withdrawn_on: z.string().optional().describe("例規を自治体が例規集から外したのを確かめた日（YYYY-MM-DD）。get_municipal_document で、外された例規のときだけ入る。廃止か公開の取りやめかは分からない。"),
   text_status: z.string().optional().describe("本文抽出の状態。第1段では ok のみ。"),
   page_split_reason: z.string().optional().describe("頁分割の根拠、または分割できない理由。"),
   records: z.array(z.looseObject({

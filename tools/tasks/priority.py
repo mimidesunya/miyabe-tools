@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -229,7 +230,8 @@ def _load_incomplete_basis(task_name: str) -> dict[str, Any]:
 
 def _save_incomplete_basis(task_name: str, payload: dict[str, Any]) -> None:
     path = _incomplete_basis_path(task_name)
-    temp_path = path.with_suffix(".json.tmp")
+    # 名前を分けないと、同じ記録を書く別のプロセスと一時ファイルを取り合う（status.py と同じ）。
+    temp_path = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         temp_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -602,6 +604,11 @@ def scrape_state_progress(target: dict[str, Any]) -> tuple[int, int]:
         "kin-jsp",
         "voicetechno",
         "iwate-kengikai",
+        "tonami-kaigiroku",
+        "yawatahama-gikai",
+        "kochi-gijiroku",
+        "frame-kaigiroku",
+        "zenbun-kaigiroku",
     }
     if system_family in RECORDS_WALK and not has_explicit_coverage:
         # 走査の記録を書く系統なのに complete が無いなら、まだ歩き切れていない。

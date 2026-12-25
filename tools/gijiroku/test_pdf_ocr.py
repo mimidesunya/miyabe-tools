@@ -328,6 +328,19 @@ class AttemptsTest(unittest.TestCase):
             pdf_ocr.record_attempt(self.work, "a.pdf", "digest1", status="failed", reason="読めない")
         self.assertFalse(pdf_ocr.should_try(self.work, "a.pdf", "digest1"))
 
+    def test_a_better_reader_tries_the_failures_again(self) -> None:
+        # 本番の 47 件。版の記録が無い「時間切れ」は、前の読み方で試し尽くしただけ。
+        pdf_ocr.save_attempts(self.work, {
+            "a.pdf": {"status": "failed", "attempts": 2, "digest": "digest1", "reason": "時間切れ（1800秒）"},
+            "b.pdf": {"status": "ok", "attempts": 1, "digest": "digest1"},
+        })
+        self.assertTrue(pdf_ocr.should_try(self.work, "a.pdf", "digest1"))
+        self.assertFalse(pdf_ocr.should_try(self.work, "b.pdf", "digest1"))
+        pdf_ocr.record_attempt(self.work, "a.pdf", "digest1", status="failed")
+        self.assertEqual(pdf_ocr.load_attempts(self.work)["a.pdf"]["attempts"], 1)
+        pdf_ocr.record_attempt(self.work, "a.pdf", "digest1", status="failed")
+        self.assertFalse(pdf_ocr.should_try(self.work, "a.pdf", "digest1"))
+
     def test_a_replaced_pdf_is_tried_again(self) -> None:
         # 取得元が差し替えたら、前回の結果は当てにならない。
         for _ in range(pdf_ocr.MAX_ATTEMPTS):

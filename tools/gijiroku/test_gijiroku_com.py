@@ -267,5 +267,21 @@ class LegacyVoicesWalkTest(unittest.TestCase):
         self.assertEqual(gijiroku_com.legacy_voices_walk_state(coverage, 10), "partial_limit")
 
 
+class SectionPathTest(unittest.TestCase):
+    """年の一覧がある頁の名前。"""
+
+    def test_a_site_moved_to_sites_gijiroku_com_has_its_own_page(self) -> None:
+        """戸田市（2026-12-25）。前の g08v_viewh.asp は令和7年で止まっている。"""
+        base = "https://www01.sites.gijiroku.com/gikai/toda-f9fzqijq2awo0kaj/GD024/"
+        self.assertEqual(
+            [gijiroku_com.urljoin(base, path) for path in gijiroku_com.section_paths(base)],
+            ["https://www01.sites.gijiroku.com/gikai/toda-f9fzqijq2awo0kaj/GD024/GD024_001?menu=000024"],
+        )
+
+    def test_the_others_are_walked_as_before(self) -> None:
+        for base in ("https://niiza.gijiroku.com/voices/", "https://www.fukushima-voices.jp/voices/"):
+            self.assertEqual(gijiroku_com.section_paths(base), gijiroku_com.SECTION_PATHS)
+
+
 if __name__ == "__main__":
     unittest.main()

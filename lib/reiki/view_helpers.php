@@ -5,6 +5,8 @@ declare(strict_types=1);
  * 例規集ページで使う表示補助と HTML 整形の共通関数。
  */
 
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'source_manifest.php';
+
 function h(?string $value): string
 {
     return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -480,37 +482,6 @@ function resolve_relative_url(string $base, string $relative): string
         $path = '/' . $path;
     }
     return $origin . $path . $query;
-}
-
-// 収録一覧（source_manifest.json.gz）から、保存ファイル名に対応する取得元の個票 URL を引く。
-// 本文に相対の画像があるときだけ呼ぶ（一覧は数百 KB あるので、毎回は読まない）。
-function reiki_source_document_url(string $workDir, string $fileName): string
-{
-    $path = rtrim($workDir, '/\\') . DIRECTORY_SEPARATOR . 'source_manifest.json.gz';
-    if ($workDir === '' || !is_file($path)) {
-        return '';
-    }
-    $raw = @file_get_contents($path);
-    if (!is_string($raw) || $raw === '') {
-        return '';
-    }
-    $decoded = @gzdecode($raw);
-    $records = json_decode(is_string($decoded) ? $decoded : $raw, true);
-    if (!is_array($records)) {
-        return '';
-    }
-    $stem = preg_replace('/\.(?:html?)(?:\.gz)?$/i', '', basename($fileName)) ?? $fileName;
-    foreach ($records as $record) {
-        if (!is_array($record)) {
-            continue;
-        }
-        $source = preg_replace('/\.(?:html?)(?:\.gz)?$/i', '', (string)($record['source_file'] ?? '')) ?? '';
-        if ($source !== '' && $source === $stem) {
-            $url = trim((string)($record['detail_url'] ?? ''));
-            return preg_match('#^https?://#i', $url) === 1 ? $url : '';
-        }
-    }
-    return '';
 }
 
 // 本文に、手元の画像置き場へ寄せられない相対の画像があるか。

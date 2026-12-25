@@ -34,6 +34,7 @@ sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 
 import gijiroku_targets  # noqa: E402
 import pdf_ocr  # noqa: E402
+import second_sources  # noqa: E402
 
 WORK_ROOT = WORKSPACE_ROOT / "work" / "gijiroku"
 # 1 回の掃き取りで扱う自治体数。1 自治体に数十分かかることがある。
@@ -73,20 +74,11 @@ def settled_count(work_dir: Path) -> int:
     士幌町 87 は 9 月初めに OCR 済みなのに、2 時間おきに 50 分ずつ
     取り直していた）。
     """
-    settled = 0
-    for entry in pdf_ocr.load_attempts(work_dir).values():
-        if not isinstance(entry, dict):
-            continue
-        if str(entry.get("status") or "") == "ok":
-            settled += 1
-            continue
-        try:
-            attempts = int(entry.get("attempts") or 0)
-        except (TypeError, ValueError):
-            attempts = 0
-        if attempts >= pdf_ocr.MAX_ATTEMPTS:
-            settled += 1
-    return settled
+    return sum(
+        1
+        for entry in pdf_ocr.load_attempts(work_dir).values()
+        if isinstance(entry, dict) and pdf_ocr.is_settled(entry)
+    )
 
 
 def scrapeable_slugs() -> set[str]:
@@ -105,6 +97,9 @@ def pending_targets() -> list[tuple[str, int]]:
     居座ると、掃き取りは毎回そこで終わる（2026-10-12 まで、取得元が台帳から消えた
     猿払村と取得対象外にした留寿都村が先頭に居座り、3 時間ごとの掃き取りが毎回
     1 秒で終わっていた）。
+
+    2 つ目の置き場（`tools/gijiroku/second_sources.py`）は状態を別に持つので、
+    `31202-yonago-shi/second_source` という名前で別に数える。
     """
     pending: list[tuple[str, int]] = []
     if not WORK_ROOT.is_dir():
@@ -113,12 +108,13 @@ def pending_targets() -> list[tuple[str, int]]:
     for work_dir in sorted(WORK_ROOT.iterdir()):
         if not work_dir.is_dir() or work_dir.name not in enabled:
             continue
-        empty = empty_pdf_count(work_dir)
-        if empty <= 0:
-            continue
-        remaining = empty - settled_count(work_dir)
-        if remaining > 0:
-            pending.append((work_dir.name, remaining))
+        for place in (work_dir, work_dir / second_sources.WORK_NAME):
+            empty = empty_pdf_count(place)
+            if empty <= 0:
+                continue
+            remaining = empty - settled_count(place)
+            if remaining > 0:
+                pending.append((place.relative_to(WORK_ROOT).as_posix(), remaining))
     pending.sort(key=lambda row: -row[1])
     return pending
 
@@ -138,7 +134,20 @@ def child_command(target: dict) -> list[str]:
     ]
 
 
+def run_second_source(slug: str, *, timeout_seconds: int) -> dict:
+    from tools.tasks import second_sources_sweep
+
+    target = second_sources.second_target(gijiroku_targets.load_gijiroku_target(slug))
+    if target is None:
+        raise ValueError(f"2 つ目の置き場の登録が無い: {slug}")
+    result = second_sources_sweep.run_one(target, timeout_seconds=timeout_seconds, ocr=True)
+    return {"slug": slug, "returncode": 0 if result["ok"] else 1, "ocr_lines": result["changed"]}
+
+
 def run_one(slug: str, *, timeout_seconds: int = SCRAPER_TIMEOUT_SECONDS) -> dict:
+    slug, _separator, place = slug.partition("/")
+    if place == second_sources.WORK_NAME:
+        return run_second_source(slug, timeout_seconds=timeout_seconds)
     target = gijiroku_targets.load_gijiroku_target(slug)
     command = child_command(target)
     environment = dict(os.environ, MIYABE_MINUTES_OCR="1")

@@ -30,6 +30,7 @@ TSV に URL が入れば、そちらが優先されて上書きは使われな�
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -88,7 +89,8 @@ def load(task_name: str) -> dict[str, dict[str, str]]:
 def save(task_name: str, entries: dict[str, dict[str, str]]) -> None:
     path = store_path(task_name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    # 名前を分けないと、同じ記録を書く別のプロセスと一時ファイルを取り合う（status.py と同じ）。
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     temporary.write_text(
         json.dumps(entries, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

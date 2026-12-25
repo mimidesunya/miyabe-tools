@@ -16,8 +16,8 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01214	https://ssp.kaigiroku.net/tenant/wakkanai/MinuteSearch.html	kaigiroku.net	enabled				9e9e2de95fc0e8bd78d6a434bb180bcada44677fecfb95a060fc3cb08b9e05c8
 01215	https://www.city.bibai.hokkaido.jp/site/gikai/list16.html	独自	enabled			2026-08-02	18c9acd015ecc41f893a8ce56d6c03d65a390092b49753468176087843584d0d
 01216	https://ssp.kaigiroku.net/tenant/ashibetsu/SpMinuteSearch.html	kaigiroku.net	enabled				97e6e9be10c138dd1a21bc9d64746a60e8484e4bd10a60d1b92e850607fdd2f1
-01217	https://www.city.ebetsu.hokkaido.jp/soshiki/kodomokateika/38470.html	独自	enabled			2026-08-02	590391606ac9c0c59e2200d32ed85985711f6968d81cbc83000d205865f9b033
-01218	https://www.city.akabira.hokkaido.jp/docs/7512.html	独自	enabled			2026-08-02	3b4226c1dcf4cc8b3d8e18708057839f3ec590f6801551f4f201ae41ff00178b
+01217	https://www.city.ebetsu.hokkaido.jp/site/gijiroku1/	zenbun-kaigiroku	enabled			2026-12-25	bf5a6f06c6eb737cf106b247f77fbe17a72ccbdcf1ee04e356d884e286dd7815
+01218	https://www.city.akabira.hokkaido.jp/docs/2013011000349.html	独自	enabled			2026-12-25	0501ee9df6864fc3e71356481c068e6f7e7298e0a40cf5d25459af4e33b3b0ab
 01219	https://mombetsu.jp/gikai/minutes/	独自	enabled			2026-08-02	9b02fe6e3ff3b1d4c3a792737df523f904906cd9e37b723c67463b3356f38571
 01220	https://www.city.shibetsu.lg.jp/gyoseisaito/shiseijoho/gikai/1/kaigirokukekka/index.html	独自	enabled				4409da48572e1108a27fda87fc6b2eaf13693ef0c28b071dab2561a337fad1d5
 01221	https://ssp.kaigiroku.net/tenant/nayoro/MinuteSearch.html	kaigiroku.net	enabled				dffa40b66459f3575066fa38711d9e52ebc58b1922f54367b71cc8773230fe80
@@ -43,14 +43,14 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01334	https://www.town.kikonai.hokkaido.jp/gikai/kaigiroku/R7/	独自	enabled			2026-08-02	1e70cffebc9a841de72aeb8c917acafb954bb2358f47407474c9b010a3896f94
 01337	https://www.town.nanae.hokkaido.jp/hotnews/category/471.html	独自	enabled			2026-08-02	c4a7ff65efdd83580739d70af6e5825487b4d0def9f004c5c2e736604f418986
 01343			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01345	https://www.town.hokkaido-mori.lg.jp/gyoseijoho/gikai/1037.html	独自	enabled			2026-08-02	b6163ff2bdc195a5cd3382c6a03f2e06bb9bb2723d58bfa536e36d47c15811c2
+01345	https://www.town.hokkaido-mori.lg.jp/soshiki/gikai/proceedings/index.html	独自	enabled			2026-12-25	414739b15bef07f83e4c670627f831c6731320366a2120ff8d78bc1ba1e546b4
 01346	https://www.town.yakumo.lg.jp/site/gikai/r8-kaigiroku-zenkyou.html	独自	enabled			2026-08-02	332dc650894b62839d19fcf9e6f947225aa58062b75ab3a2758471ee0f6fec7c
 01347	https://www.town.oshamambe.lg.jp/site/gikai/list28.html	独自	enabled			2026-08-02	0f9509820bb92691f6d95387c4515db569cde1b98969725e31f07fe0236fca77
 01361	https://www.hokkaido-esashi.jp/gikai/gikai.html	独自	enabled			2026-08-02	960d34d16e96121cad4b0d33d6a88cb7e4b606a06b68254ae21fd8332c1d98a1
-01362	https://www.town.kaminokuni.lg.jp/hotnews/detail/00001010.html	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 登録ページ（hotnews/detail/00001010）は農業委員会総会議事録。議会の動き（hotnews/detail/00000350）は定例会の審議結果と一般質問の質問・答弁の記録のみで、会議録本文は掲載されていない）	2026-08-02	dfbefd59e70559ca55b2970590409fb14c66a8945d86dde7a712fbb7d8cfd622
+01362	https://www.town.kaminokuni.lg.jp/hotnews/detail/00001010.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会の動き（hotnews/detail/00000350）の一般質問は、質問と答弁の要点を整えた文書で、会議録ではない。登録ページは農業委員会総会の議事録）	2026-12-25	dfbefd59e70559ca55b2970590409fb14c66a8945d86dde7a712fbb7d8cfd622
 01363	https://www.town.assabu.lg.jp/site/gikai/list32.html	独自	enabled			2026-08-02	1b51401b7f1677b428019a258fbb8d71445c5a1ee5500e7cd5709971b6b1ec73
 01364			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01367	https://www.town.okushiri.lg.jp/gikai/	site-gikai-pdf	enabled				21b879bb21c92d9e4989a1910447d4ad30f8c5ff0a81c931b1d2d8e6f11c54cd
+01367	https://www.town.okushiri.lg.jp/hotnews/category/114.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページ（hotnews/category/114）は議会だより・議員の一覧のみ。登録していた /gikai/ は議会だよりの記事ごとの切り抜き）	2026-12-25	4ee6711010bec7e7661a65120872a497e50ed60732063a14497bc711409f6aa3
 01370	https://www.town.imakane.lg.jp/ass/kaigiroku/	独自	enabled			2026-10-01	7eb617d0124522d257b89e07dd31a976a70420d3bd60564a2397fc4fb4990c42
 01371	https://www.town.setana.lg.jp/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	18a9544c57d300356530a39b2b48d73b2b81d77617e24640bec027bff10f2936
 01391			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -59,24 +59,24 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01394	https://www.town.rankoshi.hokkaido.jp/administration/town/detail.html?content=301	独自	enabled			2026-08-02	f062673395f0e23b4765b8f0a066ca0737a1d6a54d03ae3c412bcdf1ea0a4334
 01395	https://www.town.niseko.lg.jp/chosei/gikai/kaigi/	独自	enabled			2026-08-02	592e65558c5abf2e9459ff81c3da94e28864e4199c5835e7a338f7cf8a91c447
 01396	https://www.vill.makkari.lg.jp/songikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	df1f720596d70b10d7f4fd6630bb5ee1bab2adaaee43f1d7d598a89c24989db0
-01397	https://www.vill.rusutsu.lg.jp/hotnews/category/167.html	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 村議会のページは定例会・臨時会の審議結果PDF・一般質問の件名・議会だよりのみ。サイト内の「総会議事録」は農業委員会のもの）		c1f6941464a8611d916e8861d7bd18c30ec87cc15b65343a3a3c0400adad0f98
+01397	https://www.vill.rusutsu.lg.jp/hotnews/category/167.html	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 村議会のページは定例会・臨時会の審議結果PDF・一般質問の件名・議会だよりのみ。サイト内の「総会議事録」は農業委員会のもの）	2026-12-25	c1f6941464a8611d916e8861d7bd18c30ec87cc15b65343a3a3c0400adad0f98
 01398			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01399			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01400	https://ssp.kaigiroku.net/tenant/kutchan/SpTop.html	kaigiroku.net	enabled				306c6f6ae9867c079f4597a4bd35b513aa862d1c757d8cf924aae3e3e2e7bee7
 01401			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01402			unresolved	source_url_unresolved	登録URLは教育委員会の会議録。議会会議録の公開先を未特定		f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01403			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01404	https://www.vill.kamoenai.hokkaido.jp/hotnews/detail/00001425.html	独自	enabled			2026-08-02	23db98cc3d6867017a24635506ff49712c78fc120828eb04de94cb7778d05908
+01404	https://www.vill.kamoenai.hokkaido.jp/hotnews/category/138.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは定例会・臨時会の開催のお知らせのみ。登録していたページは教育大綱と教育委員会の会議録）	2026-12-25	cd18719ce5e340d139f421370967eaaea093c984a42329e4786c9b8418493544
 01405			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01406	https://www.town.furubira.lg.jp/town/detail.php?id=59	独自	enabled			2026-08-02	e52e9f8b6cdf7deec3a2730ba93ca89bc347b85f9356c3b74bd1434f280b072f
 01407	https://www.town.niki.hokkaido.jp/section/gikai/irv97600000004s6.html	独自	enabled			2026-08-02	8b03776cd721b025fab27aec2789f2304c3153103cbf56bb50a2493c67fc1d84
 01408	https://www.town.yoichi.hokkaido.jp/gikai/kaigiroku/index.html	static-kaigiroku-dir	enabled			2026-08-02	229f528b6a468755ac346f0ce272f994ab766d424f27891bf7a024d2b24324e7
-01409	https://www.akaigawa.com/kurashi/gikai_jimukyoku/index19.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは定例会結果・日程のみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	aa045dfbf7f2fc8c757422d5672a78ca663227cb804af76b71ad333302cbd9db
+01409	https://www.akaigawa.com/kurashi/gikai_jimukyoku/post_95.html	独自	enabled			2026-12-25	e783ab5a70dd1a97450c945f8c436044b164bb6d0030c323e2bd978bb7fd6aa9
 01423	https://www.town.nanporo.hokkaido.jp/about/politics/council/conference/	独自	enabled				ddafc1f5d097f0bd77d08eb5d7b90c0be77f1826dee6b2f0b2654f2f81df86c2
 01424	https://www.town.naie.hokkaido.jp/gikai/g_kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	ccbbd5ed95d167d404ed9cb8462cbee975f71d93d6f64ee7f80bd1e60ef6bd2f
 01425	https://town.kamisunagawa.hokkaido.jp/gikai_jimukyoku/kekka/index.html	独自	enabled			2026-08-02	e66eb83088a42af6187182c9b9f122ca56b6f02eefc7e83313a13f222cd33cf2
 01427	https://www.town.yuni.lg.jp/chosei/gikai/teireikai	独自	enabled			2026-08-20	35743f58e507754761ea5a6cfc2ce0de7a3a5ecdd1758d314ae29abb6b9315b7
-01428	https://www.maoi-net.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 議会のページは議決結果一覧・議会だより・録画中継（公式記録ではない旨明記）のみ。サイト内の「議事録」は農業委員会の総会・議事録）		f54ecb065ce1b6dde75f18be479c914716b68fbc1c5cbfcd8eb550c0da99e258
+01428	https://www.maoi-net.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 議会のページは議決結果一覧・議会だより・録画中継（公式記録ではない旨明記）のみ。サイト内の「議事録」は農業委員会の総会・議事録）	2026-12-25	f54ecb065ce1b6dde75f18be479c914716b68fbc1c5cbfcd8eb550c0da99e258
 01429	https://www.town.kuriyama.hokkaido.jp/site/gikai/7389.html	site-gikai-pdf	enabled			2026-08-02	cece6633403a9c93d21b056f7138261cde0517320b26c56e562734825b8ff68c
 01430	https://www.town.tsukigata.hokkaido.jp/life/6/23/111/	独自	enabled				9660efff05d5e4d8bf0b89190b450d9d7f0f5557409bd6c8b38d214a6eba1637
 01431	https://www.town.urausu.hokkaido.jp/kurashi/gyosei/urausutyo/kaigiroku.html	独自	enabled				ec9ca28f0a52ab8694e3bb5fbecf4cdafde9e413f0201d3287b6d7533890345d
@@ -89,31 +89,31 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01452			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01453			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01454			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01455			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+01455	https://www.town.pippu.hokkaido.jp/cms/section/gikai/index.html	独自	enabled			2026-12-25	1cdadc6b26bd5145e070edec441750cd71cc7659d0448e552bbf46766eee32a3
 01456			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01457			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01458	https://higashikawa-town.jp/portal/machi/panel/105	独自	enabled			2026-10-01	f8fd56a479dac95163efc48cb7e60ff36203b923a67eb201f829fcadb8a07651
 01459	https://town.biei.hokkaido.jp/administration/parliament/proceedings/proceedings8.html	独自	enabled			2026-08-02	314b0f32c17c7a9909a79e0aecfa0e94552390f65d5f04a48ae635848e581165
 01460	https://www.town.kamifurano.hokkaido.jp/index.php?id=146	独自	enabled			2026-08-02	cbee470fa4edc01e9367dc18d3dc66df6741fa454f8bf3522b974d09521395be
 01461			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01462	https://www.town.minamifurano.hokkaido.jp/gikai/%e4%bc%9a%e8%ad%b0%e7%b5%90%e6%9e%9c/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは農業委員会の議事録のみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	fb7aa462a02ae24b64390011a8291dac61c8a9e7657e39afa9b3f3a89728c08f
+01462	https://www.town.minamifurano.hokkaido.jp/gikai/%e4%bc%9a%e8%ad%b0%e7%b5%90%e6%9e%9c/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは農業委員会の議事録のみ。自動探索でも会議録PDFを見つけられず）	2026-12-25	fb7aa462a02ae24b64390011a8291dac61c8a9e7657e39afa9b3f3a89728c08f
 01463	https://www.vill.shimukappu.lg.jp/shimukappu/section/gikai/index.html#i5	独自	enabled			2026-08-02	88fb92e03e8948fc5f938e7918da2a553392d687ee0d5b7d117b64b42fd8ba63
-01464	https://www.town.wassamu.hokkaido.jp/congress-secretariat/hearing-browse/	独自	excluded	not_published	会議録のインターネット公開なし（2026-10-01確認: 登録ページに「本会議の「議事録」は、町立図書館で公開しています。…（議事録のインターネット公開は未実施です）」）	2026-08-02	eda0efe899041c3b167455c7abda5e4c82318e41a3b1ba94f02e02d6fdcbc43b
+01464	https://www.town.wassamu.hokkaido.jp/congress-secretariat/hearing-browse/	独自	excluded	not_published	会議録のインターネット公開なし（2026-10-01確認: 登録ページに「本会議の「議事録」は、町立図書館で公開しています。…（議事録のインターネット公開は未実施です）」）	2026-12-25	eda0efe899041c3b167455c7abda5e4c82318e41a3b1ba94f02e02d6fdcbc43b
 01465			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01468	https://www.town.shimokawa.hokkaido.jp/section/2021/08/post-133-1.html	独自	enabled			2026-08-02	800ec4f97f67cb161c17be06958e244f63130df44fada02620547221b057364e
-01469	http://www.town.bifuka.hokkaido.jp/cms/section/gikai/qlmcaj0000005eqf.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	34a54b643c7d1486c8c2029b97ee40420280a0e4b13ad6e6d1bd2e2cc7c5b686
+01469	https://www.town.bifuka.hokkaido.jp/cms/section/gikai/index.html	独自	enabled			2026-12-25	a2ec690d51e2e87b6cd2cf6576b2c8ac47a70c3d712e84cc3a3444a477d2ea17
 01470			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01471			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01472	https://www.town.horokanai.hokkaido.jp/gikai/giroku	独自	enabled			2026-08-02	1fd1f29ae35d35a87a3cd14179e63638d1d0ce76b4b0e87d33ab97c9ef7a5990
 01481			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01482	https://www.town.obira.hokkaido.jp/hotnews/detail/00004061.html	独自	excluded	not_published	【議事録】ページに本文も添付も無く、議会カテゴリにも会議録が無い	2026-08-02	85736d3531dda4574d342175f27b1ecf4376c9c15f9aafe2f30c1a175441df69
+01482	https://www.town.obira.hokkaido.jp/hotnews/detail/00004061.html	独自	excluded	not_published	【議事録】ページに本文も添付も無く、議会カテゴリにも会議録が無い	2026-12-25	85736d3531dda4574d342175f27b1ecf4376c9c15f9aafe2f30c1a175441df69
 01483			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01484	https://www.town.haboro.lg.jp/gikai-iinkai/gikai/gijiroku/	static-kaigiroku-dir	enabled			2026-08-02	5b030169a5382b72a415e228bdccffac2337c11ab96f4db4090e8b8e13cb2060
 01485	https://www.vill.shosanbetsu.lg.jp/topics/gikaijimu/	独自	enabled				52acf07d016cd48aac8d90916a07d6e70f46f26b53c50fbd3e4eee940954db51
 01486	https://www.town.embetsu.hokkaido.jp/docs/4088.html	独自	enabled			2026-08-02	05a84e8c0c5033fc97d08d3d309684d1884d97ead2a96375bf1edfc6abbefbf6
 01487			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01511			unresolved	source_url_unresolved	登録URLは農業委員会総会の議事録。議会会議録の公開先を未特定		f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01512	http://www.town.hamatonbetsu.hokkaido.jp/town/detail.php?content=78	独自	excluded	not_published	会議録は情報公開請求で議会事務局にて閲覧（オンライン未公開）	2026-08-02	44d0e50ffd84515e2e1642f6ba9f1ec8b5f5a8f90c7868404eb8ad02b3d9a07d
+01511	https://www.vill.sarufutsu.hokkaido.jp/hotnews/category/116.html	独自	enabled			2026-12-25	1078f01a9a4fb6eb79c2c0639fea4b79cfcdca42a3faf2e97669bfb31a61ff2e
+01512	http://www.town.hamatonbetsu.hokkaido.jp/town/detail.php?content=78	独自	excluded	not_published	会議録は情報公開請求で議会事務局にて閲覧（オンライン未公開）	2026-12-25	44d0e50ffd84515e2e1642f6ba9f1ec8b5f5a8f90c7868404eb8ad02b3d9a07d
 01513	https://www.town.nakatombetsu.hokkaido.jp/bunya/5988/	独自	enabled			2026-08-02	3741cafcf89efe0c5408156a485f3009da3e259b7d9bdfd22722762f881bd73d
 01514	https://www.esashi.jp/gikai/meeting/minutes.html	独自	enabled			2026-08-02	6afc0d8b5f5b6308148594efe19c40f4b7a1786604058b2a7e2df9346dd4508f
 01516	https://www.town.toyotomi.hokkaido.jp/section/gikaijimukyoku/ufvuj5000000101a.html	独自	enabled			2026-10-01	446bc01224e0b1a9d75aff9565c656cd3e5b9cfef6ebf9aedfa1a684aac542fc
@@ -123,7 +123,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01520	https://www.town.horonobe.lg.jp/www4/section/gikai/le009f0000008a13.html	独自	enabled			2026-08-02	3b65f9adbb89434e6e25625d06d5d3e22dc99f1465dfdce5b21379523afc671d
 01543	https://www.town.bihoro.hokkaido.jp/site/gikai/18672.html	独自	enabled			2026-08-02	f472a7989c0527869f548c1b4d8d73ab3612e36539d2487105a181572f8e94e7
 01544	https://www.town.tsubetsu.hokkaido.jp/choseijoho/tsubetsugikai/2/index.html	独自	enabled			2026-08-02	06e9b5b7c201fe16b0586fd61c28d875293a072a482d1fe9dc999fc818944b53
-01545	http://gikai-sharitown.net/r8giji.html	site-gikai-pdf	excluded	not_published	会議録の公開なし（2026-10-23確認: 議会のサイトの「議事日程・会議録」（r5giji〜r8giji.html）は議事日程・一般質問の通告・新聞折込の PDF のみで、会議録の PDF は無い。取得済みの 44 件は議事日程と新聞折込だった）		9d062dca54ad7518a9d3180a6a1096394fce77bf81b7baf0981c6ce117f56c57
+01545	http://gikai-sharitown.net/iin_kyougi.html	独自	enabled			2026-12-25	908b6272e15fa81ec9b48ac33b3c047cd76a2d5164df5372e5ef804a0fc8dd56
 01546	https://www.town.kiyosato.hokkaido.jp/administration/?category=112	独自	enabled			2026-08-02	841025eac9a907f7d73664e7a6bdfaecfeb169c88cc1180c521adf7dad4f87fe
 01547	https://www.town.koshimizu.hokkaido.jp/gikai/detail/00009799.html	独自	enabled				96ad2562a6837b10eb11d60ddba29ed5b8d7da99b31f211c33c0067857b2bb9c
 01549	https://www.town.kunneppu.hokkaido.jp/gikai/kaigiroku.html	site-gikai-pdf	enabled				958d96104aa93315c9aa67ed0ba1bae1f7f79090075b7235645917c106e9a911
@@ -131,11 +131,11 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01552	https://www.town.saroma.hokkaido.jp/gikai/hongikai/kaigiroku.html	独自	enabled			2026-08-02	0ee84f8c07e2ddb27441f8a4b21e8ede7e6576ed8042e1790e892762956fd419
 01555	https://engaru.jp/information/page.php?id=398	独自	enabled			2026-08-02	9ded0fdcdcd2cf88ec13e220f416a3aa69322331536f3b82c7f21aa61ad4a2e6
 01559	https://www.town.yubetsu.lg.jp/administration/town/detail.html?content=516	独自	enabled				0a1b2f08a225fa46b5b3f6350cfacb117602f23b6479ee3e47f5bdcc18695a55
-01560	https://www.town.takinoue.hokkaido.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-10-12確認: 議会のページ（gikai/）は定例会・臨時会の日ごとの議事日程と結果の PDF（1 枚）・会議日程・議会広報のみ。以前登録していた sokaigijiroku.html は農業委員会の総会議事録）	2026-08-02	626830eea78ac11bb25d0221b22b637f94d65ac50408295be2397a176952f5ad
-01561	https://www.town.okoppe.lg.jp/cms/section/gikai/nbm3tm0000000ndt.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	bcec6d7432d99988c76c4710e96ed6e954b5c085e736ee9cfedf780cad5fe6d5
+01560	https://www.town.takinoue.hokkaido.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-10-12確認: 議会のページ（gikai/）は定例会・臨時会の日ごとの議事日程と結果の PDF（1 枚）・会議日程・議会広報のみ。以前登録していた sokaigijiroku.html は農業委員会の総会議事録）	2026-12-25	626830eea78ac11bb25d0221b22b637f94d65ac50408295be2397a176952f5ad
+01561	https://www.town.okoppe.lg.jp/cms/section/gikai/nbm3tm0000000ndt.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは議会だよりのみ）	2026-12-25	bcec6d7432d99988c76c4710e96ed6e954b5c085e736ee9cfedf780cad5fe6d5
 01562			unresolved	source_url_unresolved	登録URLは総合教育会議の会議録。議会会議録の公開先を未特定		f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01563	http://www1.town.oumu.hokkaido.jp/dbp/phpdb.php?table=minutes&skin=folder	oumu-dbpocket	enabled				b792fa6b7bb877a8a6e05c6a01f8c1925879861d918a1edc6f2fe1f2346c38a9
-01564	https://www.town.ozora.hokkaido.jp/machinoshirase/chogikai/6/3744.html	独自	enabled			2026-08-02	ae4b97b9c627d007c8683ed11820b9a8affcff7a752d8fc6098884e9e2d90188
+01564	https://www.town.ozora.hokkaido.jp/soshiki/1002/1/5/1/index.html	独自	enabled			2026-12-25	b5193037ac9efd2e3610269a8af7aa3a5cc642aafaf89a846306aaf0dbf3fc80
 01571	https://www.town.toyoura.hokkaido.jp/hotnews/detail/00006367.html	独自	enabled			2026-08-02	589071680114c876ef85d03b876d571ec1b96b8e55802a80acddfd7db113bb97
 01575	https://www.town.sobetsu.lg.jp/gikai.html	独自	enabled				77bee0e1ffe2d4961e30241ce38fc69e18331a7fae916fb4d7c456e3c30f9392
 01578	https://www.town.shiraoi.hokkaido.jp/docs/page2014063000011.html	独自	enabled				a09fc51720786e2852669a7b231f207fdd933d5b566b298022d831b63a8b282e
@@ -146,16 +146,16 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01601	https://ssp.kaigiroku.net/tenant/hidakahokkaido/MinuteSearch.html	kaigiroku.net	enabled				b78cc5082778965aca8b46dacafe9a310e3bd57baa0af10122a4b25a9efae105
 01602	https://www.town.biratori.hokkaido.jp/soshikikarasagasu/gikaijimukyoku/gijikakari_shomugakari/1/1/4/kaigiroku/2052.html	独自	enabled			2026-08-02	d62ee80e307ec3b15c31733476c83cc9a65ba6d0c9dd048ed7c65e7f9bab9517
 01604	https://www.niikappu.jp/gyose/gikai/gikai_kaigiroku.html	独自	enabled			2026-08-02	0a8439fd341a35a811116f3705ccdec8f6f07d0323baeea876fe67eb79f8a968
-01607			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+01607	https://www.town.urakawa.hokkaido.jp/gyosei/council/?category=220	独自	enabled			2026-12-25	3670b75e88b4f36f1c16b614f4049c8377bbf49218ec54b92d051ea18045857a
 01608			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-01609	https://www.town.erimo.lg.jp/section/gikai/tayori.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	40fd3033c22c2f46e5009bcebdaef53d4a9a0799076a781c3c7047bcd868450c
+01609	https://www.town.erimo.lg.jp/section/gikai/tayori.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは議会だよりのみ）	2026-12-25	40fd3033c22c2f46e5009bcebdaef53d4a9a0799076a781c3c7047bcd868450c
 01610	https://www.shinhidaka-hokkaido.jp/gikai/detail/00000185.html	独自	enabled			2026-08-02	e02fb3636e8a9108b4036261dde7a2a348e95859347d6d38ad4d8f3e65c79e6b
 01631	http://www.town.otofuke.hokkaido.dbsr.jp/index.php/	dbsr	enabled				c9b8b277552a824936a5ddab55602ba70117ceb46ad9caf4f224691553c1c38c
 01632	https://www.shihoro.jp/assembly/news/detail.php?news=278	独自	enabled			2026-08-02	4c8229c8563f8181d6553e680c807b2dfd97e60cab9b14b0786aea7f889323ce
 01633	https://www.kamishihoro.jp/gikai/	独自	enabled				a60c7a2bb99575fc9bfa9e4cd65bff519dc0d2472895aeaf060dc7c4310b0523
 01634	https://www.town.shikaoi.lg.jp/gikai/gijiroku/	static-kaigiroku-dir	enabled			2026-08-02	bf5c93ec1f6ca08acd446d40e4592339996e6db6a9c87568f42b324c2e0c80a5
 01635	https://shintoku-town.jp/gyousei/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	cf1c99af258e3ba9da6d75cba3999c97a1374fdb8c8f5a1d302c6804f923741a
-01636	https://www.town.shimizu.hokkaido.jp/gikai/past/kaigiroku2/index.html	static-kaigiroku-dir	enabled			2026-08-02	cd4b9c0f221f1acfc9a5615e903b026bad3cf47ac4c612362f231d849f12e715
+01636	https://www.town.shimizu.hokkaido.jp/gikai/proceeding/	zenbun-kaigiroku	enabled			2026-12-25	5ec2fa4ec3ddc34fb2625dcc4b0871392ba145ed07feebb826baa85036dd7da1
 01637	https://ssp.kaigiroku.net/tenant/memuro/SpMinuteSearch.html	kaigiroku.net	enabled				35c48df18da7b760c04a0b929c326788207ae60de1051f56aef257b6f06c4bac
 01638	https://www.vill.nakasatsunai.hokkaido.jp/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	5422c4f415ce7b676523b587cfd8c73e2eb8f68a625da76a356e884adf86437c
 01639	https://www.sarabetsu.jp/gikai/kaigiroku/	独自	enabled				794e99ce5f036827973ae6f11a2f53aa3398ead9688f6dd3157af3238838c98b
@@ -167,7 +167,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01646	https://www.town.honbetsu.hokkaido.jp/web/parliament/parliament04.html	独自	enabled			2026-08-02	2feeed6bdcd6cb76231ba63078fce508b62f925e42e375caa874361691e7a830
 01647	https://www.town.ashoro.hokkaido.jp/gikai/kaigiroku/page_6.html	独自	enabled			2026-08-20	0c0c478695a49d5132be096e8358b3d698ce822e2ed6ea1b4650518f1815bca7
 01648	https://www.rikubetsu.jp/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	fc3839806cd77488034865ea34500db1a42d4e7912bd678528e276aa964622cd
-01649	https://www.urahoro.jp/council/?category=120	独自	enabled			2026-08-02	b2c902af2db00604b1980a10b714edd31d54f98e8c105207b75af7d9e2d00477
+01649	https://www.urahoro.jp/council/?category=119	独自	enabled			2026-12-25	9b373aea28c4e30aba22e61aef6e1a5896ab36880516edba6e8931d4cecc19a4
 01661	http://www.town.kushiro.lg.jp/gikai/gijiroku/2026.html	独自	enabled			2026-08-02	00a8695e8c64d2f3d1c15f9c80992a9830e02e4870375f13e5fa904c719b2126
 01662	https://www.akkeshi-town.jp/chogikai/minutes/	独自	enabled			2026-08-02	c7a73bc3a2e1e0fa16c8918d94ebbc0ff9c111eb1bba45d35cc60da6afafeb6f
 01663	https://www.townhamanaka.jp/gyousei/kaigi/	独自	enabled			2026-08-02	c72561a11e65c4ff9372cd015648bdccb61aa4a148efeaed8f125984878d1982
@@ -176,8 +176,8 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 01667			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01668			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01691	https://betsukai.jp/gikai/kaigikekka/result_isshitsu/	独自	enabled			2026-08-02	6e6d0ace0e96a2e9f6e379fdc3cbc18a4559b0e1554884e67bb5cb539f3574e2
-01692	https://www.nakashibetsu.jp/gikai/gikaigaiyou/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会概要のみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	c54092cb1029bb18010a2cd5cf9d990e1f677f9e338edae9b14fb0a8f7e0b9a3
-01693	https://www.shibetsutown.jp/administration/?content=1032	独自	excluded	not_published	議会日程（案）と一般質問一覧の PDF だけで会議録本文なし	2026-08-02	4d3a3c535e48d619d1617457d139f6a8f46b060a7233c0b19a2b6e51a8d20cb3
+01692	https://www.nakashibetsu.jp/gikai/kessansinsa/	独自	enabled			2026-12-25	5ddda286f4729b68c4f20a6897f072e45a7d75fc45be533eebbb714f8a9c79ce
+01693	https://www.shibetsutown.jp/administration/?content=1032	独自	excluded	not_published	議会日程（案）と一般質問一覧の PDF だけで会議録本文なし	2026-12-25	4d3a3c535e48d619d1617457d139f6a8f46b060a7233c0b19a2b6e51a8d20cb3
 01694	https://www.rausu-town.jp/pages/view/151	独自	enabled			2026-08-02	4803f356fa278ba84e760cdc8f7d9ed4cc1e92a9dc4c3da21604a76568fe9172
 01695			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 01696			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -205,12 +205,12 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 02343			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 02361	https://www.town.fujisaki.lg.jp/index.cfm/9,0,83,221,html	独自	enabled			2026-10-01	d0ae88ca857acf1c7c5407425d4dce782641f5007cb350c9e2bb680dab06cd5b
 02362	http://www.town.owani.lg.jp/gyousei/gikai/teireikairinjikai/index.html	独自	enabled				9b869413bbb8590f0e0211053aaa294b22acbed4ce45ed8a1bd42356cf3d8649
-02367	http://www.vill.inakadate.lg.jp/docs/2025072300030/	独自	enabled			2026-08-02	6b7716c55859ef652a69179d98430928e0bf64ca4bd132a29ccab6d96993e9f5
-02381	https://www.town.itayanagi.aomori.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-10-01確認: 議会サイトは定例会・臨時会の日程・一般質問の主な項目・議決結果、町議会だより、動画のみ。以前見つけた候補は総合教育会議の議事録）		6b984a7cb49572ec126843b32dc98713e013e0ccbadaa4bd09cd2aa610f9cd76
+02367	http://www.vill.inakadate.lg.jp/docs/2023062200070/	独自	enabled			2026-12-25	e37e50bd334bc22b12ae416d0b5c81fbac126f13833baa966257686144eae808
+02381	https://www.town.itayanagi.aomori.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会サイトは定例会・臨時会の日程・一般質問の主な項目・議決結果、町議会だより、動画のみ）	2026-12-25	6b984a7cb49572ec126843b32dc98713e013e0ccbadaa4bd09cd2aa610f9cd76
 02384			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 02387	https://www.town.nakadomari.lg.jp/gyoseijoho/gikai/kaigiroku/index.html	site-gikai-pdf	enabled				131f5c2c381e89148920b7619c39e1aebbb2c2ed4c46a7c88c659c30e05225dc
-02401	https://www.town.noheji.aomori.jp/life/chosei/gikai/2787/3	独自	enabled			2026-08-02	58f2c3ca8d703f7f5a370db59d552d5ff912aa117cb68e65f357438207a3551b
-02402	https://www.town.shichinohe.lg.jp/gyosei/gikai/post-455.html	独自	enabled			2026-08-02	e822d5ad09021fd13a2d39a0931236f3d5fdab3ed180358a09682c7c97188d53
+02401	https://www.town.noheji.aomori.jp/life/chosei/gikai/2787	独自	enabled			2026-12-25	40295e941728c5609a9073a8772040d35905b8e9eb33abe592d2df6a30f4d1f6
+02402	https://www.town.shichinohe.lg.jp/gyosei/gikai/gikai/index.html	独自	enabled			2026-12-25	5e4329229e4a555645f43ab2e556eec32aa2b073062b63144276372b5de64c7c
 02405	https://www.town.rokunohe.aomori.jp/docs/2023051900005/	独自	enabled			2026-08-02	d689a4f01b0e76ea6fe8bbce16e72c3a6247e0c7feaa7627a0517fd600559483
 02406	https://www.town.yokohama.lg.jp/index.cfm/10,0,47,html	独自	enabled			2026-08-02	9ac2906dec82b8235b13620d6cfe015b35cfd70f585f30108328b94155d58511
 02408	https://www.town.tohoku.lg.jp/chousei/gikai/gikai_kaigiroku.html	独自	enabled			2026-08-02	77e1afbc1dcc3ff4c67d3c29e2b61dbe3cc705c2861a14b8690535f9fb8db86a
@@ -222,10 +222,10 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 02426			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 02441	https://www.town.sannohe.aomori.jp/choseijoho/gikai/gikaijouhou/3/3881.html	独自	enabled			2026-08-02	d80e4bc9dc7b7a474695a1d1eec01d13755b91ff43c8657c5996ee2799cc6dac
 02442	https://www.town.gonohe.aomori.jp/chosei/gikai/gikai_kaigiroku.html	独自	enabled				c43090c45138f767575d8c320cc52c2cccba7a629950de27f3741b711c6399c0
-02443	https://www.town.takko.lg.jp/index.cfm/13,0,45,190,html	独自	excluded	not_published	「議事録」ページにあるのは議案審議結果一覧のみ	2026-08-02	69c43c45652491ffb9c22e89fd8c6927716c2d26d0e00829f95d47bc7b49d46c
-02445	https://www.town.aomori-nanbu.lg.jp/site/gikai/9641.html	独自	enabled				7a5a7b8fba015be72d1358177bd1880c95bc56ea6f0af5d281fd87a2f05c9e95
+02443	https://www.town.takko.lg.jp/index.cfm/13,0,45,190,html	独自	excluded	not_published	「議事録」ページにあるのは議案審議結果一覧のみ	2026-12-25	69c43c45652491ffb9c22e89fd8c6927716c2d26d0e00829f95d47bc7b49d46c
+02445	https://www.town.aomori-nanbu.lg.jp/site/gikai/list23.html	独自	enabled			2026-12-25	560808a8de1f20f5065a9c9478ca7b8c0ac693d2ad6bba316164c3fd40963677
 02446	https://www.town.hashikami.lg.jp/index.cfm/9,0,46,438,html	独自	enabled			2026-08-02	a0e22744a8463314302656623f9adc96aebe7995be509e4b7f65aac6c0c8c98c
-02450	https://www.vill.shingo.aomori.jp/page-30802/	独自	enabled			2026-08-02	d6c9d945239ed8202386a50bc38b42312f1a353e28d064793aebb792139ed46f
+02450	https://www.vill.shingo.aomori.jp/page-25971/	独自	enabled			2026-12-25	2074fe12cf2960ee78d2a8a12e02c7ea99adc594fd04c36908ae748e6d28eb99
 03000	https://www3.pref.iwate.jp/gikai/user/www/Zenbun/	iwate-kengikai	enabled				7788f511e7eb72f5d81252a3450d4731c13f01bf796cafbb0165fd7e5af55db2
 03201	https://ssp.kaigiroku.net/tenant/morioka/MinuteSearch.html	kaigiroku.net	enabled				851cc92c430f7682e7dc850c61adfdd58eb356970a5379c101c77b0a634a4831
 03202	https://ssp.kaigiroku.net/tenant/miyako/SpMinuteSearch.html	kaigiroku.net	enabled				4ce8bd90e45b9584b6f4a8d4bd185b20ac07d8e771b76ca05339236d31df7bfd
@@ -246,9 +246,9 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 03303	https://ssp.kaigiroku.net/tenant/iwate/SpTop.html	kaigiroku.net	enabled			2026-08-20	8236d617039723690f90ac4039e999f7613611ca5f7a995384631d945f3462ee
 03321	https://ssp.kaigiroku.net/tenant/shiwa/SpMinuteSearch.html	kaigiroku.net	enabled				338538bd6d7fd2bd03bfdb08ae410b3080ad5f856b119e7c2b0359d08e67f2fc
 03322	https://www.town.yahaba.iwate.jp/soshiki/gikai/yahabagikai/gijiroku/	static-kaigiroku-dir	enabled			2026-08-02	6f29a62ee732cc272be36c3be7509a6fc4239dccc7105edd4832056a0bcb38da
-03366	https://www.town.nishiwaga.lg.jp/chogikai/1/3944.html	独自	enabled				6531742d21ce704cbfa7b8f5e9fc3e40b6232faedaa9fa33b6d2e21f499f853b
+03366	https://www.town.nishiwaga.lg.jp/soshikikarasagasu/gikaijimukyoku/1/1/1/1/index.html	独自	enabled			2026-12-25	f08901dafdf1e21dd54ffafcad6d0f19f76fe9e3f767bf204722ddb1ed1decbb
 03381	https://ssp.kaigiroku.net/tenant/kanegasaki/SpMinuteSearch.html	kaigiroku.net	enabled				55f8618398f5ce8b7014adcf8032edbfae215a22b27e08ec5fbf2296cb2dc141
-03402	https://smart.discussvision.net/smart/tenant/hiraizumi/WebView/rd/council_1.html	discussvision	excluded	video_only	議会中継（discussvision）の録画映像のみで会議録本文なし	2026-08-02	9a7de80fa064d2dc72e657d453dc8aa9ae6578f43a912b912014bbbfa5645fc4
+03402	https://www.town.hiraizumi.iwate.jp/category/town-administration/hiraizumi-town-council/meeting-minutes/	独自	enabled			2026-12-25	edc4cc5b9538d528c8f488eeaef8e494f6f85dc515cdb2dbed7dbf40a8ce66e7
 03441	https://www.town.sumita.iwate.jp/tag/%E4%BC%9A%E8%AD%B0%E9%8C%B2	独自	enabled			2026-08-02	67574fb1ad5d2809bde9b468a4726d346e67694eb4972db9e00ad2b17411d17d
 03461	https://www.town.otsuchi.iwate.jp/gyosei/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	f53d66275b1a65c958d2541677d70665a472089ffc0d4cd7ca9d187c90e79bcd
 03482	https://www.town.yamada.iwate.jp/chousei/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	23a2a3e383faf8dba81722b45be4755a1aa8aa70f27e90dbb25f6925452510dc
@@ -263,7 +263,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 04000	https://ssp.kaigiroku.net/tenant/prefmiyagi/SpMinuteSearch.html	kaigiroku.net	enabled				d97b5e9c737e1f3c3005dd7e5adbb181043807697226f622ee87c7e38d304974
 04100	https://www.city.sendai.miyagi.dbsr.jp/index.php/	dbsr	enabled				e598d80c3e3f86ab17b318164e887b3b288a2a1f8f89a311e1c86642e00d06a9
 04202	https://ssp.kaigiroku.net/tenant/ishinomaki/SpMinuteSearch.html	kaigiroku.net	enabled				ba6ff1b2cd08d9e64423ab26513507244d3eeb275ecf515a865cbc76507af1f8
-04203	https://www.city.shiogama.miyagi.jp/soshiki/2/47219.html	独自	enabled			2026-08-02	7f53469495fa2bede52a167ed613b0e3364a4f5dbba8f0add80f4f50a91e06ea
+04203	https://www.city.shiogama.miyagi.jp/life/5/36/182/	独自	enabled			2026-12-25	668f096acba513cb548b00b7d323e6e91c18328aaa17b77e2c720d7f2f26a65a
 04205	https://www.city.kesennuma.miyagi.dbsr.jp/index.php/	dbsr	enabled				e57b92db4d89c40313bd34e1d2e86968feef4e625c315a30b058a948a80b1570
 04206	http://www.city.shiroishi.miyagi.dbsr.jp/index.php/	dbsr	enabled				e158aa4dcc27101f8347b7f385a8de037d57403369ff80a9dc3797c2a45ea652
 04207	https://www.city.natori.miyagi.dbsr.jp/index.php/	dbsr	enabled				74c773913f8d7cbd078725ee33aed4b666d192e08aee01fcc723c4be1f6a331f
@@ -276,7 +276,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 04215	https://ssp.kaigiroku.net/tenant/oosaki/SpMinuteSearch.html	kaigiroku.net	enabled				1494682d4fa327aedf532127e50ed4fd902315713cefec969f29ce8abdc40bac
 04216	https://www.city.tomiya.miyagi.dbsr.jp/index.php/	dbsr	enabled				8421b7b931e8fbab9fe30892af52e87149d11381a955498782379b378fcdcefc
 04301	https://www.town.zao.miyagi.jp/kurashi_guide/gikai_senkyo/gikai/gijiroku/index.html	独自	enabled			2026-08-02	c985d7a38c0fb22f1b23e0af1a8b62845760a85b0c2cd7b9c5237b3e89ef9fef
-04302	https://town.shichikashuku.miyagi.jp/town/gikai/gijiroku.html	独自	excluded	not_published	会議録ページに「現在表示できる会議録はありません」	2026-08-02	7370a0764761bb53365cd10ab04c83ac9bfd398f31e9dda8103b7fa4666def80
+04302	https://town.shichikashuku.miyagi.jp/town/gikai/gijiroku.html	独自	excluded	not_published	会議録ページに「現在表示できる会議録はありません」	2026-12-25	7370a0764761bb53365cd10ab04c83ac9bfd398f31e9dda8103b7fa4666def80
 04321	https://www.town.ogawara.miyagi.dbsr.jp/index.php/	dbsr	enabled				00800bbe729ed3c40db8cab5675ef741fa5ec52a6f05d2cd5ced1cfb299bde65
 04322			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 04323	https://www.town.shibata.miyagi.dbsr.jp/index.php/	dbsr	enabled				9a43f47b5ac11fcf0eb69112b26136306020ceedd6fb37ed0f2c13a5fb51583a
@@ -284,7 +284,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 04341			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 04361	https://www.town.watari.miyagi.dbsr.jp/index.php/	dbsr	enabled				6066f087deec7654b0b61645839b6a33b8723481d3440502cc52429add3eb529
 04362	https://www.town.yamamoto.miyagi.dbsr.jp/	dbsr	enabled				91e5eeb81eb2ccd8622cd201e362619e8276f1ff5e8ab30e2f0c8c575120a42a
-04401	https://www.town.miyagi-matsushima.lg.jp/site/gikai/1510.html	独自	excluded	not_published	定例会・臨時会ページに並ぶのは議決・審議結果の PDF だけで会議録本文なし	2026-08-02	ed59446e50fee901c05f9022a872cb9b4845c93bf4655955c9645f134ae6c257
+04401	https://www.town.miyagi-matsushima.lg.jp/site/gikai/1510.html	独自	excluded	not_published	定例会・臨時会ページに並ぶのは議決・審議結果の PDF だけで会議録本文なし	2026-12-25	ed59446e50fee901c05f9022a872cb9b4845c93bf4655955c9645f134ae6c257
 04404	https://www.shichigahama.com/benricho/joho/gikai4-010-10126.html	独自	enabled			2026-08-02	7952ce6753a2c7fda6b2ca12cfce45350aee84c92166684ba61c665ade453d57
 04406	https://www.town.rifu.miyagi.jp/gyosei/chosei/rifuchogikai/2/kaigirokur4.html	独自	enabled			2026-08-02	df6fa301e3def175f6bef8971410bbf9d7800695d8b2057be278c559bcc49a58
 04421	https://www.town.taiwa.miyagi.jp/choseijoho/gikai/kaigiroku/4126.html	独自	enabled			2026-08-02	e1d33f41412ec6b9edfa6aa9288167d71b2eb320baab0367928d3fd971591e36
@@ -334,7 +334,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 06209	https://www.city.nagai.yamagata.jp/shigikai/kaigiroku/index.html	独自	enabled			2026-08-02	d9778d5b95b73696309c9eec9a96d8943b8c9a1fef3a53ee8a47bdf5cb657af0
 06210	https://ssp.kaigiroku.net/tenant/tendo/SpMinuteSearch.html	kaigiroku.net	enabled				95d5ce78dc36c61a41b2f0ce208f5ca706d3087e5a84263fac1db807a700815b
 06211	https://city.higashine.netj.jp/kensaku/mokuji.html	msearch	enabled			2026-08-02	0f0987420b469340a28e4df761218132d7bae7dc3e747a6c93ef1354d45c41bd
-06212	http://www.kensakusystem.jp/obanazawa-vod/index.html	kensakusystem	excluded	video_only	録画映像のみ公開で会議録本文なし（kensakusystem の -vod 版）	2026-08-20	94313df3a8e4c38aaa5e14e2f637c04d2b7b6b6eafb3d879338c09b3520d2588
+06212	https://www.city.obanazawa.yamagata.jp/shisei/shigikai/gikai-kaigiroku/	独自	enabled			2026-12-25	b1c333d8e96a764c4a8aefe6d28a99dfd755b3ec32be021d15c0cde4799bad80
 06213	http://www.city.nanyo.yamagata.jp/gikaikaigiroku/	独自	enabled			2026-08-02	e9298494d056097391c9cc55ce07f622cffe53220491cde16f676caf31a7475c
 06301			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 06302	https://www.town.nakayama.yamagata.jp/gikai/bocho/2299.html	独自	enabled			2026-08-02	1f99f1ed751feca72644baa22aa18554c1fe07b9d3d5cf2077745990471768db
@@ -346,10 +346,10 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 06361	https://www.town.kaneyama.yamagata.jp/kaneyamamachigikai/1325.html	独自	enabled			2026-08-02	5d7c6bc39c4a4c2dd366ac5bdcd805bb428cb56fea48f215f712b3011ee6cb3f
 06362	https://town.mogami.lg.jp/info/05gikai/08gikai.php	独自	enabled				a734a434f67a7c62f11933de1e13e1f9d4e3efbca3769b9c582f0f83670ecaa8
 06363	https://www.town.funagata.yamagata.jp/li/gikai/010/index.html	独自	enabled			2026-08-02	8fb1b8d2be4a20b45ac0c6b33eaac0a7631dc9727320eabae108472a426ee808
-06364	https://www.town.mamurogawa.yamagata.jp/chosei/gikai/2/4737.html	独自	enabled			2026-08-02	20701e24f0881575f871d6cf30548cc44f68efdb5429a269efea09bbc1f0e119
+06364	https://ssp.kaigiroku.net/tenant/mamurogawa/MinuteSearch.html	kaigiroku.net	enabled			2026-12-25	36d9e856827fe4a8578058c79a8537cdc8a0ef2c66586d2a2392c1c6737ae7dc
 06365	https://www.vill.ohkura.yamagata.jp/gyoseijoho/okurasongikai/2301.html	独自	enabled			2026-08-02	a345c7da2efce357d997d6ab706a05176e1f4bc6573289381ef10b654de19249
 06366			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-06367	https://smart.discussvision.net/smart/tenant/tozawa/WebView/rd/council_1.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし		e2e2d4cf6c45409a6332db3b90ccd257b8609e7d58512b958244081fcbdfac1b
+06367	https://smart.discussvision.net/smart/tenant/tozawa/WebView/rd/council_1.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし	2026-12-25	e2e2d4cf6c45409a6332db3b90ccd257b8609e7d58512b958244081fcbdfac1b
 06381	https://www.town.takahata.yamagata.dbsr.jp/index.php/	dbsr	enabled				1af9039875cdd47036cca69788c05861dfcc6e8708a2a5ccf798e4a9e8809f10
 06382	https://www.town.kawanishi.yamagata.jp/gikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	d9e30397a270c0d6b6add36209aff6fe177e3bc5b42eebe83a7352ae11718250
 06401	https://www.town.oguni.yamagata.dbsr.jp/index.php/	dbsr	enabled				9b0c96b5b021a32150d8e810f56217c9fdd2b8812a9424e3c2b9cee8e8126ba0
@@ -359,7 +359,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 06428	https://ssp.kaigiroku.net/tenant/shounai/SpMinuteSearch.html	kaigiroku.net	enabled				94e1c84536637529ea858af15111cef1f8ddd0a9a327cc3e1c2bac4adb9bafa1
 06461	https://www.town.yuza.yamagata.jp/archive/contents-778	独自	enabled			2026-08-02	d60190ac083d165f374f6291c2a77c310edc78925307ecf3026b7e0dd44ebe5a
 07000	https://ssp.kaigiroku.net/tenant/fukushima/SpMinuteSearch.html	kaigiroku.net	enabled				301f6b1a37a8d0dd0cbfd0a29b26f1ea923e5743d0344b7bf772837739cebfa4
-07201	https://www.city.fukushima.fukushima.jp/gikai/kaigiroku/3903.html	独自	enabled			2026-08-02	4b9a241816004f23444069f58ef340ac94f3b80b295f48ca0348393bdc5645a4
+07201	https://www.fukushima-voices.jp/voices/g07v_search.asp	voices	enabled			2026-12-25	4d14af3465e936c09fb8e2537b11c2be88d073bec4ebfd44b5ab3d500b00fefb
 07202	https://ssp.kaigiroku.net/tenant/aizuwakamatsu/SpMinuteSearch.html	kaigiroku.net	enabled				521815f0d21ff15ceb6c4bad6b432d51be309002c89b3dfedbc3c2093ddb474f
 07203	https://ssp.kaigiroku.net/tenant/koriyama/SpMinuteSearch.html	kaigiroku.net	enabled				36236b5655721611ff45bc0eaeadd7ba182cb71e41eb7f9be8ddcb888b705b5b
 07204	https://ssp.kaigiroku.net/tenant/iwaki/SpMinuteSearch.html	kaigiroku.net	enabled				79d283ce7db88c0084c437f189778dcf21207a41bfbb9a5c3f8eba4ffd482cdc
@@ -375,20 +375,20 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 07301	https://www.town.koori.fukushima.dbsr.jp/index.php/	dbsr	enabled				9676d57c85987b4f69bd19ac53aa8b5d7582c1adb730b2abafcfce72504d5d10
 07303	https://ssp.kaigiroku.net/tenant/kunimi/SpMinuteSearch.html	kaigiroku.net	enabled				87c6fbd917e05762ac97d1fa61015133dc80a64bfe361b9c840a9c128bd7f71d
 07308	http://www.kensakusystem.jp/kawamata/index.html	kensakusystem	enabled			2026-08-02	2a00de46bd29e4d6f548db21c163a8458506ac89cdf9a743ac4087a1815aef21
-07322	https://www.vill.otama.fukushima.jp/otama_songikai/kaigiroku/	static-kaigiroku-dir	enabled			2026-08-02	f0dc52ffc227dae1591770ae7410fd25729dd54a966be83e8f1a9862718d744d
+07322	https://www.vill.otama.fukushima.jp/otama_songikai/kaigiroku/	独自	enabled			2026-12-25	e4214b0a83b360e2ef0641feeaaba894d90aceaf4122e27472a9d31ff97db0a5
 07342	https://www.town.kagamiishi.fukushima.jp/gikai/gijiroku/2026/index.html	独自	enabled			2026-08-02	ad2ad5b0d5b956d8e666a5526daf0ed1ba52efbafc737fffae2ff2635fb19032
 07344	https://www.vill.tenei.fukushima.jp/site/gikai/list19-54.html	site-gikai-pdf	enabled			2026-08-02	d69dc894c055f390aeebb9f5c2423f86f2abcaf59b6e894d9cdc31d6d1f395d3
 07362	https://www.town.shimogo.fukushima.jp/shimogo/gikai/652.html	独自	enabled			2026-08-02	b3966d928eca5b33353faebfbd7853a8466c277f8c31798b86ff569887fb6c22
 07364			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 07367	https://www.town.tadami.lg.jp/parliament/minutes/index.html	独自	enabled			2026-08-02	8d658d7eea6ffb0ca2f063985c4f3cb108197ecfc1888ec3ef94f3f0e3047bd3
 07368	https://www.town.minamiaizu.lg.jp/official/soshikikarasagasu/gikaijimukyoku/minamiaizumachigikai/2/izennnokaigiroku/766.html	独自	enabled			2026-08-02	9ccbbf6c208c4b536f581f692f2645657804c139c6cf272e8d6dee9fc5dbb7e3
-07402	https://www.kensakusystem.jp/kitashiobara-vod/index.html	kensakusystem	excluded	video_only	録画映像のみ公開で会議録本文なし（kensakusystem の -vod 版）	2026-08-02	35561bd80289f2482a05b11ea7aa4ccb8732f67a0a29e2e179826bcae87260f9
+07402	https://www.kensakusystem.jp/kitashiobara-vod/index.html	kensakusystem	excluded	video_only	録画映像のみ公開で会議録本文なし（kensakusystem の -vod 版）	2026-12-25	35561bd80289f2482a05b11ea7aa4ccb8732f67a0a29e2e179826bcae87260f9
 07405	https://www.town.nishiaizu.fukushima.jp/site/gikai/list16-22.html	site-gikai-pdf	enabled				7fc4235e466c495b422f0b4851765ff820349809a8020b6935165b4f61b4b2e0
 07407	https://www.town.bandai.fukushima.jp/site/gikai/teieri-record.html	独自	enabled			2026-08-02	cde6d5fe2141860b8b870e112ce9dda7442e11b89bfd0afc937da11eb236b415
 07408			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 07421	https://www.town.aizubange.fukushima.jp/site/gikai/9700.html	site-gikai-pdf	enabled			2026-08-02	4e60585c3480fa42944b43ea4ccc07cb6115cb3df40a0bdfcc7cc50191fe96b0
 07422			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-07423	https://www.town.yanaizu.fukushima.jp/docs/2025121500022/	独自	enabled			2026-08-02	3cfe893fb64abc14914e227c34d3fc110b71bf49c72a94da7b886afc3136798b
+07423	https://www.town.yanaizu.fukushima.jp/docs/2015022500016/	独自	enabled			2026-12-25	0e30d042abb6f4d186b25a8d38a6e7968f80b8b913defae8c936de24edcf6ce6
 07444	https://www.town.mishima.fukushima.jp/soshiki/gikai/	独自	enabled				4aeb48027fc3b457dd29534d12370b1d9bbbc217eb17e2ecad047e9ba8bc40cc
 07445	https://www.town.kaneyama.fukushima.jp/site/gikai/gikaikaigiroku.html	独自	enabled				f2121ed7ba26b81376d70c3eaabf41d22e3c2cdd5e7a8bca0772cb7623a12adb
 07446			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -513,18 +513,18 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 10424	https://www.town.naganohara.gunma.jp/administration/?category=72	独自	enabled			2026-08-02	a176e1fd5b48fe1845cd9effba3b325d806fdd9448aed59bedf72b34403a8faa
 10425	https://www.vill.tsumagoi.gunma.jp/www/contents/1000000000443/index.html	独自	enabled			2026-10-01	11a67eb9a0f59d124ee0ec532af79bb956099e2a608cf4b96312645a9f0b37c9
 10426	https://www.town.kusatsu.gunma.jp/www/contents/1654156951891/index.html	独自	enabled			2026-08-02	870df4181c256674c9e8ab0e760944e904c370385ba96350fd25d69d7b580a00
-10428	https://www.vill.takayama.gunma.jp/~info/gikai/gijiroku.html	独自	enabled				8cf499343fc40ed5fd55c1c783e2f5378a44d47538f4fdd64921537ecc37417a
+10428	https://www.vill.takayama.gunma.jp/administration/?content=330	独自	enabled			2026-12-25	196681cb9edb0bbc766967748b643f8b5835302e3c32dafe50f5761d1cee07ce
 10429	https://www.town.higashiagatsuma.gunma.jp/www/gikai/genre/1204443645837/index.html	独自	enabled			2026-08-02	64efcabb2778f98ee3fe9c81be42fa3cce83aabd6a7c9504b71833360990b2d9
 10443	https://www.vill.katashina.gunma.jp/gaiyou/kakuka/gikai/2016-0330-1855-38.html	独自	enabled			2026-08-02	f5c46db1448aaeb0a20fb78e0362e27b5c3b6815bfec106a4e46974fff8c8c3f
 10444	https://www.vill.kawaba.gunma.jp/kurashi/gikai/kaigiroku/	独自	enabled				a2701ae523bcb3d74c7fd2c489ce469133a10d4b5063c7dd870d432494e50060
 10448	https://www.vill.showa.gunma.jp/kurashi/gyousei/assembly/kaigiroku.html	独自	enabled				06a132fc6a79cf06ee4c2f991fe71ea872d025b4016b57c8925bc4890233939c
 10449	https://www.town.minakami.gunma.jp/politics/08gikai/gijiroku/	static-kaigiroku-dir	enabled			2026-08-02	3d9627e75f46e188bb3ac844c075b882d17e277471dd56106a9968458c0f3eb0
-10464	https://www.town.tamamura.lg.jp/docs/2025052200015/	独自	enabled			2026-08-02	c3017a8ad82c3166b3bacf3b5d9fb4a5d2b8693eca685e8b3f25a5d0fcc98dc8
+10464	https://www.town.tamamura.lg.jp/docs/2019052900044/	独自	enabled			2026-12-25	546c2e946641586983e41ae4e78584bc007c4ea5b045f010accc34238790e31f
 10521	https://www.town.itakura.gunma.jp/d000070/d000030/index.html	独自	enabled			2026-08-02	06c0f35158343569e3d1a301aee87960bdb5356f89a265a05555e3b9de850ae1
-10522	https://www.town.meiwa.gunma.jp/life/soshiki/gikai/meiwamachigikai/index.html	独自	enabled			2026-08-02	b0bae293dcb443f5aa5a1dbd7c1a7ab8089d65d6289c22a3108d4691f02c99eb
+10522	https://www.town.meiwa.gunma.jp/life/soshiki/gikai/meiwamachigikai/2/1553.html	frame-kaigiroku	enabled			2026-12-25	08b5ea4571dffe481281c72b7803561b21cd6af0a4edf3e2210668ee337db6ec
 10523	https://www.town.chiyoda.gunma.jp/gikai/gikai15.html	独自	enabled			2026-08-02	09764252bbea9c8832fe721a712b24a391777c75be1fa304d284f8ecd9044bf8
 10524	https://ssp.kaigiroku.net/tenant/oizumi/MinuteSearch.html	kaigiroku.net	enabled				e8e7a68f20c22c2e354ed2acad2510f91b459ecba6aabb6832d18b380146a17f
-10525	https://www.town.ora.gunma.jp/s049/070/020/077/gikai-kaigiroku-R7.html	独自	enabled			2026-08-02	a156ac1b2a50f4169387eac503c595e1545788977d06d302782bc940e435907f
+10525	https://www.town.ora.gunma.jp/s049/070/020/kaigiroku.html	独自	enabled			2026-12-25	2a751e6aff2fa7352c9aead30042e6214e9fc4f5f9f68c9978f73a7acf0dbb5b
 11000	https://ssp.kaigiroku.net/tenant/prefsaitama/MinuteSearch.html	kaigiroku.net	enabled				23e0cbf61bd3e743bb71a7870099690a89944cdf501ffd210b4768100785fab0
 11100	https://ssp.kaigiroku.net/tenant/saitama/SpMinuteSearch.html	kaigiroku.net	enabled				90013a19b8e34e31d611066d528aba2009b6da1027889d76b9bd8b4bb8a721fb
 11201	https://www.city.kawagoe.saitama.dbsr.jp/index.php/	dbsr	enabled				beb4408d32e314d0d41b57a7083768394d40b7fa923be9eb01c94e9f65ff4e28
@@ -546,7 +546,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 11221	http://www.soka-shigikai.jp/voices/g07v_search.asp	voices	enabled			2026-08-02	5822143a15d675054a6c9c661cfa62f2dd89591b2059edcee0d8ac46c2015f56
 11222	https://ssp.kaigiroku.net/tenant/koshigaya/SpMinuteSearch.html	kaigiroku.net	enabled				0e1eb78e514c9b9d2e76e6c53ea19d4c746e7f0c6ae86f8e3103b0efacc9751e
 11223	http://warabi.gijiroku.com/gikai/voices/g08v_search.asp	gijiroku.com	enabled			2026-08-02	34b764f94cdd7483abda12ca846cffd9807a6c84014eefc04ee7bbce704b2783
-11224	https://www.city.toda.saitama.jp/soshiki/411/sui-gyomu-kaigiroku-list.html	独自	enabled			2026-08-02	287b2431cf42ac0ba9036b37a208e106724e588213b2dd7c3dd24474d78cdb5f
+11224	https://www01.sites.gijiroku.com/gikai/toda-f9fzqijq2awo0kaj/GD024/GD024_001?menu=000024	gijiroku.com	enabled			2026-12-25	daa178d9551e37de1e9c796290707720c99087d64fc5c508b257dc63720475fc
 11225	http://www3.city.iruma.saitama.jp/voices/g07v_search.asp	voices	enabled			2026-08-02	18587618a589b92c0d2fbe0a6e0d7d5344084101d78f6663976bc3d78ab1fc88
 11227	https://ssp.kaigiroku.net/tenant/asaka/SpMinuteSearch.html	kaigiroku.net	enabled				d87d5e6f33eb9ae9d84fe67aecd59c963c1be17a459310cc49f60b0c48df9cc2
 11228	https://ssp.kaigiroku.net/tenant/shiki/SpMinuteSearch.html	kaigiroku.net	enabled				74f36650c401e63a68e61d50b283190e5c97c4dfdc70959a13ebc6051dc1f977
@@ -580,7 +580,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 11361	https://ssp.kaigiroku.net/tenant/prefsaitama/pg/index.html	kaigiroku.net	enabled			2026-08-20	4ecc982cffd3a5b0dd4de565121301d0aff1140cbf14d31f5cf617ddff4ddefc
 11362	https://www.town.minano.saitama.jp/section/gikai/815/	独自	enabled			2026-08-02	4e9ab31aa1a6b58630437df19801635132dfb3dc69bf42d9d0b8b6a0fdc2bd7f
 11363	https://www.town.nagatoro.saitama.jp/nagatorochougikai/%E4%BC%9A%E8%AD%B0%E9%8C%B2/	独自	enabled			2026-08-02	49259a90cd9b7e1f3b366e998ec977e6e027776643d484f4d994718a7252f4bb
-11365	https://www.town.ogano.lg.jp/menyu/gikai/sinkaigiroku/index.html	static-kaigiroku-dir	enabled				5aff7f1692b04a88285b543a47512a8de14ee844ad032c44c446351fd76669a5
+11365	https://www.town.ogano.lg.jp/menyu/gikai/sinkaigiroku/index.html	frame-kaigiroku	enabled			2026-12-25	671311f1c16fd82f91866a0aa6bc4245747dc4bfab83b399128216555c7a2379
 11369	https://ssp.kaigiroku.net/tenant/higashichichibu/SpTop.html	kaigiroku.net	enabled				23b6634d3c3db2e08d69425b53f1b0adfe768ecb94d9164ac225b99079b16583
 11381	https://ssp.kaigiroku.net/tenant/saimisato/MinuteSearch.html	kaigiroku.net	enabled				7a23587e43d3e8886f6e80055672ac95f71f9759d011d195814b4aa936d6be9a
 11383	https://ssp.kaigiroku.net/tenant/kamikawa/MinuteSearch.html	kaigiroku.net	enabled				162a43ad3771b62ce31e21e2fedcc8e8db1e4064df0177997a02fb45ebcbb4c5
@@ -630,7 +630,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 12322	https://ssp.kaigiroku.net/tenant/shisui/SpTop.html	kaigiroku.net	enabled				414db6716259a4c4a54567852cc43126f2a23739629834a3efd5292b42755a48
 12329	http://www.kensakusystem.jp/sakae/index.html	kensakusystem	enabled			2026-08-02	12c0ceebc2b554a02c877dd722d1731deb581936962e91b67584d5653f7a87aa
 12342	https://www.town.kozaki.chiba.jp/profile/gikai/schedule/index.html	独自	enabled			2026-08-02	ff8f55b16ca60e0c98c21643428bb0e002e7010a67db10c9624cf65581c4dea2
-12347	https://www.town.tako.chiba.jp/docs/2024092100019/	独自	enabled			2026-08-02	2c6e5ecd9b2e1e13a7ba97d42d45a73f02e5740c2b8077814402fcfeca446a99
+12347	https://www.town.tako.chiba.dbsr.jp/	dbsr	enabled			2026-12-25	cd8cb6905cd3c9cab4ba0de8af0dff1327ccf35288dae92b8ab951856d55e8d5
 12349	https://www.town.tohnosho.chiba.jp/soshiki/gikaijimukyoku/gyomu/tonoshochogikai/kaigiroku/8342.html	独自	enabled			2026-08-02	2603146fe334641db0e15a3b5ec2ee7b866a7f6120469a2c224b90a4c7645e96
 12403	https://ssp.kaigiroku.net/tenant/kujukuri/SpMinuteSearch.html	kaigiroku.net	enabled				fdf8818af0abcbd8edb9a36bb68071cb4c1286f08dec0adaaebe9674dea8cc4a
 12409	https://ssp.kaigiroku.net/tenant/shibayama/SpMinuteSearch.html	kaigiroku.net	enabled				a9f52de5e29a955087b0dbe5a368f058cd5a659c1069cdfd55ab37c0318e861c
@@ -700,8 +700,8 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 13308	https://www.town.okutama.tokyo.jp/gyosei/8/okutamachogikai/kaigiroku/3406.html	独自	enabled			2026-08-02	5496a9affb4700452bca15e6edf37b097973758658fc303c182d366c96ab68c9
 13361			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 13362	https://www.toshimamura.org/about/assembly.html	独自	enabled			2026-08-02	8318cf731e36ebb4ccd4213861a5fb8ab08f499d05434097d136cae6166b357e
-13363	https://smart.discussvision.net/smart/tenant/niijima/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし		84502d3bfe71ae417a2306bb2dc96e0735f2d44f52f92da16d83d13a98a2b9b6
-13364			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+13363	https://smart.discussvision.net/smart/tenant/niijima/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし	2026-12-25	84502d3bfe71ae417a2306bb2dc96e0735f2d44f52f92da16d83d13a98a2b9b6
+13364	https://www.vill.kouzushima.tokyo.jp/busyo/gikai/	独自	enabled			2026-12-25	0293c7aed220f08c1df12136b55cb4eb7707c83fac7890c47e1933169efecc68
 13381			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 13382			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 13401	https://www.town.hachijo.tokyo.jp/chousei/chougikai/katsushin/kaigi-kiroku/kairoku/	独自	enabled			2026-10-01	3f8b0e632cbda9aba782baa202575410a95dab4f646b0faae60efa04c57a1895
@@ -769,7 +769,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 15405	https://www.town.izumozaki.niigata.jp/gikai/kaigiroku/	独自	enabled			2026-08-02	b84faa253016c9eeb72d4c8c5ef236439ca402a94bd06838dbb9a1f02f07f493
 15461	https://yuzawa-v.k-quick.net/html/giji/giji-000.html	static-kaigiroku-dir	enabled				8a27421e160e9ab1fd6784ab3d5c2a6ac35c509ee4274a86197bcfb2572f803d
 15482	https://www.town.tsunan.niigata.jp/site/gikai/list40-162.html	独自	enabled			2026-08-02	06ea3e82babf93c9d3dbbd6c99e00506c6cd63ba15f2a087f7895ebb9cb039b6
-15504			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+15504	https://www.vill.kariwa.niigata.jp/www/info/result.jsp?life_genre=169	独自	enabled			2026-12-25	6319b8c1641a476f481bf8870508901fa26b48e2000bd746aebf1a8998d2f07e
 15581	http://www.vill.sekikawa.niigata.jp/709/251/index.html	独自	enabled			2026-08-02	3bc00f0651be2c2d705963f67e37ae4cc5b277415b63366820797b56664aadaf
 15586			unresolved	source_url_unresolved	登録URLは農業委員会総会の議事録。議会会議録の公開先を未特定		f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 16000	https://www.pref.toyama.dbsr.jp/index.php/	dbsr	enabled				47579b1702cd43e8979ce1bb3f8c0ba95c9268061aca05d2bfe5bb3c19a60d8f
@@ -779,7 +779,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 16205	https://himi.gijiroku.com/voices/index.html	gijiroku.com	enabled			2026-08-02	3d0670be6d78edb04a72b45b1f66e0abb4f00dbbf2b657c95bcb1f7e3dd9b5d2
 16206	https://www.kensakusystem.jp/namerikawa/index.html	kensakusystem	enabled			2026-08-02	636a8d2079bf9c7b6fb82d2eb56dca508bdb49f0bf00211bedd611b98a1ca2a4
 16207	http://www.kensakusystem.jp/kurobe/index.html	kensakusystem	enabled			2026-08-02	d522707eaa7275e835b91cd92a7e93235df0fd1a80c42fd3876136dde8a92847
-16208			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+16208	https://info.city.tonami.lg.jp/	tonami-kaigiroku	enabled			2026-12-25	190b9d6a9e3c9561b3f61a09223fe540f355c14fe60ecca77cedc98b87fcf6e1
 16209	https://ssp.kaigiroku.net/tenant/oyabe/SpMinuteSearch.html	kaigiroku.net	enabled				1355be0e132519d8b14e0e70544a149f27eb31581e06c39c23e938bbe1ddd458
 16210	https://ssp.kaigiroku.net/tenant/nanto/SpMinuteSearch.html	kaigiroku.net	enabled				0d3d32c741c3552b26e342781f1c0ea607b99791f1f2b7db48d389948300f8d8
 16211	https://ssp.kaigiroku.net/tenant/imizu/SpMinuteSearch.html	kaigiroku.net	enabled				a41ed75ce1298ef8ee76d07cf3c10f868729318bed3db6c34bd0deb29c9b020c
@@ -819,7 +819,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 18209	https://echizen-search.jp/index.html	echizen-search	enabled				de50a17123bb3461c49b7abfa3e7a3483b63eb62074bdee82e15280a9edc9a51
 18210	http://www.city.sakai.fukui.dbsr.jp/index.php/	dbsr	enabled				f3be94b087669bdf513c456b9df7c3d59fbeae794818f445bf2e1ec26b0986cc
 18322	https://www.eiheiji-gikai.jp/assembly/minutes/	site-gikai-pdf	enabled				52039369e1fad980af97be8888c9f9d189ffd254d7b8f7c6ff71b99339305824
-18382			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+18382	https://www.town.ikeda.fukui.jp/gyousei/gyousei/1946/	独自	enabled			2026-12-25	1b79c98185c5888138586eb7be84fad43d9c0240720a8f09e84e89c4fbfaea83
 18404	https://www.town.minamiechizen.lg.jp/tyougikai/kaigiroku/index.html	独自	enabled			2026-08-02	0cc1a038cc8c5256e83fd3a5278dc5d4cb40f9d36a6964130b0062c93bb9dd01
 18423	https://www.town.echizen.fukui.jp/chousei/04/06/index.html	独自	enabled			2026-08-02	77f1033cbe7d7353c40fd51c30832a90ef4540414f48fb9d4ae7de9fcb38d65e
 18442	https://www.town.fukui-mihama.lg.jp/site/town-council/6535.html	独自	enabled			2026-08-02	40fbb9c98b86832e136908a791eadb5b4933b6363d3519ec3872da48a21aedd3
@@ -847,13 +847,13 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 19368	https://www.town.fujikawa.yamanashi.jp/category/gikai_category/meeting/minutes/	独自	enabled			2026-08-02	2e8133208e9f60a200bf18f383bf326e9eaf625784fa22fdd8d607fa0798b515
 19384	https://ssp.kaigiroku.net/tenant/showa/MinuteSearch.html	kaigiroku.net	enabled				951981395f7e41434482ce342a51185c1568b2cd4410acf39da1d6c3fb76c76a
 19422	http://www.vill.doshi.lg.jp/ka/info.php?if_id=719&ka_id=7	独自	enabled			2026-08-02	ba3e714b96e82556c0dcad35f0a869f5efe1e10da1bc6a812f07fd8b6f744530
-19423			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+19423	https://www.town.nishikatsura.yamanashi.jp/menu/26	独自	enabled			2026-12-25	22bfe81537a6a04c41faaf70c768dc72819f8b952ca5f31103efb3b1eb9838e4
 19424			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 19425			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 19429	https://www.vill.narusawa.yamanashi.jp/gyosei/narusawamuragikai/2563.html	独自	enabled				148d78ecd7b0735dc3c787ab51ed8cdfb07bd4ada6af9e661e1c85f2e3c48699
 19430	https://ssp.kaigiroku.net/tenant/fujikawaguchiko/SpMinuteSearch.html	kaigiroku.net	enabled				60404a84971bcadfa4242a23c6c8fbfe9c5c38ba3cfd8c65e2c6dd48cc3d892f
 19442			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-19443	https://www.vill.tabayama.yamanashi.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	90787cf13e590a66d0e274ee05459a5a6963c35e4ae8666f79e3bd14cba6b82f
+19443	https://www.vill.tabayama.yamanashi.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは議会だよりのみ）	2026-12-25	90787cf13e590a66d0e274ee05459a5a6963c35e4ae8666f79e3bd14cba6b82f
 20000	https://nagano.gijiroku.com/voices/g07v_search.asp?Sflg=2	gijiroku.com	enabled			2026-08-02	6bf9916c19f90aebf1163f717879e167ba1fe7c9cb6df8b1fbef4996cdbb13e4
 20201	https://ssp.kaigiroku.net/tenant/nagano/SpMinuteSearch.html	kaigiroku.net	enabled				8302f601ee60600af2a4c1bc74147c5c1c52e9bd683b617a912ef9fb16a453fc
 20202	https://ssp.kaigiroku.net/tenant/matsumoto/SpMinuteSearch.html	kaigiroku.net	enabled				eb88ae873810116cb1a757c7e6505020e0f311a79bfc77ecb145e9ec556ea363
@@ -892,7 +892,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 20383	https://ssp.kaigiroku.net/tenant/minowa/SpMinuteSearch.html	kaigiroku.net	enabled				0a38d424f8d69cd34d010ced4d3f4cc37b602747372100a99c3c5b0d2be0a040
 20384	https://www.town.iijima.lg.jp/administration/?category=72	独自	enabled				5e65a07702163b512ffa12d2aa836207a576fba15b87a69f0eee7f6e65b4ac73
 20385	https://www.kensakusystem.jp/minamiminowa/index.html	kensakusystem	enabled			2026-08-02	84ddf67e45fd3ffce2eb42967ab706954474eb750382034cf6f2e1e9bf01a583
-20386	https://www.vill.nakagawa.nagano.jp/site/rinia/2558.html	独自	enabled			2026-08-02	3ffcf14131c40fc71d618a4ec2e153bc3a4e85e06279e069786d43ba7ae396d7
+20386	https://www.vill.nakagawa.nagano.jp/site/gikai/list30-185.html	独自	enabled			2026-12-25	72a954dfac8165b4201e45b7c765c9ced757f70c6c7e100e6110bdf66dc781d4
 20388			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20402	https://www.town.matsukawa.lg.jp/choseijoho/matsukawamachigikai/teireikai_rinjikai/index.html	独自	enabled				286ec12252965c020b38d19b576957f3b1e7977dcbc88aa05596d5793639788e
 20403	https://www.town.nagano-takamori.lg.jp/docs/13408.html	独自	enabled			2026-08-02	5d9d838fb0dd7f8b17b42a9b6ed8a1e24e049258cef688de48097f2c6acdbf61
@@ -902,17 +902,17 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 20410			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20411			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20412			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-20413		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（議会だより・活動記録のみ）	2026-08-02	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
+20413		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（2026-12-25確認: 「第N回定例議会」の記事は議案と一般質問の項目の要約だけで PDF も無い）	2026-12-25	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
 20414			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20415			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20416	https://www.vill.nagano-toyooka.lg.jp/01gikai/07shingikekka/index.html	独自	enabled				5ce79a66d8105f882e736ed9c763d5d121f9e41f94074e09a723c87e213a0bbb
-20417	https://www.vill.ooshika.nagano.jp/gikaidayori_r05/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	0f0cd16c812469671b157b80656e0ac537a51339ecd4587b011cab3bb715a095
+20417	https://www.vill.ooshika.nagano.jp/gikaidayori_r05/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だよりのみ。自動探索でも会議録PDFを見つけられず）	2026-12-25	0f0cd16c812469671b157b80656e0ac537a51339ecd4587b011cab3bb715a095
 20422	https://www.kensakusystem.jp/agematsu/index.html	kensakusystem	enabled			2026-10-01	455a172832bb4e34ddaff19229cf1f467a08da639f8be00d582430ba341403d1
 20423			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20425	https://www.kensakusystem.jp/kiso/index.html	kensakusystem	enabled			2026-10-01	c2c9e45d6803d80687dcb667085bff0d7e8226dcd6d41927f4eaa2ec712cb81c
 20429			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 20430	https://www.kensakusystem.jp/okuwa/index.html	kensakusystem	enabled			2026-10-01	7eaa45bc03aecfd462f4332e925ccc43bcc062ffd8623e593950115444823ce0
-20432		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（お知らせ・議案結果のみ）	2026-08-02	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
+20432		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（2026-12-25確認: 議案・請願・議決結果・一般質問の通告と日程の PDF、録画のみ）	2026-12-25	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
 20446	https://www.vill.omi.nagano.jp/omimura/gikai/gikaijimukyoku536.html	独自	enabled			2026-08-02	040753c28f270fcab05ffc923cf27e448face645f2bcc05b7830169eec01eb16
 20448	https://www.village.ikusaka.nagano.jp/gikai/teireikai.html	独自	enabled			2026-08-02	65c810e6bdd25c6f4eb481f7e8058775b244a4cb926bc9b253c679de1ca3cb49
 20450	https://www.vill.yamagata.nagano.jp/government/diet/minutes/	独自	enabled			2026-08-02	515879f9bb7ceccdf92d2b5e7ddd7b76b528737fc3aa63f848b046495b76a412
@@ -921,14 +921,14 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 20481	https://www.ikedamachi.net/category/7-10-0-0-0-0-0-0-0-0.html	独自	enabled			2026-08-02	976070d9dc155e0fddac55ed08567e9530da4ef7632428f294a20de9c39833c8
 20482	https://matsukawa.gijiroku.com/voices/index.html	gijiroku.com	enabled			2026-08-02	8ae4e8d2a690661fac4f4e6330531288cd4b44edeaa87a01b6cf186196e20ea8
 20485			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-20486	https://www.vill.otari.nagano.jp/gyoseijoho/otarimuragikai/1308.html	独自	excluded	not_published	議会ページに並ぶのは審議結果の PDF だけで会議録本文なし	2026-08-02	0955c62013fec50cd32a8028b15a1d2e32fa4dc009340d8337452b12dab8b1bc
+20486	https://www.vill.otari.nagano.jp/gyoseijoho/otarimuragikai/1308.html	独自	excluded	not_published	議会ページに並ぶのは審議結果の PDF だけで会議録本文なし	2026-12-25	0955c62013fec50cd32a8028b15a1d2e32fa4dc009340d8337452b12dab8b1bc
 20521	https://www.town.sakaki.nagano.jp/site/gikai/list10.html	site-gikai-pdf	enabled				3aa40d681002a7f905bf67192c2947c77af60de6aee609a2705fae000342f47c
-20541	https://www.town.obuse.nagano.jp/docs/315287.html	独自	enabled			2026-08-02	bf752d0d2d9b3f71f4c1b91a8e8f3e52c2a471d47e8a7ea3195dba8a080ba7b6
+20541	https://www.town.obuse.nagano.jp/diet/minutes/	独自	enabled			2026-12-25	c94858e61d196d8b7ce6a87fbadc548729e17f2f52fc375af1c72265963da7ba
 20543	https://www.vill.takayama.nagano.jp/gikai/kaigiroku/	独自	enabled			2026-08-02	50c06860361d95488959173be272b1dbb68877202c9e1550e40cac2968768570
 20561	https://www.town.yamanouchi.nagano.jp/soshiki/gikai_jimukyoku/gyomu/gikai/520.html	独自	enabled			2026-08-02	a5c2b8950956ead058151c6724b4f5714b5a42212e94126a8e8e150660a97dca
 20562	https://www.vill.kijimadaira.lg.jp/categories/kubun/gyousei/gikai/kaigiroku/	独自	enabled			2026-08-02	69d1702c16914b25f73295d17cdb91c3c48b7557104f03a9e78870dd5b71b41e
-20563	https://smart.discussvision.net/smart/tenant/nozawaonsen/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし		eee31661fd87071ac25b6130bbfc15705c58692ff2f4a3b01d73f75b2e35ed41
-20583	https://www.town.shinano.lg.jp/docs/750.html	独自	excluded	not_published	会議録は役場の議会図書室・総務課窓口で閲覧（オンライン未公開）	2026-08-02	d33a8209da552adf92df160ad4d2e091515b7e646a9f1ea4b26d48015843085a
+20563	https://smart.discussvision.net/smart/tenant/nozawaonsen/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし	2026-12-25	eee31661fd87071ac25b6130bbfc15705c58692ff2f4a3b01d73f75b2e35ed41
+20583	https://www.town.shinano.lg.jp/docs/750.html	独自	excluded	not_published	会議録は役場の議会図書室・総務課窓口で閲覧（オンライン未公開）	2026-12-25	d33a8209da552adf92df160ad4d2e091515b7e646a9f1ea4b26d48015843085a
 20588	https://www.vill.ogawa.nagano.jp/docs/64436.html	独自	enabled			2026-08-02	758ff3ed27b3517bac5a46d85605c283db69d416e01d33a97156619724e6d342
 20590	https://www.town.iizuna.nagano.jp/gikai/kaigiroku/	独自	enabled			2026-08-02	9c647dce2d37d0e5cba29f59adae6b0248c5595e9e99b28adecfaa17f92f12c8
 20602			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -966,11 +966,11 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 21403			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 21404			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 21421	https://www.town.kitagata.gifu.jp/gyoseijoho/gikai/2/3731.html	独自	enabled			2026-08-02	22a9fa21a768b37ee5e891735114e460deb7288d664d9f616d11e5d2299160cd
-21501	https://www.town.sakahogi.gifu.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議案PDFのみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	ee081adf6413c0453cf049d3b039f3b0a39bd89b6fcaac6c03ba975822f5955a
-21502	https://smart.discussvision.net/smart/tenant/tomika/WebView/rd/council.html	discussvision	excluded	video_only	議会映像配信（discussvision）のみで会議録本文なし	2026-08-02	abd46f8b7b2dc0445fade4f6f96a6d0751bfb2c9a7a178e93c3f180dd3b4a4c6
+21501	https://www.town.sakahogi.gifu.jp/gikai/	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは議案・予算書・決算書の PDF と議会だよりのみ）	2026-12-25	ee081adf6413c0453cf049d3b039f3b0a39bd89b6fcaac6c03ba975822f5955a
+21502	https://smart.discussvision.net/smart/tenant/tomika/WebView/rd/council.html	discussvision	excluded	video_only	議会映像配信（discussvision）のみで会議録本文なし	2026-12-25	abd46f8b7b2dc0445fade4f6f96a6d0751bfb2c9a7a178e93c3f180dd3b4a4c6
 21503	https://www.kawabe-gifu.jp/?page_id=48191	独自	enabled			2026-08-02	eacca6485fee0b34fab870eb5662a44691d7ab24b9368988bc5bce615b34f8eb
 21504	https://www.hichiso.jp/top/gyosei/parlament/record/	独自	enabled			2026-08-02	da502830823ce5d65274544fffa63a1db954204a6ba6b7b46d9de989988b3694
-21505	https://www.town.yaotsu.lg.jp/7533.htm	独自	enabled			2026-08-02	bd9ee9703bc12ff4610d66519afbf3c4c0a45951f2b494b121feca5ffb805485
+21505	https://www.town.yaotsu.lg.jp/6699.htm	独自	enabled			2026-12-25	dac8af3a57f5687262ea2309fc4d074c9bf86fb4d0477e0d930ced10e73e866d
 21506	https://www.town.shirakawa.lg.jp/chousei/gikai/1002058/index.html	独自	enabled			2026-10-01	7d8315cb459edf5f21e3742e1c020b0419eaa3f5921818075e3b23b8e899d87e
 21507	https://www.vill.higashishirakawa.gifu.jp/sonsei/gikai/kaigiroku/	独自	enabled			2026-08-02	2f45e340722806d0d00e341139835b308658bac3ae28a72495050a20f4969442
 21521	https://www.town.mitake.lg.jp/portal/town/parliament/post0003625/	独自	enabled			2026-08-02	5f542e2661436a966f4157d8464c8da4aae28d0dcb3628b2d65c7369a6dde75d
@@ -1060,12 +1060,12 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 23441	https://ssp.kaigiroku.net/tenant/agui/MinuteSearch.html	kaigiroku.net	enabled				18a20ab5ad3994eb00207efc6225219a17c4b731bdbeed856b90865ceb79d524
 23442	https://ssp.kaigiroku.net/tenant/higashiura/SpMinuteSearch.html	kaigiroku.net	enabled				97216506509f7d19f811a68e8f1f27f335a7d5e02da800f919e67e98223931cb
 23445	https://www.town.minamichita.lg.jp/gyosei/gikai/1001930/1003048.html	独自	enabled			2026-08-02	0f7317ff56f919867c702cfd94fc3e3ab0ebc883d3f7c634c13181db5f9f404c
-23446	https://www.town.aichi-mihama.lg.jp/gyoseijoho/shingikai-iinkai/2190.html	独自	enabled			2026-08-02	418b9dde303c5601b0db5553a26509d546fabd7c544aea0327007278b1c3c79e
+23446	https://www.town.aichi-mihama.lg.jp/gyoseijoho/gikai/teireikai-rinjikai/1476.html	独自	enabled			2026-12-25	a9d0a8cabaf5e5d31ffb83dd6c0bf696e96fe6ebf3635c27855df2f3e6f307e7
 23447	https://ssp.kaigiroku.net/tenant/taketoyo/SpMinuteSearch.html	kaigiroku.net	enabled				204cceeb91897858ccc2258a4aae64a31225e4d5140da9adf9e73cda39fec76a
 23501	https://www.town.kota.lg.jp/site/gikai/list11-78.html	独自	enabled			2026-08-02	23486f6b984991bb8d180914dc141cf0bc6f12d603294c0db75e5318d3587f0b
 23561	https://www.town.shitara.lg.jp/soshiki/9/1226.html	独自	enabled				7ccf2ad2aa6efe4bf1467c1d796283a9e926f45490f6bdb6b01cf54bb564db00
 23562	https://www.town.toei.aichi.jp/1396.htm	独自	enabled			2026-08-02	3e71c79f5f7d224d6f617a9e923722338853c5eea986ea9b00c36f7003a83a58
-23563	https://www.vill.toyone.aichi.jp/gyosei/gikai/336.html	独自	excluded	not_published	会期日程・議事日程・一般質問通告要旨の PDF だけで会議録本文なし	2026-08-02	3b3fc3c330ba812902df51b121934c08187a940e71c82fcaf99e0f669bd02895
+23563	https://www.vill.toyone.aichi.jp/gyosei/gikai/336.html	独自	excluded	not_published	会期日程・議事日程・一般質問通告要旨の PDF だけで会議録本文なし	2026-12-25	3b3fc3c330ba812902df51b121934c08187a940e71c82fcaf99e0f669bd02895
 24000	https://www.kensakusystem.jp/mie/index.html	kensakusystem	enabled			2026-08-02	6c844a7baeee9d3fd7b5919de65269630a00db210fd29c6b24652a3a8f564c77
 24201	https://ssp.kaigiroku.net/tenant/tsu/SpMinuteSearch.html	kaigiroku.net	enabled				e3c8db3d70f40c5852a8d99b9edd5e6d0a536edff9571b4f97bec1710408574a
 24202	http://www.city.yokkaichi.mie.dbsr.jp/index.php/	dbsr	enabled				667dded0662337357cec7a59412146f0c7f53ff7ee16590fe7b9e216d1e04ff7
@@ -1089,7 +1089,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 24441	https://www.town.taki.mie.jp/life/soshiki/gikai_jimukyoku/kaigiroku/index.html	独自	enabled			2026-08-02	f7f2df921e24a53d54e41855f7406e6e4085f707d145ea78171e049b055a9014
 24442	https://www.town.meiwa.mie.jp/gyosei_joho/gikai/gijiroku/1914.html	独自	enabled			2026-08-02	7e62763d00a9eb4127f42045df7ba4ed248409183c1481c1373da8e6488a0158
 24443	https://ssp.kaigiroku.net/tenant/odai/SpMinuteSearch.html	kaigiroku.net	enabled				cb73adbd5b382e6521b2f932ac52a068378147accd36769338379e38f64399a4
-24461	https://kizuna.town.tamaki.mie.jp/chosei/senkyogikai/gikai/shingi/r8.html	独自	enabled			2026-08-02	ab747f3ab3df8c02fcf4b2d55d3e0177ade6dbd5dabfc4156ebad44083d924da
+24461	https://kizuna.town.tamaki.mie.jp/chosei/senkyogikai/gikai/shingi/gijiroku.html	独自	enabled			2026-12-25	aa901ac1954239b9e0479099e15f5bc7b743797c50616ad365c5740691831f6e
 24470	https://www.town.watarai.lg.jp/contents_detail.php?co=cat&frmId=3484&frmCd=8-6-0-0-0	独自	enabled			2026-08-02	631603d2c62a0a2611f9a46e3e48a3cbe464efc717ad016c43d000598d274fd9
 24471			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 24472			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -1137,7 +1137,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 26343	http://www.town.ide.kyoto.jp/soshiki/gikaijimukyoku/kaigiroku/index.html	独自	enabled				508bfbc2013f65caaae180a1ce6fdcd0c1cebf861599306d841e7845017b1e82
 26344	https://ssp.kaigiroku.net/tenant/ujitawara/SpMinuteSearch.html	kaigiroku.net	enabled				db60bc6a9cbedff2788f103c86e859a1b3c72df821eb8b1a384a5766254f4130
 26364	http://www.town.kasagi.lg.jp/soshiki_view.php?so_cd1=2&so_cd2=0&so_cd3=0&so_cd4=0&so_cd5=0&bn_cd=5	独自	enabled			2026-08-02	a44ffe71d1d403ccbeb39234fc0c5f3f0424fb97e847402aff4032fa9f96a13e
-26365	https://www.town.wazuka.lg.jp/kakukanogoannai/gikaijimukyoku/machigikai/4533.html	独自	enabled				86e4ac94f8752a312d8b0d9f39c14c3592b5a708914b17e052c9a33fe2ea4bd6
+26365	https://www.town.wazuka.lg.jp/kakukanogoannai/gikaijimukyoku/machigikai/index.html	独自	enabled			2026-12-25	77101877262bbd6ec8e863e6cfe2f1339af655c42fb83efb8244a31424c5d7ba
 26366	https://www.kensakusystem.jp/seika/index.html	kensakusystem	enabled			2026-08-02	b0a719f438cfa89421bb177b13a713d50eb970493fddac5d4530238de2d6013e
 26367	http://www.kensakusystem.jp/minamiyamashiro/index.html	kensakusystem	enabled			2026-08-02	3041ca50087ab4cf2b475d733b81b3b9c066ac2cca91332629de443d11970be7
 26407	https://www.town.kyotamba.kyoto.jp/kakukakarasagasu/gikaijimukyoku/gyomuannai/1/1232.html	独自	enabled			2026-08-02	e78f225ab459953b1288e3c580042866176b9df343928c9ef720f64cbd11e94c
@@ -1183,7 +1183,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 27341	https://www.town.tadaoka.osaka.jp/gyousei/gikai/teireikai/index.html	独自	enabled				5d6b09106dcabdfa4e71f0c7e882bc0cf0f8f3282873abb7f5f8025746e25e18
 27361	https://www.town.kumatori.lg.jp/soshiki/gikai_somu/gyomu/kumatori_gikai/etsuran/14305.html	独自	enabled			2026-08-02	c2f6964a2cd42398baee60532454375f51e08dabf982c93c6cda25496f044cad
 27362			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-27366	https://www.town.misaki.osaka.jp/soshiki/gikai/chogikai/gijiroku/438.html	独自	enabled			2026-08-02	d05726ec828cd7817c3a2915c1465c82447bbd0828c11d672ca0c53f4960f200
+27366	https://www.town.misaki.osaka.jp/soshiki/gikai/chogikai/gijiroku/index.html	独自	enabled			2026-12-25	57b89dabf8f23e02fa825940ddd1467fe289b82fe677c59dc08e624ced0b7247
 27381	https://www.town.taishi.osaka.jp/busyo/gikai_jimu/taishichougikai/kaigirokunoetsuran/index.html	独自	enabled			2026-08-02	221d99b631d0a13973b510dbbf75e990e1aad47b671a5b8b37389675c83f0ec7
 27382	https://www.town.kanan.osaka.jp/gyoseijoho/gikai/1/7996.html	独自	enabled			2026-08-02	fbf626560141603b9ec3915b6b7b1fcc369e7c84320e863966e6783724e9aac5
 27383	https://www.vill.chihayaakasaka.osaka.jp/kakuka/gikai/2_1/kaigiroku/11364.html	独自	enabled			2026-08-02	e77160cc2f7dc76749684b8da3193b1243c0c3252dc6c7f4bb996d30507e46c4
@@ -1247,13 +1247,13 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 29343	https://www.town.sango.nara.jp/site/gikai/list7-28.html	独自	enabled				bd4ee6541b2c5e3c717d24abb0e6336e2c086dd7c63bd8a67c7557804fec5b2f
 29344	https://www.town.ikaruga.nara.jp/0000000402.html	独自	enabled			2026-08-02	960faca7acc2f0c119838bbc939a1e4b8de9d3751da95ab4f07f706ad17f3795
 29345	https://www.town.ando.nara.jp/category/10-6-3-0-0-0-0-0-0-0.html	独自	enabled			2026-08-02	9c711abd08a15b45839dfd9aef3b5bb44ed8d3249cce0669caa1a3f051f7e9ab
-29361	https://www.town.nara-kawanishi.lg.jp/0000008099.html	独自	enabled			2026-08-02	25a8471cf21ddc11525be966d1a72f4b9967f6e4e2a02ef505a58b5a471f7241
+29361	https://www.town.nara-kawanishi.lg.jp/soshiki/5-0-0-0-0_80.html	独自	enabled			2026-12-25	03e62a1a067154ee35e5c76d6d6cead2bd41b20d1f0d147ed392a85262616541
 29362	https://www.town.miyake.lg.jp/site/gikai/list15.html	独自	enabled			2026-08-02	67d25ba74681328b442b558ecdf7f0147fa9f8f25453892b88248741d7bfe079
 29363	https://ssp.kaigiroku.net/tenant/tawaramoto/SpMinuteSearch.html	kaigiroku.net	enabled				5634df0e2310e8ebbf18903f6b30106e7059f39201b2599a22d09bcf53c79efb
-29385	https://www.vill.soni.nara.jp/info/632	独自	enabled				f5801e1e55c89b8a9a1af19389540d90f19fed68aadc5739995e46a6f17098c8
+29385	https://www.vill.soni.nara.jp/info/632	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 「曽爾村本会議の概要」のページの「会議録」25 件は、どれも広報曽爾の議会だよりの切り抜き。議会のページのほかの項目は議会だより・議員名簿・傍聴の案内）	2026-12-25	f5801e1e55c89b8a9a1af19389540d90f19fed68aadc5739995e46a6f17098c8
 29386	https://www.vill.mitsue.nara.jp/kurashi/gyosei/gikai/887.html	独自	enabled				b2e27e1f8dc2499f3eab1c89cb2f41cd59adf3f2188b0e660872a50aedbd7e65
 29401	https://www.town.takatori.nara.jp/soshiki_view.php?so_cd1=2&so_cd2=2&so_cd3=0&so_cd4=0&so_cd5=0&bn_cd=12	独自	enabled			2026-08-02	52a837b9e1d1121b9609c330fbbc31d4183403c58cb3276e8840319bcf3eac35
-29402	https://www.asukamura.jp/gyosei_gikai_kaigiroku.html	独自	enabled			2026-08-02	aab546758bcd74910704b2adaf927e9dba0cb7e3d665c7ebbeb3c4a621b7409a
+29402	https://www.asukamura.jp/gyosei_gikai_honkaigi.html	独自	enabled			2026-12-25	76547bcd813a5fa4b5d6b1e9be5dd8c5df7ec46ebb46c5fe28930f43c4e78bc0
 29424	https://www.town.kanmaki.nara.jp/soshiki/gikaijimu/gyomu/gikai/about_gikai/353.html	独自	enabled			2026-08-02	8b553a271086f8f3a0786b11cb703db6bc8df0e99cdc92d8dcd5d26b8652e3ec
 29425	https://ssp.kaigiroku.net/tenant/oji/SpMinuteSearch.html	kaigiroku.net	enabled				da7151c1524c4440844ea3da8b63c36c47c01e1791e7da349f6ad15899ac368a
 29426	http://www.kensakusystem.jp/koryo/index.html	kensakusystem	enabled			2026-08-02	31639c16174f4ba323f772a902a4ca8d61f32ceea6e65fe1b0f8901db1c5e98d
@@ -1269,7 +1269,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 29451			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 29452			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 29453			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-30000	https://www.pref.wakayama.lg.jp/gijiroku2/test.html	独自	enabled			2026-08-02	c923ca4e11f6386d0cc7f9d525380ac97225801ee1ca33b37072b44f2e409c77
+30000	https://www.pref.wakayama.lg.jp/gijiroku/d00203238.html	zenbun-kaigiroku	enabled			2026-12-25	c1bc115c016a7b4bd646049ed03f8a45779db741f4da74848e05b721a0f6a278
 30201	https://ssp.kaigiroku.net/tenant/wakayama/SpMinuteSearch.html	kaigiroku.net	enabled				a86552ca2deddd5e67d56979761b458ae811a8ec43f21e9cffd80ac09f87509f
 30202	https://ssp.kaigiroku.net/tenant/kainan/SpMinuteSearch.html	kaigiroku.net	enabled				f6ae83486b0e97840ab99e63d61442ddb9db96dba8dbacccf1d77fe6d68268e6
 30203	https://www.city.hashimoto.lg.jp/shigikai/kaigiannai/kaigiroku/index.html?	独自	enabled			2026-08-02	c890308e1845646329bc7c419738536c2af35921aef7369fef07452d3ab9dc41
@@ -1281,24 +1281,24 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 30209	https://www.city.iwade.lg.jp/site/gikai/1112.html	独自	enabled				8b190f3b748cb4df5602f8a3a5d872801d0ae869fe602915c79854f3d88bef3e
 30304	http://www.kensakusystem.jp/kimino/index.html	kensakusystem	enabled			2026-08-02	8104d994dd8b46483223b0dae2f86de98f7685811dddef28178fcbbba23c00c2
 30341	https://www.kensakusystem.jp/katsuragi/index.html	kensakusystem	enabled			2026-08-02	6cec2fbbd92d79578974282c53b1efa715e57d0de1c79501851975fc2c875843
-30343	https://www.town.kudoyama.lg.jp/gikai/index.html	独自	excluded	not_published	議会ページにあるのは定例会の日程と一般質問要旨だけで会議録本文なし	2026-08-02	697d5a5c43720e7666061942d733e3e5a98a79b65a7f865c8f85662f8b7afba1
+30343	https://www.town.kudoyama.lg.jp/gikai/index.html	独自	excluded	not_published	議会ページにあるのは定例会の日程と一般質問要旨だけで会議録本文なし	2026-12-25	697d5a5c43720e7666061942d733e3e5a98a79b65a7f865c8f85662f8b7afba1
 30344	http://www.kensakusystem.jp/koya/index.html	kensakusystem	enabled			2026-08-02	e0cd49cfcca418019936efd883e1c33c324a4e42dedbfe236886fe641b376219
 30361			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-30362	https://www.town.hirogawa.wakayama.jp/gikai/nittei.html	独自	excluded	not_published	議会日程ページの PDF は会期予定表と議事日程だけで会議録本文なし	2026-08-02	a42e4deba838585fd9ed3ca9639c82a96a30ba524e7ef890f3464c5d99a3e6aa
+30362	https://www.town.hirogawa.wakayama.jp/gikai/nittei.html	独自	excluded	not_published	議会日程ページの PDF は会期予定表と議事日程だけで会議録本文なし	2026-12-25	a42e4deba838585fd9ed3ca9639c82a96a30ba524e7ef890f3464c5d99a3e6aa
 30366	https://www.town.aridagawa.lg.jp/top/kakuka/gikai/kaigiroku/9452.html	独自	enabled				02d544a83006da54724487380cd4e15029d414da1cb177570a382639b1b38717
-30381	http://www.town.mihama.wakayama.jp/bunya/gikai_kaigiroku/	独自	enabled			2026-08-02	25bae0e466f03c2e5ab26bf463bf9305989fc09e54835eb325e0ab6c8ae6e0f1
-30382	http://www.town.wakayama-hidaka.lg.jp/docs/2014090500379/	独自	enabled			2026-08-02	4992fd1d39b8e41db93c9be79e88ea4003ab5685d60e318006c308fb1ff6d3b0
+30381	https://www.town.wakayama-mihama.lg.jp/tyousei/12/06/	独自	enabled			2026-12-25	b5b902fe607e84a5af6311c8bcdff4ad9f64b2af780aba196d1d168a58e4bc1f
+30382	http://www.town.wakayama-hidaka.lg.jp/docs/2014090500393/	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 会議録は議会事務局での閲覧の案内と閲覧申請書だけ。議会のページは議会だより・議員の請負状況・概要のみ）	2026-12-25	cc8d522451148b7255c7b691e829ed2f72a22bd786ea104ba9f7dd91f6376fe6
 30383			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 30390	https://ssp.kaigiroku.net/tenant/inami/SpMinuteSearch.html	kaigiroku.net	enabled				db07c4c8251462c8cc10ab81b95c49b583e21f8fc87bc54de901bfbbd739e6c6
 30391			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-30392	https://www.town.hidakagawa.lg.jp/gikai/boutyou.html	独自	excluded	not_published	傍聴・閲覧の案内ページのみで会議録本文のリンクが無い	2026-08-02	ac86eb83b14337d3cae756315c5200aec8afa5bf752014bb1fb8ece9392959e1
+30392	https://www.town.hidakagawa.lg.jp/gikai/boutyou.html	独自	excluded	not_published	傍聴・閲覧の案内ページのみで会議録本文のリンクが無い	2026-12-25	ac86eb83b14337d3cae756315c5200aec8afa5bf752014bb1fb8ece9392959e1
 30401	https://www.town.shirahama.wakayama.jp/soshiki/gikai/gyomu/kaigiroku/saishinnokaigiroku/index.html	独自	enabled			2026-08-02	d16738966e2d11ed57d8e5f278ce465652b36d6c0dcd2271a75f800b1c2762fd
 30404	https://www.town.kamitonda.lg.jp/chosei/gikai/kaigiroku/4548.html	独自	enabled			2026-08-02	3276f33209c546d07701ff274b645d1430b80c2801840fa06fade02b84da9afd
 30406			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-30421	https://www.town.nachikatsuura.wakayama.jp/info/1694	独自	enabled			2026-08-02	de06a5d19b0c41ad4763cf69702deaafff7f9bc1b3378ff2d18d22518c518f7c
+30421	https://www.town.nachikatsuura.wakayama.jp/menu/22	独自	enabled			2026-12-25	cdb329b732c48696059b0234723d8bb2d903837c7fca9510b0678d495b289a18
 30422	https://www.town.taiji.wakayama.jp/gikai/kaigiroku.html	独自	enabled			2026-08-02	641311c664bdade23d22a5f434bdd9644a8af5abbe2d7ac5ec21aad346f002dd
 30424			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-30427	https://www.vill.kitayama.wakayama.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは議会だより・名簿のみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	6e5428ae0a44ef068ffed8bcf4812c72e7ee1a74a77d24ec3674610045f24a33
+30427	https://www.vill.kitayama.wakayama.jp/gikai/index.html	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会のページは議会だより・名簿のみ）	2026-12-25	6e5428ae0a44ef068ffed8bcf4812c72e7ee1a74a77d24ec3674610045f24a33
 30428	https://www.kensakusystem.jp/kushimoto/index.html	kensakusystem	enabled				aa97b103c6f256309b60ade3fa7728089bc9874e207784cf77cd92b5274d804d
 31000	https://www.pref.tottori.dbsr.jp/	dbsr	enabled				94eb0d95d48e63d3087ae8b55ba1dd303db7dde2630e25bcf9649663cfbce83d
 31201	https://www.city.tottori.tottori.dbsr.jp/index.php/	dbsr	enabled				09205e54142e97232e822c41894c55122a6b6029acd297544efe6a190e352639
@@ -1359,12 +1359,12 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 33346	https://www.town.wake.lg.jp/gyoseijoho/wakichogikai/1121.html	独自	enabled			2026-08-02	9c1c5253724a9bed523722a1520cd71f0c383ce8a500bd8eb0b7242c1ff94fbb
 33423	https://ssp.kaigiroku.net/tenant/hayashima/MinuteSearch.html	kaigiroku.net	enabled				be54ee91765f47466660526fbcc79615b8880ce7abb7541811fdae67d3880f86
 33445	https://ssp.kaigiroku.net/tenant/satosho/MinuteSearch.html	kaigiroku.net	enabled				7f4b4cc166a1b5d5e967b85570fc0bebc6f0b3900483d1a0de411a62f5d21d52
-33461	http://www.town.yakage.okayama.jp/gikaikaigiroku.html	独自	enabled			2026-08-02	77621bb85861e42a6cba316ec4e1a02990a216d7cc7f77580ce6b452ff6251a1
+33461	https://www.town.yakage.okayama.jp/gyosei/gikai/gikai.html	独自	enabled			2026-12-25	3aa4bc000cad737445adcde94942b5c8d9606d2814a968f32a680063e66f67ee
 33586			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 33606	https://ssp.kaigiroku.net/tenant/kagamino/MinuteSearch.html	kaigiroku.net	enabled				af96a3cfb4fab38bca7fd53690520ad438c463f1238dc335a28d2a4c03494331
 33622			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 33623			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-33643	https://www.vill.nishiawakura.okayama.jp/wp/%E8%BE%B2%E6%A5%AD%E5%A7%94%E5%93%A1%E4%BC%9A%E8%AD%B0%E4%BA%8B%E9%8C%B2-2/	独自	enabled			2026-08-02	6987efe3c515730b7f2fa6b7689cb41fe88537e35829ed6dc36aa82e3682782e
+33643	https://www.vill.nishiawakura.okayama.jp/	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 村のサイトの全頁の一覧（sitemap.xml、493 頁）に議会のページも会議録も無い。登録していたページは農業委員会の議事録）	2026-12-25	b4a3d71c020940fd0fa345aea7715b2eda44ef72592137c40129210d274c8fb2
 33663			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 33666	https://ssp.kaigiroku.net/tenant/misaki/MinuteSearch.html	kaigiroku.net	enabled				7d9d0c024b2ae9bb5b412399e9c69ebb6f813b519a428c84edef3819e77b9d45
 33681	https://www.town.kibichuo.lg.jp/site/gikai/list74-237.html	独自	enabled			2026-08-02	5942ce681d765d57617266f038b286db585a1510ce06dfe8299e38d725163623
@@ -1384,8 +1384,8 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 34214	https://www.kensakusystem.jp/akitakata/index.html	kensakusystem	enabled			2026-08-02	d3f1cc060188c34fa2334674653ad16d20ee97b0fef7b97621b4e524a75ca96d
 34215	https://www.city.etajima.hiroshima.jp/cms/categories/articles/178	独自	enabled			2026-08-02	b1dacd415cb601af0dd54bf4e2f2f658bc838e509484a2ad1f3e5ad8592efb11
 34302	https://www.town.fuchu.hiroshima.jp/site/assembly/list158.html	独自	enabled			2026-08-02	2f8329b342764ad7e8271ff5fc843f5b77d2362f65e09a8252dcd0bf1ca2440d
-34304	https://www.town.kaita.lg.jp/site/gikai/15804.html	独自	enabled			2026-08-02	3d9faed2affb483839d8056051a2ea3f40bc2281f798c72e7e26acf37a01989c
-34307	http://www.kensakusystem.jp/kumano-vod/index.html	kensakusystem	excluded	video_only	録画映像のみ公開で会議録本文なし（kensakusystem の -vod 版）	2026-08-02	7977baba92c2b921c0e8d33a28d4a04d58ba5c5f8b52f28d470be67154d22b97
+34304	https://www.town.kaita.lg.jp/site/gikai/505.html	独自	enabled			2026-12-25	4e2936a903a0ebbb2d641fa23edc23b4ed213e7e517d880fa5bdf5c1a149b422
+34307	https://www.town.kumano.lg.jp/5/2/3/index.html	独自	enabled			2026-12-25	e7a1b0b98d9b65121d511e29bb24b92f8a6bb03441026cc4f77b6f199cf1533d
 34309	https://www.town.saka.lg.jp/2017/05/30/29/	独自	enabled			2026-08-02	fc16cfc407a47f326f7776e2fada6082c7b4f3fbe770ec45499262e01dea6228
 34368	https://www.akiota.jp/site/gikai/list26.html	独自	enabled			2026-08-02	0708bbe17733ed5ba4e9d14e4bc2b8f60f6988e868f33935e14ab661c5023872
 34369	https://www.town.kitahiroshima.lg.jp/site/gikai/list98.html	独自	enabled			2026-08-02	fa96e4eac8e87cbed0eb7fa5cc5b154cff43c46240e7fa4747bd7c413fc88dce
@@ -1425,10 +1425,10 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 36302			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 36321			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 36341	https://ssp.kaigiroku.net/tenant/ishii/MinuteSearch.html	kaigiroku.net	enabled				a6996f8819da50bda3f1542f73814b14e8a8c8dc3c2d24421356b17b361e659d
-36342	https://www.town.kamiyama.lg.jp/docs/2025120200039/	独自	enabled			2026-08-02	142ade423bdc7278b87445d4c0c857c7f356b9dbb730727c6860dbd6f9ae640c
+36342	https://www.town.kamiyama.lg.jp/soshiki/gikaijumukyoku/	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会事務局のページは定例会の日程・議会だより・一般質問の動画の案内・構成のみ。登録していたページは農業委員会の議事録）	2026-12-25	85320aa91d786cdc183f2b1887afc19fc1f24fcbc585d1116bdfa5bd8f8a832f
 36368	https://ssp.kaigiroku.net/tenant/naka/SpMinuteSearch.html	kaigiroku.net	enabled				7e1a534a61995e6295a2fea291eb45c254354e81919ca321e9cc86b0aaf1bf14
-36383			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-36387	https://www.town.minami.lg.jp/gikai/kaigiroku/	独自	enabled			2026-08-02	b490c6f323d2021a8168701b363bd493dc99617e010b737b854df2feff68df74
+36383	https://www.town.tokushima-mugi.lg.jp/category/gikai/teirei/more@docs_1.html	独自	enabled			2026-12-25	59c1e9699f464768999b3ba5c29d0b4de50cae44ebf46b42aa246af67474076e
+36387	https://ssp.kaigiroku.net/tenant/minami/MinuteSearch.html	kaigiroku.net	enabled			2026-12-25	11d5e4a2213f3023b1b79815e6cea9fc411d75043dd6ad0d35e582106b778f38
 36388	https://www.town.kaiyo.lg.jp/gikai/kaigiroku/	独自	enabled			2026-08-02	a8c0a468c20420d50ca076ec8f9d9b17914838f7784c691be40288c76e59f0b8
 36401	https://www.town.matsushige.tokushima.jp/docs/2015112600039/	独自	enabled			2026-08-02	c94960ef802218c441cd1470996b0d71417ccba69db0633480fa308729d6f94a
 36402	https://www.town.kitajima.lg.jp/docs/402721.html	独自	enabled			2026-10-01	7720d4d13d637a1219c53249ae02ce86d0bc38aa955a9e47e8c3c9d3b45197f4
@@ -1436,7 +1436,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 36404	http://www.town.itano.tokushima.jp/bunya/gikai/	独自	enabled				0a9c18f5a9de8640114fc86aaa061ba95d540112f3ef68c7fc78e32d6a805a4a
 36405			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 36468			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-36489	https://smart.discussvision.net/smart/tenant/higashimiyoshi/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし		62775542aa04da40d0e2cffaa94c5b1ef0342a8106eccb34cf6f158862064b4b
+36489	https://smart.discussvision.net/smart/tenant/higashimiyoshi/WebView/rd/council.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし	2026-12-25	62775542aa04da40d0e2cffaa94c5b1ef0342a8106eccb34cf6f158862064b4b
 37000	https://www.pref.kagawa.dbsr.jp/index.php/	dbsr	enabled				14fbef761b2d620ed52f78418aa35b9c16622433b238ae7ae5dca0994cb1caaf
 37201	https://ssp.kaigiroku.net/tenant/takamatsu/SpMinuteSearch.html	kaigiroku.net	enabled				b794ba0d4a07bf631efa31ade8f3266fa0289d1d851f60e5cac85a98d9fecc3e
 37202	https://ssp.kaigiroku.net/tenant/marugame/MinuteSearch.html	kaigiroku.net	enabled				199bd231e165799d85e1c803145327830038b3e35472a9e061acdbf1475a72ea
@@ -1449,9 +1449,9 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 37322	https://www.town.tonosho.kagawa.jp/gyosei/soshiki/gikai/chogikai/kaigiroku/	site-gikai-pdf	enabled				f415700c655c73691b2660ba67881208dd42c9c1a35ce1ea597b41769a32ffea
 37324	https://www.town.shodoshima.lg.jp/gyousei/choseijoho/gikai/kaigiroku/index.html	独自	enabled				c012cbf491b4d5e26a70a6ca5a05cba78512faf4868590ec9d4a4eee7ad00bce
 37341			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-37364	https://www.town.naoshima.lg.jp/council/session.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは審議内容・日程表のみ。自動探索でも会議録PDFを見つけられず）	2026-08-20	18c84f4ce40a5010f1266f7e7f712ebe7c7e7a2387566c7921f0365a06165bd6
-37386			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-37387	https://www.town.ayagawa.lg.jp/soshiki/gikai/	独自	enabled				b8d382a7783bdc8fc7d3780e558257389669ded5e582f2b778168a93de74bc74
+37364	https://www.town.naoshima.lg.jp/council/session.html	独自	excluded	not_published	会議録の公開なし（2026-09-15確認: 登録ページは審議内容・日程表のみ。自動探索でも会議録PDFを見つけられず）	2026-12-25	18c84f4ce40a5010f1266f7e7f712ebe7c7e7a2387566c7921f0365a06165bd6
+37386	https://www.town.utazu.lg.jp/site/gikai/list30-117.html	独自	enabled			2026-12-25	6d75e2c882974498bbb98c61834a70236b4162417e2f8fd7ff0e683759bbbe58
+37387	https://ayagawa-gikai.jp/teireikai.html	独自	enabled			2026-12-25	ed4828aa7fb4ce12aa33c630c78533df6f4c9f8a86586d6aef2f9f704d03ee4a
 37403	http://www.kensakusystem.jp/kotohira/index.html	kensakusystem	enabled			2026-08-02	e3c2d7f9c50b30bc9d4d7d67dd799720958a678d4de5ba6dbbc42868633799b9
 37404	https://www.town.tadotsu.kagawa.jp/choseijoho/tadotsuchogikai/kaigiroku/3720.html	独自	enabled			2026-08-02	31255f954695d45e9ebae61b5620487ddbe52b100cf8a20e32e975132755fd83
 37406	https://www.town.manno.lg.jp/site/gikai/7947.html	site-gikai-pdf	enabled			2026-08-02	20f8c67ed5718272f17a1943caabf723412deb5461db37a480b547fcbb8547ee
@@ -1459,7 +1459,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 38201	https://ssp.kaigiroku.net/tenant/matsuyama/MinuteSearch.html	kaigiroku.net	enabled				684e0460b249038aa922d958eb5cbd63ce1fddf0773f20df7df1dd4d6598a1b3
 38202	https://www.city.imabari.ehime.dbsr.jp/index.php/	dbsr	enabled				4a3505e4e0a2999c191677edf2ab75ad3c9d5a35979e17ac05511ad1738ecf91
 38203	https://ssp.kaigiroku.net/tenant/uwajima/SpMinuteSearch.html	kaigiroku.net	enabled				4a37dac89ba76d79680d3cabd44d3dcfc8b597992c3f337e3c44f252a23fa504
-38204	https://www.city.yawatahama.ehime.jp/gikai/2026032700013/	独自	enabled			2026-08-02	fd7ae24c393ef19a2fedb987becb023996f9ec91f497706908c9446f328623b8
+38204	https://www.city.yawatahama.ehime.jp/gikai/2022111000029/	yawatahama-gikai	enabled			2026-12-25	3992e9e6a5408c01ba6c0db5d8263c23c1cb9e134c1f6f6c4a188762e4281af1
 38205	https://www.city.niihama.lg.jp/site/gikai/gikai-kaigiroku.html	static-kaigiroku-dir	enabled				fe7eb2fa5b16b6be69d8ac23d40a00451c65a6c24085e7a092a7a9a1fde8175e
 38206	https://ssp.kaigiroku.net/tenant/saijo/SpMinuteSearch.html	kaigiroku.net	enabled				98a6320bcd8fa0f34a2884ae226e64a114e442bac787267546466632ccf16781
 38207	https://www.city.ozu.ehime.jp/kaigiroku/top.html	static-kaigiroku-dir	enabled				e81933028171bc0afe8a34088ad1e8a860aeecaa6efabb2dfaf7f9c32a448878
@@ -1479,10 +1479,10 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 39000	https://ssp.kaigiroku.net/tenant/prefkochi/SpMinuteSearch.html	kaigiroku.net	enabled				96d783db9634513a5b807b1932857bacd7ec46be1c9ac0675c93b47ce84c6358
 39201	https://ssp.kaigiroku.net/tenant/kochi/SpMinuteSearch.html	kaigiroku.net	enabled				59206c0b78237269da11963b17e6627af797c3fc0f736e4926522908f528e6e9
 39202	https://www.city.muroto.kochi.jp/pages/page0946.php	独自	enabled			2026-10-01	7e0758b5b453b0fab5072fc74e0e2c508155abc2ddefc166ee7572fa209447f3
-39203	https://www.city.aki.kochi.jp/gijiroku/giji_search.php?hdnKatugi=999999	独自	enabled			2026-08-02	b66ee3612cecc7f049e149320a24d4d8a3b0163166efd071066754e80c8e1923
-39204	https://www.city.nankoku.lg.jp/gijiroku/giji_search.php?hdnKatugi=999999	独自	enabled			2026-08-02	de720e1c2e7c2c1ad63fba6ac8a9da5c9bd5228d2f42725141ff65691a5c1224
+39203	https://www.city.aki.kochi.jp/gijiroku/	kochi-gijiroku	enabled			2026-12-25	e72498bfef713f73cf833add8fa124fe8f0b5cb923998c262a787f1a5ca4882e
+39204	https://www.city.nankoku.lg.jp/gijiroku/	kochi-gijiroku	enabled			2026-12-25	1a871ea24297df5dd000de73ef78908c12b7049dab74ec524e66fbcb1b83a04c
 39205	https://ssp.kaigiroku.net/tenant/tosa/SpMinuteSearch.html	kaigiroku.net	enabled				7ad4ba0d4a1b364be5aaf307e397ce31851c6d26730851a89f4cdd6713dd36c3
-39206	https://www.city.susaki.lg.jp/gijiroku/giji_kaisai.php?hdnID=113	独自	enabled			2026-08-02	01b8a16e6782e8f2b7bbc9303197428a13095fc05ceca3c3fca506e67bc5e973
+39206	https://www.city.susaki.lg.jp/gijiroku/	kochi-gijiroku	enabled			2026-12-25	1ecedd2a1fd474b644c053975d3ece18d79c307c32019ca2f328b43bc18a3e96
 39208	https://www.city.sukumo.kochi.jp/01/04/02/02/	独自	enabled				1019fc8805fdedb5e5e041a8e631d20dfb21822e6813889459203aef17e58075
 39209	https://www.city.tosashimizu.kochi.jp/kurashi/section/gikai/042.html	独自	enabled				81d39f0a8f3eeea0c7797e8967481b5746584d47a3ddbf138536158691da981d
 39210	https://ssp.kaigiroku.net/tenant/shimanto/MinuteSearch.html	kaigiroku.net	enabled				30ce3f966cb6c76d338be9a190e5785a41d6601f79c02066e678f49497e5779e
@@ -1494,20 +1494,20 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 39304			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39305			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39306			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-39307			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+39307	https://www.vill.geisei.kochi.jp/gikai/pages/a11b03.php	独自	enabled			2026-12-25	c0d0306a8b3c5ae52e11a22ece4b0221faae20c7b267e282a56c4176005c887c
 39341	https://www.town.motoyama.kochi.jp/soshikikarasagasu/gikaijimukyoku/teireirinnji/teireikairinzikaikaigiroku/3349.html	独自	enabled			2026-08-02	9ab1a2b89dc54100d5ee98afef8d1bdd1f53394bb21364edee01d2139d48260c
 39344			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39363			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39364			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39386	https://ssp.kaigiroku.net/tenant/ino/SpMinuteSearch.html	kaigiroku.net	enabled				d9c123eca95a9d53e1a2369925e14f50e259ed7a56262bc4a2163ea5b0aa5390
-39387	https://www.town.niyodogawa.lg.jp/life/life_dtl.php?hdnKey=3275	独自	enabled				fac364ec8213fa629c333eaef5016860c4d6359f3d58edb5bd65a940e20f0592
-39401	https://www.town.nakatosa.lg.jp/gijiroku/	独自	enabled			2026-08-02	483b22c23d6a187a03ed3c09768dc92424c560fed883f42ff6c0387ce9889cec
+39387	https://www.town.niyodogawa.lg.jp/gikai/	独自	enabled			2026-12-25	05864dd770f46d101d29394e4cb5547ef57de1289f6653f72e7df7ba0ba20315
+39401	https://www.town.nakatosa.lg.jp/gijiroku/	kochi-gijiroku	enabled			2026-12-25	8f629eaf1c5f5f0ed985c995f1170526afe00527a3eb0c13ba5ea772099a3cb4
 39402	https://www.town.sakawa.lg.jp/life/dtl.php?hdnKey=1076	独自	enabled			2026-08-02	5cd7d4929b4a748d1e808ce026b0df4fced659c8e2eb64e329637dda41b07b95
 39403	https://www.town.ochi.kochi.jp/gikai/4	独自	enabled			2026-10-01	1c7edd821b0f7f6e5f4fefad06167395bd19578061272377af5e798e777ec149
-39405		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（農業委員会議事録のみ）	2026-08-02	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
+39405		独自	unresolved	source_url_unresolved	議会の会議録本体を公開していない（2026-12-25確認: 議会のページは組織・議員・議会だより・交際費のみ。町の議事録は農業委員会のもの）	2026-12-25	4cbfa55804cc923dece561c289176b88cb1e70dff6cf13b1860e65debe255031
 39410			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39411			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-39412	https://www.town.shimanto.lg.jp/gijiroku/?hdnKatugi=130	独自	enabled			2026-08-02	228978168d9c2a238785b22f0fd3eaa487d0bbf4b498669b81e63cb0d0582654
+39412	https://www.town.shimanto.lg.jp/gijiroku/	kochi-gijiroku	enabled			2026-12-25	cef74ae53eac0283dcab93bdaf208437ad6979ed320b78e6dfbeca612c98dc65
 39424			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39427			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 39428	https://www.town.kuroshio.lg.jp/pb/cont/machi-gikai-giji	独自	enabled			2026-08-02	c19fa1c8e322b223afa3075cf590110e5ff3f3bb7156923dc3cea1c150b94c74
@@ -1520,7 +1520,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 40205	https://www.city.iizuka.lg.jp/site/shigikai/list18.html	独自	enabled			2026-08-02	b41ea9bac06bf4301828005861b9e28ed6ab996f17687bd11aa410567fe63edd
 40206	http://www.kensakusystem.jp/tagawa/index.html	kensakusystem	enabled			2026-08-02	5e802ecaf213b71545107ef802c61d3cf54a9b4e6eaef762a1accf0caa6ca555
 40207	https://www.city.yanagawa.fukuoka.jp/shisei/shigikai/sigikaikaigiroku/	独自	enabled			2026-08-02	a5f8d4b5b3307afaf97a6844e41d7ed46bc547c584cc7a429e49f13f0aed4042
-40210	https://www.city.yame.fukuoka.jp/shisei/12/7/R8/14020.html	独自	enabled			2026-08-02	35a0c2ff34627489aa194866dfc3d578c117d996a461aaa811a89b48d3e95d06
+40210	https://www.city.yame.fukuoka.jp/shisei/12/7/index.html	独自	enabled			2026-12-25	5110ef5c6b41b613874d2d79a161575bba652436e4edc8b74acd08d7867f4ec8
 40211	https://ssp.kaigiroku.net/tenant/chikugo/MinuteSearch.html	kaigiroku.net	enabled				ba2d963678e69edc60dd567599692dcd323fabeac377c45ed14930b193427d2a
 40212	https://www.city.okawa.lg.jp/s078/010/080/20150902133811.html	独自	enabled			2026-08-02	3fe63a6fffc5bbc3b82908ae29717f1b5b50b78c0563c6b763a3e704edb9eb61
 40213	https://ssp.kaigiroku.net/tenant/yukuhashi/MinuteSearch.html	kaigiroku.net	enabled				0886b036f506667b7439d19f0be4cdaf74e6ea19ea473f771355dde4bb00ab05
@@ -1552,16 +1552,16 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 40382	https://www.town.mizumaki.lg.jp/li/gyosei/030/010/index.html	独自	enabled			2026-08-02	2fb8c68c3b7077abd7d10c65803a7e15375b0d4f0d723f4a21a5cbcf614d4114
 40383	https://ssp.kaigiroku.net/tenant/okagaki/MinuteSearch.html	kaigiroku.net	enabled				d00ed6506446838acfa53b987094afd0d8e671ef259691b83ab43d525789d3a0
 40384	https://onga.gijiroku.com/gikai/voices/viewh.html	gijiroku.com	enabled				7803816c273af0db5ab71f677a950e10b2c44a5075bf56ceff417128babf19e0
-40401	https://town.kotake.lg.jp/gikai/hpkiji/pub/List.aspx?c_id=3&class_set_id=6&class_id=547	独自	excluded	not_published	会議録の年別一覧に記事が無く、公開されているのは会期日程とお知らせのみ	2026-08-02	9cb4af15d8de88fae51838852ef671646f5ea56aa1ac3a4f268bdcbc16719567
+40401	https://town.kotake.lg.jp/gikai/hpkiji/pub/List.aspx?c_id=3&class_set_id=6&class_id=547	独自	enabled			2026-12-25	9cb4af15d8de88fae51838852ef671646f5ea56aa1ac3a4f268bdcbc16719567
 40402	https://www.town.kurate.lg.jp/gikai/minutes/index.html	独自	enabled			2026-08-02	be92bbd82c8d7414a30771c981bf85b4684c2051da0253648cdc078b73dda98b
 40421	https://www.town.keisen.fukuoka.jp/gikai/kaigiroku.php	独自	enabled			2026-08-02	e92ae46dcce778df523f32d6fce365c7aed666307d6a301f9b578be0f2e0ec27
-40447	https://www.town.chikuzen.fukuoka.jp/li/100/050/index.html	static-kaigiroku-dir	enabled			2026-08-02	113f1e55877a34db49c46f0e71e81e1ca56d6d9b3b669959d2fda3f66b50d6cb
+40447	https://www.town.chikuzen.fukuoka.jp/li/100/050/index.html	独自	enabled			2026-12-25	ea16c3e5e40b00538e6992160b9d2a0161fabd4f5407699af471a22b0fea06a6
 40448	https://vill.toho-info.com/50000/50400/index.html	独自	enabled				512201e6727be88d3f8d999dfbeeffb95fd6c97c5ea7e3e00e80ef9d427eb403
-40503	https://www.town.tachiarai.fukuoka.jp/kiji0031522/index.html	独自	enabled			2026-08-02	e46ceb173cf5a788e970bb74366ab61dba038cb0bd709e998dc460bdaf342c7a
+40503	https://www.town.tachiarai.fukuoka.jp/list00612.html	独自	enabled			2026-12-25	2e8596e7c920ea1c06013dc3185b89681c8e0d74655b510234db1224a35f5ca0
 40522	https://ssp.kaigiroku.net/tenant/ooki/pg/index.html	kaigiroku.net	enabled				c52048dbd0b6d5280d57200a529eeff826ed5d270fc336751ffe3871b87f4891
 40544	https://www.town.hirokawa.fukuoka.jp/soshiki/gikai_jimukyoku/1/1/1/1/index.html	独自	enabled				202a621fe3c164720b1bf9df75cfd780e1c770af3e010dab182372bdb65d9400
 40601			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-40602	https://www.town.soeda.fukuoka.jp/page/4918.html	独自	enabled			2026-08-02	0a19a6dee20148870ee0b76a66215c346bd7b44adc344dfecd6b1c65e34f7fbc
+40602	https://www.town.soeda.fukuoka.jp/site/gikai/8255.html	独自	enabled			2026-12-25	21df1ac949bad3cf1545d0a2ac544411e918b6d2fadbaffe799b5ac0751c1188
 40604			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 40605	https://www.town.kawasaki.fukuoka.dbsr.jp/index.php/	dbsr	enabled				6e218f2e42571772d39ccb4003cb73db2b54507671bb84dad2be22e534bb11e0
 40608			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
@@ -1579,7 +1579,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 41204	https://ssp.kaigiroku.net/tenant/taku/SpMinuteSearch.html	kaigiroku.net	enabled				ea58fb3df876651fc9ec94a6a1325ee5fc76e19527e3fdf21061912d1560ac37
 41205	https://ssp.kaigiroku.net/tenant/imari/MinuteSearch.html	kaigiroku.net	enabled				2b5c47ecd5e8b8eec42b412864205249e03286064b5a37e4dff0f0be99818b73
 41206	https://www.city.takeo.lg.jp/shisei/shigikai/	独自	enabled				4d3b92f59510e48acebc4485c5184607779fbde2699b15139bac10a93c0919f2
-41207	https://www.city.saga-kashima.lg.jp/main/107.html	static-kaigiroku-dir	enabled			2026-08-02	765765dd63188bf0ac55aceec2c2503cd7d6541313512c2da180f4704c8406dd
+41207	https://www.city.saga-kashima.lg.jp/main/107.html	独自	enabled			2026-12-25	b942d48421514213886f286128a2108a299f432a73f85f35c58d6057a8c0ae28
 41208	http://www.db-search.com/ogi-c/index.php/	db-search	enabled				7445986fb21c3c128643f2b857c1cf8001a44449fd46c3781904a3fd6c99775a
 41209	https://www.city.ureshino.lg.jp/gikai/hokoku/394.html	独自	enabled			2026-08-02	e51d5455738b05ccafb7855f5b710307c7c6745d1d337356015d0f4fa3e40cad
 41210	http://www.city.kanzaki.saga.dbsr.jp/index.php/	dbsr	enabled				b49a3112f05e8ee315806d3041a7ab9e5427184d1f0044c3715ec77b82320734
@@ -1588,7 +1588,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 41345	https://www.town.kamimine.saga.dbsr.jp/index.php/	dbsr	enabled				1d6e642f96d52d8a110d9b6924c43e39100c4687fecd90051a5aa3016f15eb0d
 41346	http://www.town.miyaki.saga.dbsr.jp/index.php/	dbsr	enabled				f3392c8f64e78fa4243076ad8a82581b2af1c90df4aac1356856e3bea7589c71
 41387	https://ssp.kaigiroku.net/tenant/genkai/pg/index.html	kaigiroku.net	enabled				2ff888a7b1ec2973c64a1bb4562166cdca8deaaba9b3ba1cea304e109409badd
-41401			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+41401	https://www.town.arita.lg.jp/gikai/list00404.html	独自	enabled			2026-12-25	1751fe70a9c8fc9f36829f3df80e8bf3cd23a4f3a9b6a656ebd2f2c7817c4c1c
 41423	https://www.town.omachi.lg.jp/gikai/list00518.html	独自	enabled			2026-08-02	94a5fdc352399f15e5c955f92f6274025f55d8d0e51834a32921bea7f03879fd
 41424	https://www.town.kouhoku.saga.jp/list00721.html	独自	enabled			2026-08-02	402ac9c1056e7fc60e5e12b6ad0aa7f281b3317e7003efe86aa1ff00b7a7424f
 41425	https://www.town.shiroishi.lg.jp/chousei_machi/gikai/kaigiroku.html	独自	enabled			2026-08-02	03b769ba1bc34769700f3f697b42921a9cab663021e1a52273ef8b4b27758093
@@ -1642,7 +1642,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 43425			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 43428	https://www.town.kumamoto-takamori.lg.jp/site/gikai/list32-138.html	独自	enabled			2026-10-01	2fb141d19d9ef44d99f3e9305834c72bb50efc00ea1e5abb825831b2ae8f7d0d
 43432	https://www.vill.nishihara.kumamoto.jp/gikai/kiji003295/index.html	独自	enabled				49c483e0b08007bb338a59d722c2b4732f000b2d511190e683c3f31d12d1e302
-43433			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+43433	https://www.vill.minamiaso.lg.jp/gikai/list00576.html	独自	enabled			2026-12-25	b69084ae6e621a9acfd5d794d54360662df6f1192424f8ff3d97f432325195df
 43441	https://www.town.mifune.kumamoto.jp/gikai/hpkiji/pub/List.aspx?c_id=3&class_set_id=6&class_id=6006	独自	enabled			2026-08-02	ae7265ce560ca389f2add21f4ce069d02501a19f920febdcec2cdb66e634b630
 43442	https://www.town.kumamoto-kashima.lg.jp/q/list/282.html	独自	enabled				14ee0827fffdee343aa5f907f201434ed1b40316e32df18f5d4622d077bb0b33
 43443	https://www.town.mashiki.lg.jp/list00651.html	独自	enabled			2026-08-02	bd1206df92050629cbe0cdcf0e357238c0093b44fb8475571f02ce4051aada97
@@ -1651,10 +1651,10 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 43468	https://www.town.hikawa.kumamoto.jp/gikai/list00412.html	独自	enabled			2026-08-02	5710fa5236ff954ee528743c9b5ad49a6a4556363707e2a9b31deef2fbe397a0
 43482	https://www.town.ashikita.lg.jp/chosei/gikai/gikairoku	独自	enabled			2026-10-01	ec51315a39f8b62a8ce1ff0cac986f70d743d2a25dc0153d356319e578fb8891
 43484	https://www.town.tsunagi.lg.jp/hpkiji/pub/List.aspx?c_id=3&class_set_id=1&class_id=620	独自	enabled			2026-08-02	d4763739566f8aa46bfaf66279228f58820d9db131106f18a5abec9fd0bdd156
-43501	https://www.town.kumamoto-nishiki.lg.jp/kiji0031174/index.html	独自	enabled				b651c10bde3290d9ed18bc3d83fd49203ed6c9fa85f6716bfb3f9603b53c6e2b
+43501	https://www.town.kumamoto-nishiki.lg.jp/list00126.html	独自	enabled			2026-12-25	3ee843aaaa84774579b7967ad77303a0d7e312f6d46ac2162374601edf0c3059
 43505	https://www.town.taragi.lg.jp/gyousei/soshiki/gikai/gikaikaigiroku/3456.html	独自	enabled			2026-08-02	096afa7d74c1a0ca3991db9906d15e6b01c2b0272422e9a46338fa111d5698a0
 43506	https://www.town.yunomae.lg.jp/gikai/list00557.html	独自	enabled			2026-08-02	c016f68d369a3e94f59ed25faab94efc5895ef0475096882b5f1376d5bb30cdb
-43507	https://www.vill.mizukami.lg.jp/kiji0031112/index.html	独自	enabled			2026-10-01	deafdbeb2887eb7dfd1fee31abeff6cc1cf0e989ca1cc6ec91009388aacb37cc
+43507	https://www.vill.mizukami.lg.jp/list00183.html	独自	enabled			2026-12-25	dedccd70380e87edb3a387c52e047c0543cbcabaddc6acebd05f65b7b16c76fb
 43510	https://www.vill.sagara.lg.jp/q/aview/207/1988.html	独自	enabled			2026-08-02	968d1c74fda355e21a127304f0c2ded444a7b7d3ba659750bf1beac4f4ec7b94
 43511	https://www.vill.itsuki.lg.jp/list00596.html	独自	enabled				3028ccbbd12502ca51ce424732c9f822ed7cf82e27b7ac30aff15db26f170869
 43512	https://www.vill.yamae.lg.jp/list00252.html	独自	enabled				76c38cfe8e89ed03ebac94f1630e1378da2ca8ca32eff8ad4a02ff9fc51c559a
@@ -1666,7 +1666,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 44202	http://www.kensakusystem.jp/beppu/index.html	kensakusystem	enabled			2026-08-02	8ca056d7728bdd591cbc8b0b6bb47f3603166dfb190c9c21563a02ac8f5877ca
 44203	https://ssp.kaigiroku.net/tenant/nakatsu/MinuteSearch.html	kaigiroku.net	enabled				d0d7f6382466f3f35c0aed7362cba27de86bec359791e5753b89f145cc556fed
 44204	https://ssp.kaigiroku.net/tenant/hita/MinuteSearch.html	kaigiroku.net	enabled				a1ccd9e39f413dd9b15e1548302239c4901ff240b3b458b42178ddbf2deef98d
-44205	https://www.city.saiki.oita.jp/gikai/list00843.html	独自	enabled				a6e38690f8eefec9e5c8ff3e7c04b9b2b401f5eb00bb121e8863c1fb89d74ada
+44205	https://www.kensakusystem.jp/saiki/index.html	kensakusystem	enabled			2026-12-25	57bc865e7a08c77e56e8bfceed7d83a7289084daa07f5f5043d8354a01d481c7
 44206	https://ssp.kaigiroku.net/tenant/usuki/SpMinuteSearch.html	kaigiroku.net	enabled				dc7ae8309e4085a43ba7ad06b82b83030a63165b4eba7951ccb84dfb20041b62
 44207	http://www.kensakusystem.jp/tsukumi/index.html	kensakusystem	enabled			2026-08-02	e5c2cc6150b9490eb28d07ca90a915480180949385e2266a08f86f18f57de9e4
 44208	https://ssp.kaigiroku.net/tenant/taketa/SpMinuteSearch.html	kaigiroku.net	enabled				f728c917ab4ee2a4ea54695495b1ad0e2de7addb470c1eaf33cf022c017bc334
@@ -1705,7 +1705,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 45430			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 45431	https://www.town.miyazaki-misato.lg.jp/gikai/kiji0031234/index.html	独自	enabled			2026-08-02	c6e8efa8c2e9c44085423a5c2226753d6f83bbb7d5360c9028d8da7794560da4
 45441	https://www.town-takachiho.jp/top/soshiki/gikaijimukyoku/gikai/honkaigi/	site-gikai-pdf	enabled				0209fbf961d434cf83bd55a89e75860b1b5bef37653f6afde74a160929a12fbc
-45442			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
+45442	https://www.town.hinokage.lg.jp/categories/chousei/gikai/teireikai-rinjikai/	独自	enabled			2026-12-25	e3ebd9fbbbc310874105f95701e56342372cf8bdde55370f7d57cbaffd6a83d9
 45443	https://www.town.gokase.miyazaki.jp/kakuka/gikai/honkaigi/kaigiroku/1042.html	独自	enabled			2026-08-02	10599bbab9f0b8e666325c6f69a098e2f2aa2dd1542575133da6ecee2ff4f07f
 46000	http://www.pref.kagoshima.dbsr.jp/index.php/	dbsr	enabled				fcc7266f10eda0c607444b5a66b47067bc4a17f92a8bffac1a9940cb1727ea43
 46201	https://ssp.kaigiroku.net/tenant/kagoshima/MinuteSearch.html	kaigiroku.net	enabled				38055e7a0e26e02b64c92a62800205cf5e99db25e632c8d5d063dd5970547e32
@@ -1714,7 +1714,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 46206	https://www.city.akune.kagoshima.dbsr.jp/index.php/	dbsr	enabled				9013fe6de1973b3388a06d98dd52889fa8d9ad63fe326ddf97cddc6dc57e0751
 46208	https://www.city.kagoshima-izumi.lg.jp/gikai/gijiroku/	izumi-cake	enabled				1e013839b363b3ed3ea9f20c1001f0acba2fdbea25fbf14e825a030fe2b6b10b
 46210	https://www.city.ibusuki.lg.jp/main/shigikai/teirei/etsuran/	独自	enabled				7c3bd96d88b05c508021e519d2b877b089ab87685515b6494d37bf881e114e08
-46213	https://www.city.nishinoomote.lg.jp/admin/soshiki/gikai/youkososhigikai/sigikai/kaigiroku/index.html	独自	enabled				5ab06c7490f4eebde11d26f28d269f94ce26d6f252a9dca44d06af536816a097
+46213	https://www.city.nishinoomote.kagoshima.dbsr.jp/	dbsr	enabled			2026-12-25	69f20a454f5cde958a474271cc0cc246084f3faa592a174f9eebf2d60aac722b
 46214	https://www.city.tarumizu.lg.jp/gikaigiji/shise/shigi/kaigiroku/gijiroku.html	独自	enabled			2026-08-02	6e79c59f0d46859a30f7660ab950645be29c62062771e5810e7856320c7c11aa
 46215	https://ssp.kaigiroku.net/tenant/satsumasendai/MinuteSearch.html	kaigiroku.net	enabled				cdc98007f63b5b6133ca152839f249e53e47fa8dc07e1e43f085c77191f9044d
 46216	https://www.city.hioki.kagoshima.jp/gikai/shisejoho/shigikai/kaigiroku.html	独自	enabled			2026-08-02	a434a02f17c3d8809fe08c3d14af70ac39ea7ccd8f89fdc1033d16c71ac1059f
@@ -1730,7 +1730,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 46303			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 46304	https://www.tokara.jp/gikaireport/	独自	enabled			2026-08-02	6b78e91b0733cbf33824aebdde93f1112a884d5b87d86e0a3562043a32302a7c
 46392	https://www.satsuma-net.jp/machinosugata/gikai/2/1/index.html	独自	enabled			2026-08-02	0a1a51599b26cd897af57e29b1710c6b6990b389237c0e986272640c3a74702b
-46404	http://smart.discussvision.net/smart/tenant/nagashima/WebView/rd/council_1.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし		6bf1dec6782a00d51d6e774db909f2477df9e2726ab4989f79e32d1ee0894214
+46404	http://smart.discussvision.net/smart/tenant/nagashima/WebView/rd/council_1.html	discussvision	excluded	video_only	議会中継（録画映像）のみ公開で会議録本文なし	2026-12-25	6bf1dec6782a00d51d6e774db909f2477df9e2726ab4989f79e32d1ee0894214
 46452			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 46468	https://www.town.kagoshima-osaki.lg.jp/gj_shomu/machiannai/chogikai/kaigiroku/kaigiroku.html	独自	enabled			2026-08-02	646094f51d8b27f0591a26f1cedd53505078b6b52010f22978783f8439175c6c
 46482	https://www.higashikushira.com/docs/2018012400051/	独自	enabled			2026-08-02	4dae92871451ef6a823b6984a5a5e2aee2d4167d87d66ee78680ff65ab6cff31
@@ -1763,7 +1763,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 47213	https://ssp.kaigiroku.net/tenant/uruma/SpMinuteSearch.html	kaigiroku.net	enabled				7547c517a56ef7d7e1df3d4c277ec50e5fd108bc08848490b74f3dd2a28b67ec
 47214	https://ssp.kaigiroku.net/tenant/miyakojima/MinuteSearch.html	kaigiroku.net	enabled				c1879e5786d5ea9ae817298e5b6c782e936b8233d7cd43a6d388896472cb889f
 47215	https://ssp.kaigiroku.net/tenant/nanjo/SpMinuteSearch.html	kaigiroku.net	enabled				f9d4f077d20830369588627bfd2c4a8488ef186c06bb67b57595763cf7fa3068
-47301	https://www.vill.kunigami.okinawa.jp/category/i_nougyou/nougyou_kaigiroku/	独自	enabled			2026-08-02	6039e99f95e1c892c29784eb2f817f963fccf068717db7987a109ed260da162a
+47301	https://www.vill.kunigami.okinawa.jp/category/songikai/	独自	excluded	not_published	会議録の公開なし（2026-12-25確認: 議会事務局のページは定例会・臨時会の議決の結果・日程・一般質問の通告・議会だよりのみ。「定例総会の会議録」は農業委員会のもの）	2026-12-25	089e18e519a2e75d70ec06c82b448e092dd30ff46f662e31844144018d1db642
 47302	http://ogimi-gikai.sakura.ne.jp/site/%E4%BC%9A%E8%AD%B0%E9%8C%B2%EF%BC%9A%E5%BE%A9%E5%88%BB%E7%89%88/	site-gikai-pdf	enabled				09b0f2e55adfb4cf4fe8891925164217116d2d05d3086715fa39bba81b181f26
 47303	https://ssp.kaigiroku.net/tenant/higashi/MinuteSearch.html	kaigiroku.net	enabled				f44a42d3e39c111ab3d349e44ebfb0e1aaad551e44c62816835578fa919f28a6
 47306	https://www.nakijin.jp/pagtop/gyosei/songikai/1281.html	独自	enabled				9fb90517c74d2451cd84971f90dbf795460ab8299f833b89b25acead780ee691
@@ -1786,7 +1786,7 @@ jis_code	url	system_type	crawl_status	exclusion_reason	exclusion_detail	policy_c
 47356			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 47357			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
 47358			unresolved	source_url_unresolved	会議録の代表URLを未特定	2026-08-02	f4e7b529b2f42d53c257bc2782b0eb5f954301ab8fd137382d26585cfc739c60
-47359	https://www.vill.iheya.okinawa.jp/site/sanngyou/2534.html	独自	enabled			2026-08-02	e66786d585c9ea03270c9e84c510f7cfb4bc1a20e983933370913084ebfbbc80
+47359	https://www.vill.iheya.okinawa.jp/life/5/24/100/	独自	enabled			2026-12-25	26ff48271c436b189b48490de3f4e8433e89a19aa696478d34e560f91a9fff0a
 47360	https://vill.izena.okinawa.jp/soshiki/gikai/kaigiroku/	独自	enabled			2026-08-02	939e84f9e608f786a52e17f5f6540d699cfb9ebafd5d1acec1c1551a5adbed1e
 47361	https://ssp.kaigiroku.net/tenant/kumejima/MinuteSearch.html	kaigiroku.net	enabled				067a365802eb19f0a7eeec58d7caa0ad6cfe3e0b463b3b635d36fde4bc07a0ba
 47362	https://ssp.kaigiroku.net/tenant/yaese/pg/index.html	kaigiroku.net	enabled				24088d94547995f953237375c91f9b50dab39cde126faae2d796dec20242bed2

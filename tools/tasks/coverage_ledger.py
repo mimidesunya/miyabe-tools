@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -320,6 +321,17 @@ def empty_date_rows(
 
 # 最新文書がこれより古い自治体は、取得が止まっている疑いがある。
 STALE_DAYS = 730
+# 例規は短く見る。税条例は国の税制改正に合わせて毎年春に動くので、1 年のあいだ
+# 新しい例規が 1 件も無い自治体は珍しい。茨城県・日光市・真鶴町など 14 自治体は
+# 例規集を別のシステムへ移していて、元の置き場が消えずに残っていたので、
+# 件数もそろい、失敗もせず、古い版だけを読み続けていた（2026-12-25）。
+REIKI_STALE_DAYS = 365
+
+
+def stale_days(doc_type: str) -> int:
+    return REIKI_STALE_DAYS if str(doc_type) == "reiki" else STALE_DAYS
+
+
 # 議会が長期休止している小規模自治体もあるので、件数の下限は置かない。
 # 代わりに、経過日数そのものを添えて人が判断できるようにする。
 
@@ -422,6 +434,62 @@ def index_gap_rows(
             }
         )
     found.sort(key=lambda row: -row["gap"])
+    return found
+
+
+# 公開がこの件数より少ない自治体は、委員会が無くても珍しくない。
+MISSING_COMMITTEE_MIN_DOCUMENTS = 30
+_COMMITTEE_TYPE_RE = re.compile(r"委員会|協議会|分科会|審査会")
+
+
+def missing_committee_rows(
+    counts_by_slug: dict[str, int],
+    committee_by_slug: dict[str, int],
+    offered_types: Callable[[str], Iterable[str] | None],
+) -> list[dict[str, Any]]:
+    """取得元の検索に委員会が並んでいるのに、公開に 1 件も無い自治体を返す。
+
+    富山県は平成 6 年からの予算特別委員会、長崎市は議会運営委員会など約 3,600 文書が
+    取得元にあるのに、本会議だけを取って「全部集めた」になっていた。件数・日付・本文の
+    どれを見ても普通の自治体と変わらず、見分ける道具（audit_meeting_types.py）は
+    手で流すだけだった（2026-12-25）。
+    """
+    found: list[dict[str, Any]] = []
+    for slug, total in counts_by_slug.items():
+        if int(total or 0) < MISSING_COMMITTEE_MIN_DOCUMENTS or int(committee_by_slug.get(slug, 0) or 0) > 0:
+            continue
+        names = [str(name) for name in (offered_types(slug) or []) if _COMMITTEE_TYPE_RE.search(str(name))]
+        if names:
+            found.append({"slug": slug, "documents": int(total), "offered": names[:5], "offered_count": len(names)})
+    found.sort(key=lambda row: (-row["offered_count"], -row["documents"]))
+    return found
+
+
+# 会議録なら、どの文書にもまず出てくる言葉。
+COUNCIL_WORDS = ("議長", "議員", "委員長")
+NOT_COUNCIL_MIN_DOCUMENTS = 5
+NOT_COUNCIL_RATIO = 0.4
+
+
+def not_council_rows(
+    counts_by_slug: dict[str, int],
+    council_by_slug: dict[str, int],
+    *,
+    ratio: float = NOT_COUNCIL_RATIO,
+    min_docs: int = NOT_COUNCIL_MIN_DOCUMENTS,
+) -> list[dict[str, Any]]:
+    """「議長・議員・委員長」がどれも出てこない文書が 4 割を超える自治体を返す。
+
+    原因は二つ。登録先が議会の会議録ではない（江別市は子ども・子育て会議、神恵内村は教育委員会）か、
+    本文の字が化けている（大鰐町・身延町）。どちらも件数・日付・本文の長さは普通に見える（2026-12-25）。
+    """
+    found: list[dict[str, Any]] = []
+    for slug, total in counts_by_slug.items():
+        documents = int(total or 0)
+        without = documents - int(council_by_slug.get(slug, 0) or 0)
+        if documents >= min_docs and without / documents >= ratio:
+            found.append({"slug": slug, "documents": documents, "without": without, "ratio": round(without / documents, 3)})
+    found.sort(key=lambda row: (-row["ratio"], -row["documents"]))
     return found
 
 

@@ -85,6 +85,17 @@ class NonMinutesReasonTest(unittest.TestCase):
         body = "広報広聴委員会会議録\n出席議員\n開議 午前10時\n会議録署名議員\n"
         self.assertIsNone(minutes_kind.non_minutes_reason(title, body))
 
+    def test_a_committee_that_edits_the_newsletter_is_not_the_newsletter(self) -> None:
+        # 江別市の委員会の名前と、清水町の議件。どちらも「議会だより」「議会広報」が題名か本文の頭に出る。
+        self.assertIsNone(minutes_kind.non_minutes_reason("令和8年議会広報広聴委員会（1月14日）", ""))
+        body = (
+            "広報広聴常任委員会会議録\n１日時令和６年７月１８日（木 ）\n３出席議員委員長：田村幸紀\n"
+            "６議件\n（１）議会だより第１７８号の発行について\n"
+        )
+        self.assertIsNone(minutes_kind.non_minutes_reason("令和6年 広報広聴常任委員会 会議録（7月18日）", body))
+        self.assertEqual(minutes_kind.non_minutes_reason("議会広報 第12号", ""), "non_minutes_label")
+        self.assertEqual(minutes_kind.non_minutes_reason("会議録", "○○村議会だより\n第34号\n"), "newsletter_body")
+
 
 class DisplayTitleTest(unittest.TestCase):
     def test_kaigi_link_uses_body_meeting_name(self) -> None:
@@ -507,6 +518,61 @@ class AgendaTitledMeetingRecordTest(unittest.TestCase):
         adoption = minutes_kind.adopt_minutes_document("議決結果一覧", self.HEAD + speech, year_label="令和8年")
 
         self.assertFalse(adoption.accepted)
+
+
+class HeldOnFromPoorTitlesTest(unittest.TestCase):
+    """自治体サイトの PDF を直に読む取得元で、開催日が別の日になっていた形（2026-12-25）。"""
+
+    def held_on(self, body: str, title: str, year_label: str) -> str | None:
+        return minutes_kind.extract_plausible_held_on(
+            body, title=title, year_label=year_label, today=date(2026, 12, 25)
+        )
+
+    def test_opening_written_before_the_date(self) -> None:
+        # 比布町。本文の視察の日程は曜日まで揃っていて、そちらが勝っていた。
+        body = "開会令和８年３月１２日午後３時００分\n行政報告 令和７年１０月２８日（火）に視察を行いました。\n"
+        self.assertEqual(self.held_on(body, "令和8年第1回定例会会議記録（3日目）", "令和8年"), "2026-03-12")
+
+    def test_a_session_period_is_not_an_opening(self) -> None:
+        self.assertFalse(minutes_kind._month_days_before_opening("会期 開会 令和8年3月2日 閉会 令和8年3月20日"))
+
+    def test_a_date_far_from_the_session_month_is_not_the_meeting(self) -> None:
+        # 尾花沢市。臨時会の本文に開催日が無く、報告に出てくる専決の日が開催日になっていた。
+        body = "報告第１１号 令和３年９月２８日付けで専決処分したものであります。"
+        self.assertIsNone(self.held_on(body, "令和3年11月臨時会 会議録 本会議", "令和3年"))
+
+    def test_the_neighbouring_month_is_still_the_session(self) -> None:
+        body = "令和３年２月２６日 午前１０時開議"
+        self.assertEqual(self.held_on(body, "令和3年3月定例会 会議録", "令和3年"), "2021-02-26")
+        self.assertFalse(minutes_kind._far_from_session_month("令和3年12月定例会", 1))
+        # 和歌山県美浜町・常陸太田市の書き方。
+        self.assertTrue(minutes_kind._far_from_session_month("令和8年 第3回（9月）定例会 会議録", 12))
+        self.assertTrue(minutes_kind._far_from_session_month("令和5年第7回定例会（12月） 会議録", 4))
+        self.assertFalse(minutes_kind._far_from_session_month("平成28年第1回（2月）臨時会", 1))
+
+    def test_an_abbreviated_date_in_the_title(self) -> None:
+        # 芸西村は「R8.3.10　会議録」とだけ書く。
+        self.assertEqual(self.held_on("日程第１ 一般質問", "芸西村議会 R3.06.10会議録", "令和3年"), "2021-06-10")
+        self.assertEqual(self.held_on("日程第１ 一般質問", "芸西村議会 H31.3.15会議録", "平成31年"), "2019-03-15")
+
+    def test_a_month_only_abbreviation_gives_no_date(self) -> None:
+        self.assertIsNone(self.held_on("日程第１ 一般質問", "芸西村議会 R8.3 会議録", "令和8年"))
+
+
+class UnreadableBodyTest(unittest.TestCase):
+    def test_type1_glyph_names(self) -> None:
+        # 美深町の PDF は全部の頁がこの形になる。
+        self.assertTrue(minutes_kind.body_is_unreadable_glyph_names("/TypeOne0/TypeOne1 /TypeOne12 " * 40))
+
+    def test_letters_of_other_scripts(self) -> None:
+        # 西桂町の平成18〜20年度の会議録。
+        self.assertTrue(minutes_kind.body_is_wrong_script("೔ʢॳ೔ʣ ࿨உ ৽Ұ࿕ ࣎ݪ"))
+        self.assertFalse(minutes_kind.body_is_wrong_script("議長（山田君） これより本日の会議を開きます。Wi-Fi の件"))
+        self.assertFalse(minutes_kind.body_is_wrong_script(""))
+
+    def test_a_table_of_contents_in_parentheses(self) -> None:
+        self.assertIsNotNone(minutes_kind.non_minutes_reason("令和4年第1回熊野町議会定例会（目次）"))
+        self.assertIsNone(minutes_kind.non_minutes_reason("令和4年第1回熊野町議会定例会（3月8日）"))
 
 
 if __name__ == "__main__":

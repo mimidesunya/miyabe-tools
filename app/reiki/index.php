@@ -138,6 +138,9 @@ elseif ($isLanding) $layoutClasses .= ' is-landing';
         <?php else: ?>
             <section class="card">
                 <h2 class="title"><?php echo h($selectedTitle); ?></h2>
+                <?php if ($selectedNotice !== ''): ?>
+                    <p class="source-notice"><?php echo h($selectedNotice); ?></p>
+                <?php endif; ?>
             </section>
 
             <section class="card">

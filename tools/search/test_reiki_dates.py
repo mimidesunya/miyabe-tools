@@ -36,6 +36,14 @@ class WarekiDateTest(unittest.TestCase):
     def test_first_year_of_era(self):
         self.assertEqual(wareki_to_iso("令和元年5月1日"), "2019-05-01")
 
+    def test_western_year_between_the_year_and_the_month(self):
+        # 真庭市 283 件。
+        self.assertEqual(wareki_to_iso("令和元年(2019年)6月24日"), "2019-06-24")
+        self.assertEqual(
+            extract_date_from_html("<div>真庭市学校給食費の管理に関する条例</div><div>令和元年(2019年)6月24日</div><div>条例第1号</div><div>(趣旨)</div>"),
+            "2019-06-24",
+        )
+
     def test_missing_day_is_not_guessed(self):
         # 日が無いなら日付にしない。1 日と決めつけると、公布日を作ってしまう。
         self.assertEqual(extract_date_from_html('<div class="law-date">昭和26年10月</div>'), "")

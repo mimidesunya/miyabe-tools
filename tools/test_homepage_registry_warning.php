@@ -8,7 +8,7 @@
 //    見ている。取得の表示の警告を載せないと、初山別村（PDF 29 件がすべて文字情報
 //    なし）のように理由の書かれていない「警告あり」だけが出る。
 // 3. 台帳で取得しないと決めた取得元に、検索に載っていない昔のデータが残っていても、
-//    待っても検索には載らない。美深町など 9 町村（議会だよりだけと確かめて対象外）が
+//    待っても検索には載らない。興部町など 9 町村（議会だよりだけと確かめて対象外）が
 //    「検索準備中」と出ていた。台帳の判断を出さないトップページでは、データの無い
 //    取得対象外と同じく出さない。
 
@@ -77,15 +77,26 @@ if (!in_array($line, $visible['display']['warning_lines'] ?? [], true)) {
     $failures[] = '「警告あり」の理由（取得の表示の警告）が表示に載っていない';
 }
 
-// 美深町は台帳で取得対象外（not_published）。昔取った議会だよりが検索に載らずに残っている。
-$summary = registry_warning_summary('01469', '01469-bifuka-cho', '美深町', [], true);
+// 興部町は台帳で取得対象外（not_published）。昔取った議会だよりが検索に載らずに残っている。
+$summary = registry_warning_summary('01561', '01561-okoppe-cho', '興部町', [], true);
 $visible = $summary['visible_features'][0] ?? [];
 if (($visible['status_label'] ?? '') !== '集めない') {
     $failures[] = '取得対象外の取得元が、残った未索引のデータで「' . ($visible['status_label'] ?? '(空)') . '」と出た';
 }
 
-// トップページ（台帳の判断を出さない）では、美深町の会議録を出さない。
-$summary = registry_warning_summary('01469', '01469-bifuka-cho', '美深町', [], true, false);
+// 件数や失敗の記録も、昔の実行の名残なので出さない。
+if (($visible['display']['label'] ?? '') !== '集めない' || ($visible['display']['progress_current'] ?? null) !== null) {
+    $failures[] = '取得対象外の取得元に、昔の実行の表示「' . ($visible['display']['label'] ?? '(空)') . '」が残っている';
+}
+if (($visible['acquisition_state'] ?? '') !== 'unacquired' || ($visible['acquisition_detail'] ?? '') !== '') {
+    $failures[] = '取得対象外の取得元に、集めた件数の説明が残っている: ' . ($visible['acquisition_detail'] ?? '');
+}
+if (($visible['has_error'] ?? true) || ($visible['has_warning'] ?? true)) {
+    $failures[] = '取得対象外の取得元が、昔の失敗でエラーに数えられている';
+}
+
+// トップページ（台帳の判断を出さない）では、興部町の会議録を出さない。
+$summary = registry_warning_summary('01561', '01561-okoppe-cho', '興部町', [], true, false);
 if (($summary['visible_features'] ?? []) !== []) {
     $failures[] = 'トップページで、取得対象外の未索引のデータが「' . ($summary['visible_features'][0]['status_label'] ?? '(空)') . '」と出た';
 }

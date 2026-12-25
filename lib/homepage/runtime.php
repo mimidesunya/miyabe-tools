@@ -568,7 +568,8 @@ function homepage_gijiroku_acquisition_status(
         'shizuoka-notes', 'chuo-kugikai', 'nakano-kugikai',
         'echizen-search', 'yoshinogawa-asp',
         'izumi-cake', 'oumu-dbpocket', 'kin-jsp', 'voicetechno',
-        'iwate-kengikai',
+        'iwate-kengikai', 'tonami-kaigiroku', 'yawatahama-gikai',
+        'kochi-gijiroku', 'frame-kaigiroku', 'zenbun-kaigiroku',
     ];
     if (!in_array($systemType, $recordsWalk, true)) {
         // 系統名に日本語（独自）が混じるので、小文字化前の値でも見る。
@@ -821,7 +822,9 @@ function homepage_search_availability_note(int $storedCount, int $indexedCount, 
 }
 
 const HOMEPAGE_MINUTES_INDEX_EXCLUSION_REASON = '目次など本文でないものは検索に出ません';
-const HOMEPAGE_REIKI_INDEX_EXCLUSION_REASON = '本文を取り出せなかった資料は検索に出ません';
+// 差の中身は 2 つある。本文として整形できなかったものと、目録の作り替えで名前が変わったあとの古い写し
+// （京都市は 1,436 件のうち 279 件がこちらで、今の例規は全部検索に出ている）。
+const HOMEPAGE_REIKI_INDEX_EXCLUSION_REASON = '本文を取り出せなかった資料と、古い写しは検索に出ません';
 
 // 例規集は取得元の走査記録を持たない。取得した生ファイルのうち本文として
 // 整形できたものだけが検索に載るため、件数差はそれで説明がつく
@@ -2182,6 +2185,11 @@ function homepage_feature_supported_system_types(string $featureKey): array
             'kin-jsp',
             'voicetechno',
             'iwate-kengikai',
+            'tonami-kaigiroku',
+            'yawatahama-gikai',
+            'kochi-gijiroku',
+            'frame-kaigiroku',
+            'zenbun-kaigiroku',
         ], true),
         // tools/reiki/scrape_all_reiki.py の SUPPORTED_SYSTEMS と同期する。
         'reiki' => array_fill_keys([
@@ -3374,6 +3382,23 @@ function homepage_collect_visible_features(
                 default => 'status-unacquired',
             };
             $mode = 'disabled';
+            if (homepage_registry_state_overrides_error($registryState)) {
+                // 状態だけ台帳の判断にしても、件数や失敗の記録は昔の実行の名残のまま出ていた。
+                // 泊村（北方領土）は「集めない」なのに「356件を集めましたが、まだ検索できません」、
+                // 天龍村は 8 月の失敗が「直近失敗」と出ていた（2026-12-25）。
+                $display = [
+                    'label' => $statusLabel,
+                    'class' => 'task-info',
+                    'detail' => (string)($registryState['detail'] ?? ''),
+                    'progress_current' => null,
+                    'progress_total' => null,
+                ];
+                $acquisition = ['state' => 'unacquired', 'label' => 'まだ集めていない', 'detail' => '', 'source_coverage' => null];
+                $acquisitionState = 'unacquired';
+                $acquisitionDetail = '';
+                $hasError = false;
+                $hasWarning = false;
+            }
         } elseif ($isPlannedTarget) {
             $statusLabel = '未公開';
             $statusClass = 'status-unacquired';

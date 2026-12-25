@@ -24,6 +24,25 @@ except Exception:  # pragma: no cover
     japanese_search_tokenizer = None
 
 
+# この階層だけを sys.path に入れて読むときも、`tools.search` として読むときも、同じ台本を使う。
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.append(str(Path(__file__).resolve().parent))
+from identity_cid_text import decode_identity_cid  # noqa: E402
+from minutes_meeting_day import (  # noqa: E402
+    MeetingDay,
+    find_meeting_day,
+    is_another_day,
+    label_year,
+    meeting_year_label,
+    session_heading_label,
+    squeeze,
+    title_day,
+    url_path,
+)
+from minutes_meeting_name import fill_meeting_name, readable_title  # noqa: E402
+from minutes_side_documents import is_minutes_system, polite_lines, side_document_reason  # noqa: E402
+
+
 TEXT_ENCODINGS = ("utf-8", "utf-8-sig", "cp932", "shift_jis", "euc_jp")
 FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 ERA_BASE_YEAR = {"昭和": 1925, "平成": 1988, "令和": 2018}
@@ -208,7 +227,10 @@ def choose_minutes_source_files(downloads_dir: Path) -> list[Path]:
         current = preferred.get(rel_stem)
         if current is None or (logical_suffix(current) != ".txt" and ext == ".txt"):
             preferred[rel_stem] = file_path
-    return sorted(preferred.values())
+    # 2 つ目の置き場の分は後に回す。同じ会議が両方にあれば、1 つ目の方を残す。
+    return sorted(
+        preferred.values(), key=lambda path: (second_sources.on_shelf(path.relative_to(downloads_dir).as_posix()), path)
+    )
 
 
 # 同じ保存名が 2 件目以降にぶつかると、保存側が SHA1 先頭 8 桁を足す
@@ -609,11 +631,61 @@ def _non_minutes_reason(title: str, text: str) -> str | None:
         return None
 
 
+# 議長・委員長の発言の行。目次にも「○出席議員」「○議事日程」は並ぶので、記号だけでは見分けられない。
+_CHAIR_LINE_RE = re.compile(r"(?m)^[ \t\u3000]*[◯○〇◎◆][^\n]{0,24}?(?:議長|委員長|会長|座長)")
+SPOKEN_CHAIR_LINES = 3
+SPOKEN_POLITE_LINES = 10
+
+
+def is_spoken_record(text: str) -> bool:
+    """本文が、会議のやり取りそのものか。
+
+    入善町の会議録検索は 1 日を「目次」「名簿」「本文」に分けて載せ、取得器はそれを 1 件に
+    まとめて最初の名前（「09月02日－定例会 目次」「12月09日－名簿」）を題名にする。題名だけで
+    落としていたので、2000 年からの 475 日のうち 1 日しか検索に出ていなかった（2026-12-25）。
+    府中市（東京都）の「02月28日－名簿」、坂出市の「（資料）」、大治町の「本会議（表紙・上程・
+    提案説明等）《本文》」、葉山町の「議会広報常任委員会(10月30日)」など 19 自治体に同じ形があった。
+    """
+    return (
+        len(_CHAIR_LINE_RE.findall(text)) >= SPOKEN_CHAIR_LINES
+        and polite_lines(text) >= SPOKEN_POLITE_LINES
+    )
+
+
+# 議会だよりそのもの。一般質問の書き起こしに議長の発言が載っていても会議録ではない。
+# 「議会だより編集委員会」「議会広報特別委員会」は、その委員会の会議録。
+_NEWSLETTER_TITLE_RE = re.compile(r"(?:議会だより|議会広報|^広報)(?!.*委員会)")
+_SHEET_NAME_RE = re.compile(r"[\s\u3000・－\-]*(?:議事日程・名簿|目次|名簿)$")
+_BARE_DAY_RE = re.compile(r"[0-9０-９]{1,2}月[0-9０-９]{1,2}日")
+
+
+def title_of_spoken_record(title: str) -> str:
+    """本文まで入った文書の題名から、頭に綴じてある「目次」「名簿」の名前を外す。"""
+    base = _SHEET_NAME_RE.sub("", title)
+    if base == title or not base:
+        return title
+    return f"{base}－本文" if _BARE_DAY_RE.fullmatch(base) else base
+
+
 def classify_doc_type(
-    title: str, text: str, *, ext: str = "", from_minutes_system: bool = False
+    title: str,
+    text: str,
+    *,
+    ext: str = "",
+    from_minutes_system: bool = False,
+    source_url: str = "",
+    restored: bool = False,
 ) -> str:
-    """`from_minutes_system` は、会議録検索が会議録の本文として出している文書のとき。"""
-    if normalize_space(title).endswith("目次"):
+    """`from_minutes_system` は、会議録検索が会議録の本文として出している文書のとき。
+
+    `restored` は、文字化けから戻した本文のとき。発言者の「○議長」が欠けていることがある。
+    """
+    toc_title = normalize_space(title).endswith(("目次", "目次）", "目次)"))
+    spoken = toc_title and is_spoken_record(text)
+    if normalize_space(title).endswith("目次") and not spoken:
+        return "toc"
+    if toc_title and not spoken and len(text) <= TOC_TEXT_MAX_LENGTH:
+        # 安八町は会議録と別に「会議録（目次）」「臨時会（目次）」の PDF を並べる。
         return "toc"
     if "会議録目次" in joined_head_text(text, limit=6) and len(text) <= TOC_TEXT_MAX_LENGTH:
         return "toc"
@@ -633,9 +705,20 @@ def classify_doc_type(
         and (normalize_space(title).endswith("本文") or _SPEECH_LINE_RE.search(text))
     ):
         return "minutes"
+    if reason in ("non_minutes_body", "agenda_only") and restored and polite_lines(text) >= RESTORED_POLITE_LINES:
+        # 中間市の本会議「平成29年02月28日」と平取町の「第5回平取町議会（臨時会）」は、発言者の名前の字が抜けている。
+        # 頭に会期日程が付いていても会議録である。議会だよりだけを分ける。
+        side = side_document_reason(title, text, source_url=source_url)
+        return "aux" if side == "newsletter" else "minutes"
+    if reason in ("non_minutes_label", "cover_only") and not _NEWSLETTER_TITLE_RE.search(title) and (spoken or is_spoken_record(text)):
+        reason = None
+    if reason is None and not from_minutes_system:
+        # 通告書・日程表・賛否表・議会だよりの切れ端。基山町の「一般質問の質問者順番と質問事項」、釧路町の `kekka.pdf`。
+        reason = side_document_reason(title, text, source_url=source_url)
     return "aux" if reason else "minutes"
 
 
+RESTORED_POLITE_LINES = 10
 _SPEECH_LINE_RE = re.compile(r"(?m)^[ \t\u3000]*[◯○〇◎]\S")
 
 
@@ -649,6 +732,8 @@ def meeting_dir_from_path(file_path: Path, downloads_dir: Path) -> str:
         parts = file_path.relative_to(downloads_dir).parts
     except ValueError:
         return ""
+    if second_sources.on_shelf(parts[0]):
+        parts = parts[1:]
     return normalize_space(parts[-2]) if len(parts) >= 3 else ""
 
 
@@ -879,10 +964,12 @@ def is_frame_only(text: str) -> bool:
 
 
 try:
-    from tools.gijiroku import document_stamp
+    from tools import kanji_forms
+    from tools.gijiroku import document_stamp, saved_text, second_sources
 except ImportError:  # この階層だけを sys.path に入れて読むとき
     sys.path.append(str(Path(__file__).resolve().parents[2]))
-    from tools.gijiroku import document_stamp
+    from tools import kanji_forms
+    from tools.gijiroku import document_stamp, saved_text, second_sources
 
 
 # 題名と違う会議の本文を保存したファイル。検索に出さない。
@@ -988,6 +1075,93 @@ def resolved_year_label(year_label: str, held_on: str | None) -> str:
     return year_label_from_held_on(held_on) or year_label
 
 
+# 本文のこの行までに会議の日が書かれていれば、保存時の `Held-On:` より本文を採る。
+_TRUSTED_DAY_LINE = 15
+# 取得時に一覧や本文から書いた開催日の行。
+_SAVED_DAY_RE = re.compile(r"(?m)^(?:Held-On|開催日)[:：]")
+
+
+def _month_day(held_on: str) -> tuple[int, int]:
+    return int(held_on[5:7]), int(held_on[8:10])
+
+
+def settled_held_on(
+    found: MeetingDay | None,
+    held_on: str | None,
+    title: str,
+    content: str,
+    *,
+    source_url: str = "",
+    rel_path: str = "",
+) -> str | None:
+    """既に読めている開催日と、本文から読んだ会議の日のどちらを採るか。
+
+    保存ファイルの `Held-On:` は、取得時に招集日・会期の初日・PDF を載せた日を書いていることが
+    ある（藤崎町・大町町・江田島市など 54 自治体、2026-12-25）。開議の時刻や号と並んだ日付が
+    本文の頭にあり、曜日か年の裏付けもあるときだけ、そちらに直す。
+    """
+    if held_on is None:
+        return found.held_on if found else None
+    day = date.fromisoformat(held_on)
+    named = re.search(rf"(?<!\d)0?{day.month}月0?{day.day}日", squeeze(title))
+    if (
+        found is not None
+        and found.held_on != held_on
+        and found.certain
+        and (found.rule == "asked_on" or 0 <= found.line <= _TRUSTED_DAY_LINE)
+        and not named
+    ):
+        return found.held_on
+    # 題名の月日を本文も会議の日と書いている（滝川市「第2回（5月29日）」に起案日の 2023-07-11 が付いていた）。
+    if found is not None and not named and found.rule.startswith("body") and title_day(title) == _month_day(found.held_on):
+        return found.held_on
+    # 本文では施行日・閉会日・決裁の日としてしか出てこない日付は、開催日ではない。会議録検索システムの
+    # 一覧から保存した日は、話の中に同じ日付があっても疑わない。
+    listed = is_minutes_system(source_url) and _SAVED_DAY_RE.search(content[:1500])
+    if not named and not listed and not (found is not None and found.held_on == held_on):
+        if is_another_day(held_on, content, title=title, source=f"{rel_path} {url_path(source_url)}"):
+            return found.held_on if found else None
+    # 見出しの「令和3年美浜町議会第４回定例会」と 2 年以上違い、本文にも出てこない日は、PDF の名前や
+    # 載せた日を読んだもの（安芸市の 令和7年 の会議が 1952-05-03）。間違った日付は空より悪い。
+    heading_year = label_year(session_heading_label(content, title))
+    if heading_year is not None and abs(heading_year - day.year) >= YEAR_LABEL_GAP:
+        body = re.sub(r"(?m)^(?:Held-On|開催日)[:：].*$", "", content[:4000])
+        if not re.search(rf"(?<!\d)0?{day.month}月0?{day.day}日", squeeze(body)):
+            return None
+    return held_on
+
+
+def settled_year_label(
+    year_label: str,
+    held_on: str | None,
+    title: str,
+    content: str,
+    source_url: str,
+    *,
+    confirmed: bool = False,
+) -> str:
+    """年ラベルを決める。一覧に年が無いか、会議録の見出しの年と 2 年以上違うときだけ、見出しの年にする。
+
+    `confirmed` は、開催日を本文の開議の行などから確かに読めたとき。米沢市は 令和3年4月15日 の臨時会を
+    「平成24年」の下に並べている。
+    """
+    if label_has_year(year_label):
+        if confirmed and held_on:
+            listed = label_year(year_label)
+            if listed and abs(listed - int(held_on[:4])) >= YEAR_LABEL_GAP:
+                return year_label_from_held_on(held_on) or year_label
+        # 和木町・三宅町の一覧は「平成29年」の下に 平成24年 の会議録を並べる。
+        heading = session_heading_label(content, title)
+        listed, written = label_year(year_label), label_year(heading)
+        if listed and written and abs(listed - written) >= YEAR_LABEL_GAP:
+            if held_on is None or abs(int(held_on[:4]) - written) < YEAR_LABEL_GAP:
+                return heading
+        return year_label
+    if held_on:
+        return resolved_year_label(year_label, held_on)
+    return meeting_year_label(content, title=title, source_url=source_url) or year_label
+
+
 def build_minutes_record(
     file_path: Path,
     downloads_dir: Path,
@@ -1001,6 +1175,13 @@ def build_minutes_record(
     except Exception:
         return None
     content = html_to_text(raw_text) if ext in {".html", ".htm"} else raw_text.strip()
+    # 「令和5年6⽉1⽇」のように部首の字で書かれた PDF は、言葉でも日付でも読めない。
+    title, content = kanji_forms.plain_kanji(title), kanji_forms.plain_kanji(content)
+    # フォントの中の番号のまま保存された PDF（中間市・寒河江市など）を日本語へ戻す。
+    # 数字の抜けや並びの乱れが 3% ほど残るので、開催日は裏付けのある書き方だけで読む。
+    raw_content = content
+    content = decode_identity_cid(content)
+    shaky_digits = content != raw_content
     # 保存済みの本文が文字化けしていることがある。PDF から取り出した Shift_JIS を
     # 1 バイト 1 文字として保存していたためで、日本語では二度と検索に当たらない。
     # 取得側は直したが、既に保存された分は取り直すまで直らないので、ここでも読み直す。
@@ -1008,6 +1189,8 @@ def build_minutes_record(
     # 日付の行も画面の文字と一緒に落ちるので、落とす前に読む。
     numbered = read_numbered_document(content, title, extract_source_url_from_text(content))
     content = strip_viewer_chrome(content)
+    # 縦書きの PDF（五條市・草津町・養老町）は 1 文字ごとに改行されていて、どの言葉でも当たらない。
+    content = saved_text.join_one_char_lines(content).strip()
     if content == "":
         return None
     fallback_year_label = fallback_year_label_from_path(file_path, downloads_dir)
@@ -1055,7 +1238,8 @@ def build_minutes_record(
         source_year = source_year or url_source_year
         source_fino = source_fino or url_source_fino
     held_on, gregorian_year, month, day = extract_held_on(
-        content,
+        # 番号のままだった本文の日付は、`find_meeting_day` に裏付けを見させる。
+        raw_content if shaky_digits else content,
         title,
         source_year,
         # 原典 URL にも開催日が入っている（`fileName=R070220A` は 2025-02-20）。
@@ -1094,29 +1278,76 @@ def build_minutes_record(
         )
         if renumbered and numbered.day_list_url:
             source_url = numbered.day_list_url
-    year_label = resolved_year_label(meta.year_label if meta else extracted_year_label, held_on)
+    # 本文の無い会議録と会議録ではない文書を、会議録として検索に出さない。
+    doc_type = (
+        OTHER_MEETING_KIND
+        if other_meeting
+        else "aux"
+        if is_frame_only(content)
+        else classify_doc_type(
+            title,
+            content,
+            ext=ext,
+            from_minutes_system=numbered is not None,
+            source_url=source_url,
+            restored=shaky_digits,
+        )
+    )
+    listed_label = meta.year_label if meta else extracted_year_label
+    confirmed = False
+    if numbered is None and doc_type == "minutes":
+        found = find_meeting_day(
+            content,
+            title=title,
+            meeting_name=meeting_name or "",
+            labels=[label for label in (listed_label, fallback_year_label) if label],
+            source_url=source_url,
+            shaky_digits=shaky_digits,
+        )
+        settled = settled_held_on(
+            found,
+            held_on,
+            title,
+            content,
+            source_url=source_url,
+            rel_path=file_path.relative_to(downloads_dir).as_posix(),
+        )
+        confirmed = found is not None and found.certain and found.held_on == settled
+        if settled != held_on:
+            held_on = settled
+            meeting_day = date.fromisoformat(settled) if settled else None
+            gregorian_year = meeting_day.year if meeting_day else None
+            month = meeting_day.month if meeting_day else None
+            day = meeting_day.day if meeting_day else None
+    year_label = settled_year_label(
+        listed_label, held_on, title, content, source_url, confirmed=confirmed
+    )
+    # 照合に使う会議名は今までどおりにして、公開する会議名だけを補う。年ラベルだけの行
+    # （新潟市の「令和4年」）や「03月03日」「全ての」（神戸市）が会議名になっていた。
+    meeting_name = fill_meeting_name(
+        meeting_name,
+        title=title,
+        text=content,
+        hint=meta.meeting_name_hint if meta else None,
+        meeting_dir=meeting_dir_from_path(file_path, downloads_dir),
+    )
+    shown_title = display_minutes_title(title, content)
     return MinuteRecord(
         rel_path=file_path.relative_to(downloads_dir).as_posix(),
         # 一覧行との照合には保存名（`title`）を使うが、公開する題名は会議の名前に
         # したい。リンク文言が「開議」「61」「18日」だけだと、検索結果に会議名が
         # 出ず、会議名で探せない（本番で題名「開議」が 23 件あった）。
-        title=display_minutes_title(title, content),
+        title=readable_title(
+            title_of_spoken_record(shown_title) if doc_type == "minutes" else shown_title,
+            meeting_name=meeting_name, text=content, saved_title=title, held_on=held_on,
+        ),
         meeting_name=meeting_name,
         year_label=year_label,
         held_on=held_on,
         gregorian_year=gregorian_year,
         month=month,
         day=day,
-        # 本文の無い会議録を、会議録として検索に出さない。
-        doc_type=(
-            OTHER_MEETING_KIND
-            if other_meeting
-            else "aux"
-            if is_frame_only(content)
-            else classify_doc_type(
-                title, content, ext=ext, from_minutes_system=numbered is not None
-            )
-        ),
+        doc_type=doc_type,
         ext=ext,
         source_fino=source_fino,
         source_year=source_year if source_year is not None else gregorian_year,
@@ -1255,10 +1486,15 @@ def kanji_digits_to_ascii(text: str) -> str:
     return _KANJI_NUMBER_RE.sub(replace, str(text or ""))
 
 
+_WESTERN_AFTER_ERA_YEAR_RE = re.compile(r"年[ 　]*[(（][ 　]*(?:19|20|１９|２０)[0-9０-９]{2}[ 　]*年?[ 　]*[)）]")
+
+
 def wareki_to_iso(text: str) -> str:
     """和暦を YYYY-MM-DD へ。日まで揃っていなければ空文字。"""
     if not text:
         return ""
+    # 真庭市は「令和元年(2019年)6月24日」と西暦を挟む。挟まれたままだと年の次の月が読めない。
+    text = _WESTERN_AFTER_ERA_YEAR_RE.sub("年", text)
     normalized = text.replace("元年", "1年").translate(
         str.maketrans("０１２３４５６７８９", "0123456789")
     )

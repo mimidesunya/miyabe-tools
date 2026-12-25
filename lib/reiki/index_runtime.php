@@ -134,6 +134,7 @@ $selectedHtml = '';
 $selectedContentHtml = '';
 $selectedText = '';
 $selectedTitle = '';
+$selectedNotice = '';
 
 if ($selectedRecord !== null) {
     $cleanHtmlPath = $cleanHtmlDir . DIRECTORY_SEPARATOR . $selectedRecord['name'];
@@ -148,6 +149,9 @@ if ($selectedRecord !== null) {
             $selectedTitle = decode_html_text($m[1]);
         }
         $selectedText = normalize_text($rawLawHtml);
+        $selectedNotice = reiki_withdrawn_notice(
+            reiki_source_withdrawn_date((string)($reikiFeature['work_dir'] ?? ''), (string)$selectedRecord['name'])
+        );
     }
 }
 

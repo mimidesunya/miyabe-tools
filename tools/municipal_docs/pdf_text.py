@@ -14,13 +14,13 @@ from __future__ import annotations
 import re
 import sys
 import threading
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from document_crawl import extract_pdf_pages, tidy_text  # noqa: E402
+from kanji_forms import plain_kanji  # noqa: E402
 
 # 読み方の版。変えたら `reread_pdf_text.py` が読み直す。
 READER = "pdfium-2"
@@ -35,7 +35,6 @@ ODD_SYMBOLS = re.compile(r"[!\"#$&'*;<=>?@\[\\\]^_`{|}~]")
 # 文字の代わりに字形の名前が出たもの（/edGj0・/g12 など）。
 GLYPH_NAMES = re.compile(r"(?:/[A-Za-z]{1,4}\d{1,5}(?=[/\s]|$)){1,}")
 CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-KANGXI = re.compile("[\u2f00-\u2fdf]")
 MIN_READABLE = 0.8
 # これより字の少ない頁は、化けているかを決めない（記号 1 つの頁など）。
 MIN_JUDGED_CHARS = 20
@@ -81,7 +80,7 @@ def is_garbled(text: str) -> bool:
 def clean_page(text: str) -> str:
     """制御文字を落とし、部首の字（⽇・⽀ など）を普通の漢字にする。検索の言葉と合うように。"""
     text = CONTROL.sub("", tidy_text(text).replace("\f", "\n"))
-    text = KANGXI.sub(lambda match: unicodedata.normalize("NFKC", match.group()), text)
+    text = plain_kanji(text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 

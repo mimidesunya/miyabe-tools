@@ -229,6 +229,14 @@ body.reiki-page {
     box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
 }
 .title { margin: 0 0 8px 0; font-size: 22px; }
+.source-notice {
+    margin: 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--reiki);
+    background: var(--reiki-tint);
+    font-size: 15px;
+    line-height: 1.6;
+}
 /* ─── Law Content ─── */
 .law-content {
     font-size: 16px;

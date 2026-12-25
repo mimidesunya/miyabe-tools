@@ -41,6 +41,7 @@ for extra in (WORKSPACE_ROOT, WORKSPACE_ROOT / "tools", WORKSPACE_ROOT / "tools"
 
 from council_expense import is_other_council_document  # noqa: E402
 from document_crawl import file_lock, load_master  # noqa: E402
+from kanji_forms import without_old_radicals  # noqa: E402
 from ocr_docs import TIER_RECEIPTS, tier_of  # noqa: E402
 from opensearch_client import OpenSearchClient, OpenSearchRequestError  # noqa: E402
 from opensearch_mappings import load_index_settings  # noqa: E402
@@ -49,7 +50,8 @@ DEFAULT_WORK_ROOT = WORKSPACE_ROOT / "work" / "municipal_docs"
 ALIAS = "miyabe-zaisei-current"
 INDEX_PREFIX = "miyabe-zaisei-v"
 # 索引に入れる形を変えたら上げる。次の更新で全部の文書が入れ直しになる。
-SCHEMA = 1
+# 2: 「市⺠」「戶籍」のような部首の字・旧字を、普通の漢字にして入れる（2026-12-25）。
+SCHEMA = 2
 # 種類ごとの選び方の版。選び方を変えたら上げると、その種類の文書だけが次の --update で入れ直される。
 KIND_RULES = {"seimu": 2}
 # --update で、これだけ続けて自治体が失敗したら止める（1 自治体の台帳の傷みではなく、置き場か OpenSearch の故障）。
@@ -317,7 +319,8 @@ def build_documents(work_dir: Path, doc_id: str, entry: dict, place: dict[str, s
     path = text_path(work_dir, entry)
     if path is not None:
         try:
-            unit, parts = body_parts(entry, gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace"))
+            text = gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace")
+            unit, parts = body_parts(entry, without_old_radicals(text))
         except (OSError, EOFError):
             parts = []
         if not parts:

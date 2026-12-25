@@ -13,6 +13,7 @@ import unicodedata
 from dataclasses import asdict, is_dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
+from urllib.parse import urlsplit
 
 import gijiroku_storage
 
@@ -241,7 +242,7 @@ def build_base_plans(
     return plans
 
 
-def retitle_plan(plan: dict[str, Any], new_title: str, *, output_key: str = "text_base") -> Any:
+def retitle_plan(plan: dict[str, Any], new_title: str, *, output_key: str = "text_base", body: str = "") -> Any:
     """リンク文言が題名として使えないとき、本文から読んだ題名で保存名を付け直す。
 
     公開検索の題名は保存ファイル名から作られる。リンクが「開議」や「18日」の
@@ -271,7 +272,46 @@ def retitle_plan(plan: dict[str, Any], new_title: str, *, output_key: str = "tex
     plan["stem"] = gijiroku_storage.disambiguated_stem(raw_stem, plan["resume_key"], 0)
     if output_key:
         attach_text_output(plan, key=output_key)
+        if held_by_another_document(plan.get("existing_output"), item, body):
+            plan["stem"] = gijiroku_storage.disambiguated_stem(raw_stem, own_name_seed(item, body), 1)
+            attach_text_output(plan, key=output_key)
     return item
+
+
+# 保存した本文の見出しに書く取得元（kami_city_pdf.composed_minutes_text）。
+SAVED_SOURCE_LINE = "出典: "
+
+
+def held_by_another_document(existing_output: Path | None, item: Any, body: str) -> bool:
+    """付け直した名前のファイルに、別の文書の本文が入っているか。
+
+    リンク文字列がどれも「会議録」や「8月31日」の取得元では、本文から読んだ会議名も
+    「○○町議会会議録」で同じになる。名前が同じなら後の会議で上書きしていたので、
+    大川市は 312 件のうち 14 件、日置市は 108 件のうち 17 件、雨竜町は 14 件のうち
+    1 件しか残らなかった（2026-12-25）。取得元の URL が違い、本文も違うものだけを別の文書とみる。
+    """
+    if existing_output is None:
+        return False
+    try:
+        saved = gijiroku_storage.read_text_auto(Path(existing_output))
+    except Exception:
+        return False
+    head, _separator, saved_body = saved.partition("\n\n")
+    saved_urls = [line[len(SAVED_SOURCE_LINE):] for line in head.splitlines() if line.startswith(SAVED_SOURCE_LINE)]
+    if not saved_urls:
+        return False
+    same_url = gijiroku_storage.scheme_neutral_url(saved_urls[-1]) == gijiroku_storage.scheme_neutral_url(
+        str(item_value(item, "url", "") or "")
+    )
+    return not same_url and saved_body.strip() != str(body or "").strip()
+
+
+def own_name_seed(item: Any, body: str) -> str:
+    """名前の後ろに付ける印のもと。巡回のたびに URL が変わる配信口では、本文から作る。"""
+    url = str(item_value(item, "url", "") or "")
+    if gijiroku_storage.EPHEMERAL_PDF_PATH_RE.search(urlsplit(url).path):
+        return str(body or "")
+    return gijiroku_storage.scheme_neutral_url(url)
 
 
 def persist_adopted_minutes(
@@ -321,7 +361,7 @@ def persist_adopted_minutes(
             "reason": None,
         }
     old_existing = existing_output
-    item = retitle_plan(plan, adoption.title, output_key=output_key)
+    item = retitle_plan(plan, adoption.title, output_key=output_key, body=extracted)
     composed = compose(item, extracted, held_on=adoption.held_on)
     dest = gijiroku_storage.write_text(plan[output_key], composed, compress=True)
     if old_existing is not None:

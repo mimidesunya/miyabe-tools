@@ -203,6 +203,19 @@ def test_spaced_out_headings_are_joined():
         "令和７年度\n歳入歳出予算書\n款 1 市税 1 2 3\n目 本年度 前年度")
 
 
+def test_radicals_are_indexed_as_ordinary_kanji(tmp_path):
+    # 画面では「市民」「戸籍」に見えるのに、部首の字や旧字のままで検索に当たらなかった。
+    folder = tmp_path / "text"
+    folder.mkdir()
+    body = "題名: 予算書\n年度: 令和7年度\n種別: yosan\n出典: https://example.jp/a.pdf\n掲載ページ: https://example.jp/\n\n"
+    body += "市" + chr(0x2EA0) + "の" + chr(0x6236) + "籍と" + chr(0x2F47) + "本"
+    (folder / "a.txt.gz").write_bytes(gzip.compress(body.encode("utf-8")))
+    entry = {"kind": "yosan", "title": "予算書", "text_status": "ok", "text_file": "text/a.txt.gz", "file_type": "pdf", "pages": 1}
+    place = zs.place_of("14130-kawasaki-shi", {}, {})
+    documents = zs.build_documents(tmp_path, "a", entry, place, "r")
+    assert [document["body"] for _key, document in documents] == ["市民の戸籍と日本"]
+
+
 def test_year_is_not_taken_from_a_range_of_years():
     since = "財務定期監査・行政監査結果報告（2021年度以降実施分）"
     entry = {"title": "監査結果報告：2024年3月21日", "heading": "福祉局", "page_title": since,
