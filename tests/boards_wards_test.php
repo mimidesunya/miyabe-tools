@@ -71,6 +71,20 @@ check('地図の頁から一覧と KML に区を渡す', substr_count($index, '$
 $api = $read('app/boards/assets/js/api.js');
 check('地図の数と掲示場の読み込みに区を渡す', str_contains($api, "get('ku')") && str_contains($api, '${wardQuery}') && str_contains($api, "params.append('ku', KU)"));
 
+// X などに貼ったときの見本。
+require_once $root . '/lib/site_assets.php';
+$meta = poster_boards_page_meta('川崎市 選挙ポスター掲示場（川崎区）', 'map', '14130-kawasaki-shi', '川崎市', '川崎区', $kawasaki);
+check('見本に区の掲示場の数が入る', str_contains($meta, '川崎市川崎区の選挙ポスター掲示場2か所の地図です。') && str_contains($meta, 'name="twitter:card"'));
+check('見本の URL に区が付き、地図の位置は付かない', str_contains($meta, 'property="og:url" content="https://tools.miya.be/boards/14130-kawasaki-shi/?ku=' . rawurlencode('川崎区') . '"'));
+$meta = poster_boards_page_meta('掲示場の一覧 - 佐倉市', 'list', '12212-sakura-shi', '佐倉市', null, null);
+check('暫定の一覧は見本にもそう出る', str_contains($meta, '佐倉市の選挙ポスター掲示場の一覧（2026年2月時点の暫定）です。') && str_contains($meta, 'content="https://tools.miya.be/boards/list.php?slug=12212-sakura-shi"'));
+foreach (['index.php', 'list.php'] as $file) {
+    check("{$file} はグループの記録では見本を出さない", preg_match('/if \(\$record !== null\): \?><meta name="robots" content="noindex, nofollow"><\?php else: echo poster_boards_page_meta\(/', $read('domains/election_poster_boards/http/boards/' . $file)) === 1);
+}
+$robots = explode('User-agent: *', $read('app/robots.txt'));
+check('見本を作る取得は掲示場を開け、検索エンジンは今までどおり止める', count($robots) === 2 && str_contains($robots[0], 'User-agent: Twitterbot') && !str_contains($robots[0], "Disallow: /boards/\n") && str_contains($robots[1], "Disallow: /boards/\n"));
+check('名簿とグループはどちらも止める', substr_count(implode('', $robots), "Disallow: /canvass/\nDisallow: /groups/\n") === 2);
+
 if ($failures > 0) {
     fwrite(STDERR, "{$failures} 件の失敗\n");
     exit(1);

@@ -1,3 +1,16 @@
+# X・Facebook・Slack に貼られたリンクの見本（カード）を作る取得。検索エンジンではないので、掲示場の地図と一覧を開いてよい。
+# 名指しの欄がある相手には下の「*」の欄は効かない。止める物は両方に書く。
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: Slackbot
+Disallow: /api/
+Disallow: /boards/api/
+Disallow: /canvass/
+Disallow: /groups/
+Disallow: /zaisei/?doc=
+Disallow: /*?*q=
+Disallow: /*&q=
+
 User-agent: *
 Disallow: /api/
 Disallow: /boards/

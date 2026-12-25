@@ -107,13 +107,14 @@ $statusLabels = [
     'done' => '✅ 掲示',
     'issue' => '⚠️ 異常'
 ];
+$pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item']['title'] : $municipalityName) . ($ward !== null ? '　' . $ward : '');
 ?><!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>掲示場の一覧 - <?php echo h(($record !== null ? (string)$record['item']['title'] : $municipalityName) . ($ward !== null ? '　' . $ward : '')); ?></title>
-    <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php endif; ?>
+    <title><?php echo h($pageTitle); ?></title>
+    <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php else: echo poster_boards_page_meta($pageTitle, 'list', $slug, $municipalityName, $ward, $boardsPdo) . "\n"; endif; ?>
     <?php echo site_render_favicon_links(); ?>
     <style>
         * { box-sizing: border-box; }

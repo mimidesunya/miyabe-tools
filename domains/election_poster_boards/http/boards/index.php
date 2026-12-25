@@ -25,7 +25,8 @@ $record = boards_record_gate($_GET['r'] ?? null, $slug, true, '/boards/' . $requ
 $recordQuery = $record !== null ? '&r=' . rawurlencode($record['record']) : '';
 $switcherItems = $record === null ? poster_boards_municipality_switcher_items() : [];
 // 川崎市のように区で分けられるときは、市全体か区かを選べる（市長の選挙は市全体、市議会の選挙は区ごと）。
-$wards = !empty($municipality['boards']['has_data']) ? poster_boards_wards(poster_boards_open_boards_pdo($slug)) : [];
+$boardsPdo = !empty($municipality['boards']['has_data']) ? poster_boards_open_boards_pdo($slug) : null;
+$wards = $boardsPdo !== null ? poster_boards_wards($boardsPdo) : [];
 $ward = poster_boards_selected_ward($wards, $_GET['ku'] ?? null);
 $wardQuery = poster_boards_ward_query($ward);
 $mapBaseUrl = '/boards/' . $requestSlug . '/' . ($record !== null ? '?r=' . rawurlencode($record['record']) : '');
@@ -42,7 +43,7 @@ if ($ward !== null) {
   <meta charset="UTF-8">
   <title><?php echo h($pageTitle); ?></title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php endif; ?>
+  <?php if ($record !== null): ?><meta name="robots" content="noindex, nofollow"><?php else: echo poster_boards_page_meta($pageTitle, 'map', $slug, (string)$municipality['name'], $ward, $boardsPdo) . "\n"; endif; ?>
   <?php echo site_render_favicon_links(); ?>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <?php

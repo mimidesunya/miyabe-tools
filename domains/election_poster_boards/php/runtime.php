@@ -389,6 +389,34 @@ function poster_boards_ward_condition(?string $ward, string $column = 'b.address
     return ["{$column} LIKE :ward_prefix", [':ward_prefix' => $ward . ' %']];
 }
 
+/**
+ * 公開の地図と一覧の description / OGP（X などに貼ったときの見本）。グループの記録（?r=）の画面では呼ばない。
+ * 見本を作る取得は app/robots.txt で /boards/ を開けるようにしてある。
+ */
+function poster_boards_page_meta(string $title, string $page, string $slug, string $municipalityName, ?string $ward, ?PDO $boardsPdo): string
+{
+    $count = 0;
+    if ($boardsPdo !== null) {
+        try {
+            [$where, $params] = poster_boards_ward_condition($ward, 'address');
+            $stmt = $boardsPdo->prepare('SELECT COUNT(*) FROM boards' . ($where !== null ? " WHERE {$where}" : ''));
+            $stmt->execute($params);
+            $count = (int)$stmt->fetchColumn();
+        } catch (Throwable $exception) {
+            $count = 0;
+        }
+    }
+    $notice = poster_boards_list_notice($slug);
+    $description = $municipalityName . ($ward ?? '') . 'の選挙ポスター掲示場' . ($count > 0 ? number_format($count) . 'か所' : '')
+        . ($page === 'list' ? 'の一覧' : 'の地図') . ($notice !== null ? '（' . $notice['label'] . '）' : '') . 'です。'
+        . '番号・住所・設置場所が分かり、LINEでログインすると、ポスターを貼った所を記録できます。';
+    $publicSlug = municipality_public_slug($slug);
+    $path = $page === 'list'
+        ? '/boards/list.php?slug=' . rawurlencode($publicSlug) . poster_boards_ward_query($ward)
+        : '/boards/' . rawurlencode($publicSlug) . '/' . ($ward !== null ? '?ku=' . rawurlencode($ward) : '');
+    return site_render_page_meta($title, $description, $path);
+}
+
 /** 区を URL に足す（&ku=…）。区が無ければ空。 */
 function poster_boards_ward_query(?string $ward): string
 {
