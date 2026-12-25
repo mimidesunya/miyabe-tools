@@ -220,6 +220,20 @@ class EmptyPdfText(RuntimeError):
     """添付の PDF が紙を写しただけで、文字を持たない。取り損ねではない。"""
 
 
+# これより短い本文は会議録と見なさない。
+MIN_BODY_CHARS = 40
+
+
+def has_readable_text(texts: list[str]) -> bool:
+    """PDF から読める字が取れたか。
+
+    字の化けた PDF は、読めない字を除くと数字や記号だけが残る（中土佐町の平成23年の
+    5 件は 16〜27 字）。空ではないので写しの PDF と見分けられず、毎回「本文が短すぎます」の
+    失敗になって、取れている 309 件まで検索に出ていなかった（2026-12-26）。
+    """
+    return sum(len(text.strip()) for text in texts) >= MIN_BODY_CHARS
+
+
 class Adapter:
     system_type = ""
     # 自治体ごとの作業場所。本体が入れる。手元の PDF を置くアダプタだけが使う。
@@ -1604,7 +1618,7 @@ class KochiGijiroku(Adapter):
                 time.sleep(1.0)
                 documents.append(kami_city_pdf.request_pdf_bytes(session, link, timeout_ms))
             texts = [text for text in map(kami_city_pdf.extract_document_text, documents) if text]
-            if texts:
+            if has_readable_text(texts):
                 return "\n\n".join([body.strip(), *texts]).strip()
             scans = self.keep_scans(key, documents)
         return self.scanned_text(scans, url)
@@ -1955,7 +1969,7 @@ class ZenbunKaigiroku(Adapter):
         if not scans:
             raw = kami_city_pdf.request_pdf_bytes(session, item.url, timeout_ms)
             text = kami_city_pdf.extract_document_text(raw)
-            if text:
+            if has_readable_text([text]):
                 return text
             scans = self.keep_scans(key, [raw])
         return self.scanned_text(scans, item.url)
@@ -2094,7 +2108,7 @@ def main() -> int:
             else:
                 try:
                     body_text = adapter.fetch_text(session, item, args.timeout_ms)
-                    if len(body_text) < 40:
+                    if len(body_text) < MIN_BODY_CHARS:
                         raise RuntimeError(f"本文が短すぎます（{len(body_text)} 字）: {item.url}")
                     dest = gijiroku_storage.write_text(plan["dest_base"], build_meeting_text(item, body_text), compress=True)
                     output_path = str(dest)

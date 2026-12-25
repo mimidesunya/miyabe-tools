@@ -739,6 +739,29 @@ class KochiGijirokuTest(unittest.TestCase):
             # OCR の掃き取りが読む所に、PDF が置いてある。
             self.assertEqual((Path(work) / "pdfs/scans/7-1.pdf").read_bytes(), b"%PDF-scan")
 
+    def test_a_garbled_attachment_is_read_by_ocr(self) -> None:
+        """字の化けた PDF は、数字と記号だけが残る。短すぎる失敗にせず、写しと同じく OCR に回す。"""
+        url = "https://www.town.nakatosa.lg.jp/gijiroku/giji_dtl.php?hdnFlg=9&hdnID=99"
+        page = '<h2>１日目</h2>○添付ファイル<a href="downfile.php?f=1">a.pdf</a><form name="form">'
+        item = html_list_sites.MeetingItem(title="x", url=url, year_label="平成23年")
+        for ocr, expected in (("", None), ("議長 これより開会します。" * 5, "議長 これより開会します。" * 5)):
+            with self.subTest(ocr=bool(ocr)), tempfile.TemporaryDirectory() as work:
+                adapter = html_list_sites.KochiGijiroku()
+                adapter.work_dir = Path(work)
+                with (
+                    mock.patch.object(html_list_sites, "fetch", lambda *_args, **_kwargs: page),
+                    mock.patch.object(html_list_sites.time, "sleep", lambda _seconds: None),
+                    mock.patch("kami_city_pdf.request_pdf_bytes", return_value=b"%PDF-garbled"),
+                    mock.patch("kami_city_pdf.extract_document_text", return_value="1 2 3 4 5 6 7 8 9 10"),
+                    mock.patch("kami_city_pdf.ocr_pdf_when_enabled", return_value=(ocr, "")),
+                ):
+                    if expected is None:
+                        with self.assertRaises(html_list_sites.EmptyPdfText):
+                            adapter.fetch_text(None, item, 1_000)
+                    else:
+                        self.assertEqual(adapter.fetch_text(None, item, 1_000), expected)
+                self.assertEqual((Path(work) / "pdfs/scans/99-1.pdf").read_bytes(), b"%PDF-garbled")
+
 
 class ZenbunKaigirokuTest(unittest.TestCase):
     """1 日分の会議録が 1 枚の HTML になっている議会（和歌山県・江別市・清水町）。"""
