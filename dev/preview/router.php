@@ -226,6 +226,12 @@ if (preg_match('#^/notes/([a-z0-9][a-z0-9-]*)/?$#', $path, $m) === 1) {
     require dirname(__DIR__, 2) . '/app/notes/index.php';
     return true;
 }
+// /nyusatsu/<名前>/ も同じ形（入札の分析）。
+if (preg_match('#^/nyusatsu/([a-z0-9][a-z0-9-]*)/?$#', $path, $m) === 1) {
+    $_GET['slug'] = $m[1];
+    require dirname(__DIR__, 2) . '/app/nyusatsu/index.php';
+    return true;
+}
 
 // /boards/<slug>/ は index.php?slug= へ（nginx の書き換えと同じ）。
 if (preg_match('#^/boards/([a-z0-9_-]+)/?$#', $path, $m) === 1) {

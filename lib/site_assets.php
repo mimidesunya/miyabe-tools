@@ -263,6 +263,7 @@ function site_render_footer(): string
         . '<a href="/api-guide/">AIで調べる</a>'
         . '<a href="/status/">収集状況</a>'
         . '<a href="/notes/">調査メモ</a>'
+        . '<a href="/nyusatsu/">入札の分析</a>'
         . '<a href="/gikai-live/">議会中継の要約</a>'
         . '<a href="/un/">国連の人権文書</a>'
         . '<a href="/zaisei/">自治体の予算・決算など</a>'
