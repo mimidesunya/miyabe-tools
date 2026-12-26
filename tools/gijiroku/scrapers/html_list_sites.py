@@ -219,6 +219,10 @@ def slice_between(page_html: str, start_markers: list[str], end_markers: list[st
 class EmptyPdfText(RuntimeError):
     """添付の PDF が紙を写しただけで、文字を持たない。取り損ねではない。"""
 
+    def __init__(self, url: str, paths: list[Path]) -> None:
+        super().__init__(url)
+        self.paths = paths
+
 
 # これより短い本文は会議録と見なさない。
 MIN_BODY_CHARS = 40
@@ -272,7 +276,7 @@ class Adapter:
 
         texts = [text for text in (kami_city_pdf.ocr_pdf_when_enabled(path)[0] for path in paths) if text]
         if not texts:
-            raise EmptyPdfText(url)
+            raise EmptyPdfText(url, paths)
         return "\n\n".join(texts)
 
 
@@ -2074,7 +2078,7 @@ def main() -> int:
     emit_progress(0, len(meeting_items), state_path, state)
 
     with result_csv.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["title", "year", "url", "status", "output", "error", "documents", "fragments"])
+        writer = csv.DictWriter(handle, fieldnames=["title", "year", "url", "status", "output", "pdf", "error", "documents", "fragments"])
         writer.writeheader()
         planned_items = [gijiroku_planning.attach_text_output(plan) for plan in gijiroku_planning.build_base_plans(meeting_items, downloads_dir)]
         previous_missing = gijiroku_planning.previous_missing_count(state)
@@ -2097,7 +2101,7 @@ def main() -> int:
             item = plan["item"]
             print(f"[{idx}/{len(work_items)}] {item.year_label} {item.title}")
             status = ""
-            output_path = ""
+            output_path = pdf_output = ""
             error_msg = ""
             resume_key = plan["resume_key"]
             existing_output = plan["existing_output"]
@@ -2117,6 +2121,7 @@ def main() -> int:
                 except EmptyPdfText as exc:
                     status = "empty_pdf_text"
                     error_msg = str(exc)
+                    pdf_output = "|".join(map(str, exc.paths))
                     empty_count += 1
                 except Exception as exc:
                     status = "error"
@@ -2131,14 +2136,16 @@ def main() -> int:
                 "updated_at": now_ts(),
             }
             gijiroku_storage.save_state(state_path, state)
-            writer.writerow({"title": item.title, "year": item.year_label, "url": item.url, "status": status, "output": output_path, "error": error_msg, "documents": 1, "fragments": 0})
+            writer.writerow({"title": item.title, "year": item.year_label, "url": item.url, "status": status, "output": output_path, "pdf": pdf_output, "error": error_msg, "documents": 1, "fragments": 0})
             handle.flush()
             emit_progress(saved_count, len(meeting_items), state_path, state)
             if status == "saved_text" and args.delay_seconds > 0 and idx < len(work_items):
                 time.sleep(args.delay_seconds)
 
-    if empty_count:
+    previous_counts = (state.get("validation") or {}).get("status_counts") or {}
+    if empty_count or previous_counts.get("empty_pdf_text"):
         # 字の無い PDF を取り損ねに数えると、その自治体はいつまでも「未完了」のままになる。
+        # 前の周にあって今は無いとき（全部読めた）も書き直す。残すと OCR の掃き取りが選び続ける。
         gijiroku_storage.apply_classified_scrape_validation(
             state_path,
             state,

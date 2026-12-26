@@ -383,6 +383,16 @@ class AttemptsTest(unittest.TestCase):
         # 読めたあとで取得元が差し替えたら、新しい中身を読む。
         self.assertTrue(pdf_ocr.should_try(self.work, "a.pdf", "digest2"))
 
+    def test_a_renamed_pdf_is_known_by_its_content(self) -> None:
+        pdf_ocr.record_attempt(self.work, "24_会議録.pdf", "digest1", status="ok")
+        self.assertFalse(pdf_ocr.should_try(self.work, "25_会議録.pdf", "digest1", renamed=True))
+        self.assertTrue(pdf_ocr.should_try(self.work, "24_会議録.pdf", "digest2", renamed=True))
+        # 文書ごとに本文が要る取得器（予算書など）は、同じ PDF が 2 か所にあっても両方読む。
+        self.assertTrue(pdf_ocr.should_try(self.work, "25_会議録.pdf", "digest1"))
+        # 失敗の途中のものは、名前が変わってもまだ試す。
+        pdf_ocr.record_attempt(self.work, "a.pdf", "digest3", status="failed")
+        self.assertTrue(pdf_ocr.should_try(self.work, "b.pdf", "digest3", renamed=True))
+
     def test_failures_stop_at_the_limit(self) -> None:
         for _ in range(pdf_ocr.MAX_ATTEMPTS):
             self.assertTrue(pdf_ocr.should_try(self.work, "a.pdf", "digest1"))

@@ -25,6 +25,7 @@ OCR で本文になった会議は次から `skipped_existing` になるので�
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import signal
@@ -40,6 +41,7 @@ sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 import document_crawl  # noqa: E402
 import gijiroku_targets  # noqa: E402
 import pdf_ocr  # noqa: E402
+import rtf_text  # noqa: E402
 import second_sources  # noqa: E402
 from tools.tasks.runner import process_group_popen_kwargs, terminate_process_group  # noqa: E402
 
@@ -50,6 +52,10 @@ DEFAULT_LIMIT = 2
 SCRAPER_TIMEOUT_SECONDS = 6 * 60 * 60
 # 掃き取りが続いている間の鍵（`work/gijiroku/.ocr-backfill.lock`）。
 LOCK_NAME = "ocr-backfill"
+# PDF の中身の印の控え。3 時間おきに 2,000 本ほどを読み直さないよう、大きさと更新時刻が同じなら使い回す。
+DIGESTS_NAME = "ocr_digests.json"
+# 途中で止まった実行の結果は件数が合わない。合うものを新しい方からこれだけ探す。
+RESULTS_TO_LOOK = 6
 
 
 def empty_pdf_count(work_dir: Path) -> int:
@@ -90,6 +96,71 @@ def settled_count(work_dir: Path) -> int:
     )
 
 
+def empty_pdf_paths(work_dir: Path, empty: int) -> list[Path] | None:
+    """「文字情報が無い」とされた PDF の置き場所。最後まで走った実行の結果から読む。分からなければ None。"""
+    for result in sorted(work_dir.glob("run_result_*.csv"), reverse=True)[:RESULTS_TO_LOOK]:
+        try:
+            with result.open(encoding="utf-8-sig", newline="") as handle:
+                rows = [row for row in csv.DictReader(handle) if row.get("status") == "empty_pdf_text"]
+        except (OSError, UnicodeError, csv.Error):
+            continue
+        if len(rows) != empty:
+            continue
+        if any(row.get("pdf") is None for row in rows):
+            return None  # PDF の置き場所を書いていなかった頃の結果。
+        return [Path(path) for row in rows for path in str(row["pdf"]).split("|") if path]
+    return None
+
+
+def pdf_digests(work_dir: Path, paths: list[Path]) -> dict[Path, str]:
+    """PDF ごとの中身の印。OCR に掛けられないもの（RTF・手元に無い）は空。"""
+    try:
+        known = json.loads((work_dir / DIGESTS_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        known = {}
+    known = known if isinstance(known, dict) else {}
+    digests: dict[Path, str] = {}
+    kept: dict[str, list] = {}
+    for path in paths:
+        try:
+            stat = path.stat()
+            saved = known.get(str(path))
+            if not isinstance(saved, list) or saved[:2] != [stat.st_size, stat.st_mtime_ns]:
+                with path.open("rb") as handle:
+                    readable = not rtf_text.looks_like_rtf(handle.read(64))
+                saved = [stat.st_size, stat.st_mtime_ns, pdf_ocr.file_digest(path) if readable else ""]
+        except OSError:
+            digests[path] = ""
+            continue
+        kept[str(path)] = saved
+        digests[path] = str(saved[2])
+    if kept != known:
+        document_crawl.write_json(work_dir / DIGESTS_NAME, kept)
+    return digests
+
+
+def unread_count(work_dir: Path) -> int:
+    """OCR でまだ読んでいない件数。
+
+    **引き算で数えない。** 「文字の無い PDF の数 − 読めた数」で数えていたが、読めて保存した
+    会議は次の巡回で「文字の無い PDF」に入らないので、読めた分を二重に引いていた。0 以下に
+    なった自治体は待ち行列から消え、一度も試していない PDF も、時間切れで試し直すはずの PDF も
+    残ったままになる（2026-12-26、八雲町は 83 件のうち 63 件、長野原町は 7 件すべて）。
+    PDF を 1 本ずつ、読んだ記録と突き合わせる。
+    """
+    empty = empty_pdf_count(work_dir)
+    if empty <= 0:
+        return 0
+    attempts = pdf_ocr.load_attempts(work_dir)
+    paths = empty_pdf_paths(work_dir, empty)
+    if paths is None:
+        # 途中で止まった実行しか無い。引き算と、失敗して試し直せる記録の、多い方で見る。
+        retry = sum(1 for entry in attempts.values() if isinstance(entry, dict) and not pdf_ocr.is_settled(entry))
+        return max(empty - settled_count(work_dir), min(empty, retry))
+    digests = pdf_digests(work_dir, paths)
+    return sum(1 for path in paths if digests[path] and pdf_ocr.is_unread(attempts, path.name, digests[path], renamed=True))
+
+
 def scrapeable_slugs() -> set[str]:
     """台帳で取得してよい（enabled）自治体の slug。"""
     return {str(target.get("slug") or "") for target in gijiroku_targets.iter_scrapeable_gijiroku_targets()}
@@ -98,7 +169,7 @@ def scrapeable_slugs() -> set[str]:
 def pending_targets() -> list[tuple[str, int]]:
     """OCR 待ちの自治体を、件数の多い順に返す。
 
-    読めた分と試し尽くした分を引いて数える。全部片付いた自治体は載せない。
+    読めた分と試し尽くした分は数えない。全部片付いた自治体は載せない。
     そうしないと、OCR 済みの自治体や OCR でも読めない自治体を毎回選び直す。
 
     **取得対象でない自治体も載せない。** 作業ディレクトリは取得対象から外したあとも
@@ -118,10 +189,7 @@ def pending_targets() -> list[tuple[str, int]]:
         if not work_dir.is_dir() or work_dir.name not in enabled:
             continue
         for place in (work_dir, work_dir / second_sources.WORK_NAME):
-            empty = empty_pdf_count(place)
-            if empty <= 0:
-                continue
-            remaining = empty - settled_count(place)
+            remaining = unread_count(place)
             if remaining > 0:
                 pending.append((place.relative_to(WORK_ROOT).as_posix(), remaining))
     pending.sort(key=lambda row: -row[1])

@@ -615,8 +615,6 @@ def main() -> int:
                     session, plan, no_resume=args.no_resume, timeout_ms=args.timeout_ms
                 )
                 status = str(result.get("status") or "")
-                if status == "empty_pdf_text":
-                    status = "empty_text"
                 output_path = str(result.get("output_path") or "")
                 item = result.get("item") or item
                 error_msg = str(result.get("error") or "")

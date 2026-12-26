@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import os
 import subprocess
@@ -59,6 +60,101 @@ class PendingCountTest(unittest.TestCase):
     def test_a_broken_record_does_not_count(self) -> None:
         work_dir = self._work_dir({"a.pdf": "壊れている"}, 1)
         self.assertEqual(ocr_backfill.settled_count(work_dir), 0)
+
+
+class UnreadCountTest(unittest.TestCase):
+    """読んでいない PDF を、記録と 1 本ずつ突き合わせて数える（八雲町・長野原町）。"""
+
+    FIELDS = ("title", "url", "status", "output", "pdf")
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.work = Path(self.directory.name) / "01346-yakumo-cho"
+        (self.work / "pdfs").mkdir(parents=True)
+
+    def pdf(self, name: str, body: bytes | None = None) -> str:
+        path = self.work / "pdfs" / name
+        path.write_bytes(b"%PDF " + name.encode() if body is None else body)
+        return str(path)
+
+    def run_result(self, stamp: str, pdfs: list[str], *, fields=FIELDS) -> None:
+        with (self.work / f"run_result_{stamp}.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerow({"title": "取れた会議", "status": "skipped_existing", "output": "a.txt.gz"})
+            for path in pdfs:
+                writer.writerow({"title": "写し", "status": "empty_pdf_text", "pdf": path})
+
+    def state(self, empty: int) -> None:
+        (self.work / "scrape_state.json").write_text(
+            json.dumps({"validation": {"status_counts": {"empty_pdf_text": empty}}}), encoding="utf-8"
+        )
+
+    def ok(self, *paths: str) -> None:
+        for path in paths:
+            ocr_backfill.pdf_ocr.record_attempt(
+                self.work, Path(path).name, ocr_backfill.pdf_ocr.file_digest(Path(path)), status="ok"
+            )
+
+    def test_meetings_read_and_saved_do_not_hide_the_unread_ones(self) -> None:
+        # 読めて保存した 3 件は次の巡回で「文字の無い PDF」に入らない。引き算だと 2 − 3 で 0 件になっていた。
+        self.ok(*(self.pdf(f"saved{i}.pdf") for i in range(3)))
+        self.run_result("20261204_010000", [self.pdf("new.pdf"), self.pdf("failed.pdf")])
+        self.state(2)
+        ocr_backfill.pdf_ocr.save_attempts(self.work, {
+            **ocr_backfill.pdf_ocr.load_attempts(self.work),
+            "failed.pdf": {"status": "failed", "attempts": 2, "reason": "時間切れ（1800秒）",
+                           "digest": ocr_backfill.pdf_ocr.file_digest(self.work / "pdfs" / "failed.pdf")},
+        })
+        self.assertEqual(ocr_backfill.unread_count(self.work), 2)
+
+    def test_a_pdf_that_only_changed_its_number_was_read_already(self) -> None:
+        # 一覧に会議が足されると、名前の頭の番号が後ろへずれる（基山町 265 件・士幌町 87 件）。
+        self.ok(self.pdf("81_補正予算.pdf", b"%PDF same"))
+        self.run_result("20261204_010000", [self.pdf("82_補正予算.pdf", b"%PDF same"), self.pdf("81_補正予算.pdf", b"%PDF new one")])
+        self.state(2)
+        self.assertEqual(ocr_backfill.unread_count(self.work), 1)
+
+    def test_an_interrupted_run_is_not_the_answer(self) -> None:
+        # 途中で止まった実行には 1 件しか書かれていない。その前の、最後まで走った結果を見る。
+        paths = [self.pdf(f"{i}.pdf") for i in range(3)]
+        self.run_result("20261204_010000", paths)
+        self.run_result("20261226_010000", paths[:1])
+        self.state(3)
+        self.ok(paths[0])
+        self.assertEqual(ocr_backfill.unread_count(self.work), 2)
+
+    def test_without_the_places_the_retries_still_count(self) -> None:
+        # PDF の置き場所を書いていなかった頃の結果しか無いとき。
+        self.run_result("20261204_010000", ["x"], fields=("title", "url", "status", "output"))
+        self.state(1)
+        self.ok(self.pdf("a.pdf"), self.pdf("b.pdf"))
+        self.assertEqual(ocr_backfill.unread_count(self.work), 0)
+        ocr_backfill.pdf_ocr.record_attempt(self.work, "c.pdf", "digest", status="failed", reason="時間切れ")
+        self.assertEqual(ocr_backfill.unread_count(self.work), 1)
+
+    def test_what_the_ocr_cannot_take_is_not_waiting(self) -> None:
+        # RTF と、手元に無い PDF は OCR に掛からない。数えると永久に選び続ける。
+        self.run_result("20261204_010000", [self.pdf("a.pdf", b"{\\rtf1 "), str(self.work / "pdfs" / "gone.pdf")])
+        self.state(2)
+        self.assertEqual(ocr_backfill.unread_count(self.work), 0)
+
+    def test_a_meeting_of_several_scans_counts_each_one(self) -> None:
+        first, second = self.pdf("k-1.pdf"), self.pdf("k-2.pdf")
+        self.run_result("20261204_010000", [f"{first}|{second}"])
+        self.state(1)
+        self.ok(first)
+        self.assertEqual(ocr_backfill.unread_count(self.work), 1)
+
+    def test_an_unchanged_pdf_is_not_read_again_to_count(self) -> None:
+        self.run_result("20261204_010000", [self.pdf("a.pdf"), self.pdf("b.pdf")])
+        self.state(2)
+        self.assertEqual(ocr_backfill.unread_count(self.work), 2)
+        self.pdf("b.pdf", b"%PDF a longer replacement")
+        with mock.patch.object(ocr_backfill.pdf_ocr, "file_digest", return_value="new") as digest:
+            self.assertEqual(ocr_backfill.unread_count(self.work), 2)
+        self.assertEqual([call.args[0].name for call in digest.call_args_list], ["b.pdf"])
 
 
 class NotTargetTest(unittest.TestCase):

@@ -400,19 +400,31 @@ def is_settled(entry: dict) -> bool:
         return False
 
 
-def should_try(work_dir: Path, key: str, digest: str) -> bool:
-    """まだ試す価値があるか。
+def is_unread(attempts: dict[str, dict], key: str, digest: str, *, renamed: bool = False) -> bool:
+    """まだ試す価値があるか（`attempts` は `load_attempts` の中身）。
 
     取れなかった PDF を毎周回 OCR し直すと、CPU をそれだけで使い切る。
     同じ中身に対しては上限回数で打ち切り、取得元が差し替えたら再開する。
+
+    `renamed` は、同じ PDF の名前が変わることのある取得器で真にする。会議録の PDF は
+    「一覧の何番目か」を名前の頭に付けるので、会議が 1 件足されると後ろが全部ずれ、
+    読み終えた PDF がどれも「まだ試していない」に戻る。中身の印が同じ記録を名前によらず探す。
+    文書ごとに本文が要る取得器（予算書など）では使わない。同じ PDF が 2 か所にあると片方を読まなくなる。
     """
-    entry = load_attempts(work_dir).get(str(key))
-    if not entry:
-        return True
-    if digest and str(entry.get("digest") or "") != digest:
-        # 元の PDF が変わった。前回の結果は（読めていても）当てにならないので読み直す。
-        return True
-    return not is_settled(entry)
+    entry = attempts.get(str(key))
+    # 元の PDF が変わっていたら、前回の結果は（読めていても）当てにならない。
+    if isinstance(entry, dict) and (not digest or str(entry.get("digest") or "") == digest) and is_settled(entry):
+        return False
+    if renamed and digest:
+        return not any(
+            isinstance(other, dict) and str(other.get("digest") or "") == digest and is_settled(other)
+            for other in attempts.values()
+        )
+    return True
+
+
+def should_try(work_dir: Path, key: str, digest: str, *, renamed: bool = False) -> bool:
+    return is_unread(load_attempts(work_dir), key, digest, renamed=renamed)
 
 
 def record_attempt(work_dir: Path, key: str, digest: str, *, status: str, reason: str = "") -> None:

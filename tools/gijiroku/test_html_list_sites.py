@@ -734,8 +734,10 @@ class KochiGijirokuTest(unittest.TestCase):
                 mock.patch("kami_city_pdf.extract_document_text", return_value=""),
                 mock.patch("kami_city_pdf.ocr_pdf_when_enabled", return_value=("", "")),
             ):
-                with self.assertRaises(html_list_sites.EmptyPdfText):
+                with self.assertRaises(html_list_sites.EmptyPdfText) as raised:
                     adapter.fetch_text(None, item, 1_000)
+            # 結果の表に書く PDF の置き場所。OCR の掃き取りが、読んだかどうかをこれで見る。
+            self.assertEqual(raised.exception.paths, [Path(work) / "pdfs/scans/7-1.pdf"])
             # OCR の掃き取りが読む所に、PDF が置いてある。
             self.assertEqual((Path(work) / "pdfs/scans/7-1.pdf").read_bytes(), b"%PDF-scan")
 

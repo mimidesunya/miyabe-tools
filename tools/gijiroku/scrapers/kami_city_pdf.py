@@ -1023,7 +1023,7 @@ def ocr_pdf_when_enabled(pdf_path: Path) -> tuple[str, str]:
         return "", ""
     key = source.name
     digest = pdf_ocr.file_digest(source)
-    if not pdf_ocr.should_try(work_dir, key, digest):
+    if not pdf_ocr.should_try(work_dir, key, digest, renamed=True):
         return "", ""
 
     body, reason = pdf_ocr.ocr_pdf_text(source)
