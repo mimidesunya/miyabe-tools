@@ -1075,6 +1075,69 @@ mark {
     padding: 24px 0;
 }
 
+/* ---- 入札の分析（/nyusatsu/）。骨組みは調査メモと同じ ---- */
+
+.nyusatsu-verdict {
+    display: inline-block;
+    padding: 1px 10px;
+    border-radius: 4px;
+    background: var(--ground);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.nyusatsu-verdict.is-fushin {
+    background: var(--bad);
+    color: #fff;
+}
+
+.nyusatsu-verdict.is-kininaru {
+    background: var(--wait-tint);
+}
+
+.nyusatsu-verdict.is-nashi {
+    background: var(--ok-tint);
+    color: var(--ok);
+}
+
+.nyusatsu-count {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+/* 表の 1 列目は文なので折り返す */
+.nyusatsu-body th,
+.nyusatsu-body td:first-child {
+    white-space: normal;
+}
+
+.nyusatsu-body td:first-child {
+    font-weight: 400;
+}
+
+.nyusatsu-body td {
+    min-width: 7em;
+}
+
+.nyusatsu-page .notes-list li:last-child {
+    border-bottom: 0;
+}
+
+.nyusatsu-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nyusatsu-chips span {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
 @media (min-width: 700px) {
     .docs-choice-grid {
         grid-template-columns: repeat(2, 1fr);
