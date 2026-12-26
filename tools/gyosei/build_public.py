@@ -92,6 +92,9 @@ EXPANDED_DIR = WORK_DIR / "expanded"
 EXPANDED_MARK = ".expanded"
 ZIP_MAX_BYTES = 4_000_000_000
 SKIP_DIR_NAMES = {"_非公開"}
+# 請求書・通知・決定などを開示文書と分けて置くフォルダ（2026-12-26）。文書の名前・まとまりは、案件の直下にある物と同じに扱う
+# （番号は名前で振るので、公開した URL が変わらないように）。
+PROCEDURE_DIR = "手続き"
 # 文書のそばに置いた控え（文字起こし・誰かが OCR した文字）。文書ではないので集めない。
 AUX_SUFFIXES = ("_paged.md", "_ocr.txt")
 # case.json から公開する項目。
@@ -257,6 +260,8 @@ def collect_items(case_dir: Path, expand_root: Path | None = None, kinds: tuple[
         rel = path.relative_to(case_dir)
         if any(part in SKIP_DIR_NAMES for part in rel.parts[:-1]):
             continue
+        if len(rel.parts) > 1 and rel.parts[0] == PROCEDURE_DIR:
+            rel = Path(*rel.parts[1:])
         parsed = parse_name(path.stem)
         group = rel.parts[0] if len(rel.parts) > 1 else ""
         if parsed is None:

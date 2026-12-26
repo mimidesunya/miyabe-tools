@@ -167,3 +167,25 @@ def test_raster_job_converts_office(tmp_path: Path) -> None:
     doc = fitz.open(destination)
     assert doc.metadata["title"] == "試し" and len(doc[0].get_images()) == 1
     doc.close()
+
+
+def test_collect_items_treats_procedure_dir_as_case_root(tmp_path: Path) -> None:
+    """請求書・決定通知などを `手続き` に分けても、文書の名前・まとまり・並びは変わらない。"""
+    names = ("2025-01-05_請求書.pdf", "2025-01-10_決定通知_部分公開.pdf")
+    photos = ("2025-01-10_送付状_写真1.jpg", "2025-01-10_送付状_写真2.jpg")
+    results = []
+    for folder in ("", bp.PROCEDURE_DIR):
+        case = tmp_path / f"case{len(results)}"
+        (case / folder).mkdir(parents=True)
+        make_pdf(case / "2025-01-10_開示文書_本体.pdf")
+        for name in names:
+            make_pdf(case / folder / name)
+        for name in photos:
+            (case / folder / name).write_bytes(jpeg_bytes())
+        items, unsupported = bp.collect_items(case, kinds=tuple(bp.KIND_ORDER))
+        assert unsupported == []
+        assert all(source.is_file() for item in items for source in item["sources"])
+        results.append([(item["name"], item["group"], item["detail"], len(item["sources"])) for item in items])
+        assert [item["name"] for item in bp.collect_items(case)[0]] == ["2025-01-10_開示文書_本体"]
+    assert results[0] == results[1]
+    assert len(results[0]) == 4
