@@ -1120,6 +1120,24 @@ mark {
     min-width: 7em;
 }
 
+/* 4 列の表は、スマホで右端の列が隠れないよう詰める */
+@media (max-width: 640px) {
+    .nyusatsu-body td:first-child:nth-last-child(4) ~ td {
+        min-width: 0;
+    }
+
+    .nyusatsu-body td:first-child:nth-last-child(4) ~ td:last-child {
+        white-space: nowrap;
+    }
+
+    .nyusatsu-body th:first-child:nth-last-child(4),
+    .nyusatsu-body th:first-child:nth-last-child(4) ~ th,
+    .nyusatsu-body td:first-child:nth-last-child(4),
+    .nyusatsu-body td:first-child:nth-last-child(4) ~ td {
+        padding-inline: 6px;
+    }
+}
+
 .nyusatsu-page .notes-list li:last-child {
     border-bottom: 0;
 }
