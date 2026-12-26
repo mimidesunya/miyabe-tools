@@ -19,8 +19,11 @@ import json
 import os
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+from tools.document_crawl import file_lock
 
 from . import status as batch_status
 
@@ -40,6 +43,20 @@ DEFAULT_MAX_RETRY_SECONDS = 6 * 60 * 60
 
 def outbox_path(kind: str) -> Path:
     return batch_status.status_root() / f"{kind}_index_outbox.json"
+
+
+@contextmanager
+def _exclusive(kind: str) -> Iterator[None]:
+    """控えを読んで書き戻す間、ほかの worker を待たせる。
+
+    索引の worker 5 つと取得・掃き取りが同じ控えを書く。読んでから書くまでの間に
+    別の worker が書くと、その変更を消してしまう。2026-12-26 の本番で、大玉村と
+    中土佐町の索引が 0.02 秒違いで終わり、中土佐町を消した結果が大玉村の書き戻しで
+    戻っていた（済んだのに積み直す）。同じ形で、控えたばかりの自治体が消えることもある。
+    """
+    path = outbox_path(kind)
+    with file_lock(path.parent, path.stem):
+        yield
 
 
 def _read(kind: str) -> dict[str, dict[str, Any]]:
@@ -112,49 +129,52 @@ def record_pending(kind: str, slug: str, *, task_id: str = "", error: str = "") 
     slug = str(slug).strip()
     if slug == "":
         return
-    entries = _read(kind)
-    entry = entries.get(slug) or {}
-    now = time.time()
-    entry.setdefault("first_requested_at", now)
-    entry["requested_at"] = now
-    entry["task_id"] = str(task_id or entry.get("task_id") or "")
-    entry.setdefault("attempts", 0)
-    if error:
-        # 投入そのものに失敗した分は、1 回試して駄目だったものとして数える。
-        entry["attempts"] = int(entry.get("attempts") or 0) + 1
-        entry["last_attempt_at"] = now
-        entry["last_error"] = str(error)
-    else:
-        # 積めた。実行が始まるまでは、ここから数えた待ち時間で見る。
-        entry["enqueues"] = int(entry.get("enqueues") or 0) + 1
-        entry["last_enqueued_at"] = now
-    entries[slug] = entry
-    _write(kind, entries)
+    with _exclusive(kind):
+        entries = _read(kind)
+        entry = entries.get(slug) or {}
+        now = time.time()
+        entry.setdefault("first_requested_at", now)
+        entry["requested_at"] = now
+        entry["task_id"] = str(task_id or entry.get("task_id") or "")
+        entry.setdefault("attempts", 0)
+        if error:
+            # 投入そのものに失敗した分は、1 回試して駄目だったものとして数える。
+            entry["attempts"] = int(entry.get("attempts") or 0) + 1
+            entry["last_attempt_at"] = now
+            entry["last_error"] = str(error)
+        else:
+            # 積めた。実行が始まるまでは、ここから数えた待ち時間で見る。
+            entry["enqueues"] = int(entry.get("enqueues") or 0) + 1
+            entry["last_enqueued_at"] = now
+        entries[slug] = entry
+        _write(kind, entries)
 
 
 def mark_done(kind: str, slug: str) -> None:
     """索引が成功したときだけ消す。"""
     slug = str(slug).strip()
-    entries = _read(kind)
-    if entries.pop(slug, None) is None:
-        return
-    _write(kind, entries)
+    with _exclusive(kind):
+        entries = _read(kind)
+        if entries.pop(slug, None) is None:
+            return
+        _write(kind, entries)
 
 
 def mark_failed(kind: str, slug: str, error: str) -> None:
     slug = str(slug).strip()
     if slug == "":
         return
-    entries = _read(kind)
-    entry = entries.get(slug) or {}
-    now = time.time()
-    entry.setdefault("first_requested_at", now)
-    entry.setdefault("requested_at", now)
-    entry["attempts"] = int(entry.get("attempts") or 0) + 1
-    entry["last_attempt_at"] = now
-    entry["last_error"] = str(error)[:2000]
-    entries[slug] = entry
-    _write(kind, entries)
+    with _exclusive(kind):
+        entries = _read(kind)
+        entry = entries.get(slug) or {}
+        now = time.time()
+        entry.setdefault("first_requested_at", now)
+        entry.setdefault("requested_at", now)
+        entry["attempts"] = int(entry.get("attempts") or 0) + 1
+        entry["last_attempt_at"] = now
+        entry["last_error"] = str(error)[:2000]
+        entries[slug] = entry
+        _write(kind, entries)
 
 
 def mark_enqueued(kind: str, slug: str) -> None:
@@ -167,14 +187,15 @@ def mark_enqueued(kind: str, slug: str) -> None:
     slug = str(slug).strip()
     if slug == "":
         return
-    entries = _read(kind)
-    entry = entries.get(slug)
-    if entry is None:
-        return
-    entry["enqueues"] = int(entry.get("enqueues") or 0) + 1
-    entry["last_enqueued_at"] = time.time()
-    entries[slug] = entry
-    _write(kind, entries)
+    with _exclusive(kind):
+        entries = _read(kind)
+        entry = entries.get(slug)
+        if entry is None:
+            return
+        entry["enqueues"] = int(entry.get("enqueues") or 0) + 1
+        entry["last_enqueued_at"] = time.time()
+        entries[slug] = entry
+        _write(kind, entries)
 
 
 

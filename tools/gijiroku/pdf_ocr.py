@@ -15,7 +15,8 @@ CPU を好きなだけ使える条件で 1.3〜1.5 倍の速さ・CPU の使用�
 索引 worker の条件では 5.5 倍（10 頁 118 秒→21 秒）。読んだ文字は CPU と同じ
 （2026-12-19 実測）。1 本で GPU のメモリを 3.3GB 使い、8GB に 3 本並べると落ちたので、
 容器をまたいで同時に GPU を使うのは `MIYABE_NDLOCR_GPU_SLOTS` 本（既定 2）までにする。
-空きが無いときと GPU で落ちたときは CPU で読む。
+空きが無いときは、CPU で読むのにかかる時間だけ空きを待つ。それでも空かないときと、
+GPU で落ちたときは CPU で読む。
 
 **通常の巡回では動かさない。** 1 件あたり数十秒かかるので、取得の周期に
 混ぜると一巡が数日延びる。環境変数で明示的に有効にしたときだけ働く。
@@ -48,8 +49,15 @@ DEFAULT_TOOL_DIRS = (
     "/opt/ndlocr-lite",
     str(Path.home() / "ndlocr-lite"),
 )
-# 1 件に許す時間。100 ページで 70 秒ほど。長い会議録と壊れた PDF の両方を見込む。
+# 1 件に許す時間の下限。長い会議録と壊れた PDF の両方を見込む。
 DEFAULT_TIMEOUT_SECONDS = 1800
+# 1 件に許す時間は頁数に比例させる。索引 worker の CPU（1 つ）では 1 頁 12 秒ほどかかり、一律 30 分では
+# 150 頁ほどの会議録が必ず時間切れになった（2026-12-26 時点で 19 自治体・57 本が読めないまま打ち切り）。
+SECONDS_PER_PAGE = 30
+# GPU の空きを待つ長さ。1 頁を CPU で読むのにかかる秒数のあいだ待ち、長くても上限で CPU に回す。
+CPU_SECONDS_PER_PAGE = 12
+MAX_GPU_WAIT_SECONDS = 1800
+GPU_WAIT_POLL_SECONDS = 0.2
 # 新しい頁の出力がこれだけ出なければ、固まったと見て止める。ふつうは 1 頁 1 秒ほど（CPU でも 10 秒ほど）。
 # 本番の GPU では 1,100 本に 6 本ほどが、読める頁の途中で固まった（同じ頁を読み直すと 9 秒で読める）。
 # 気づかずに時間切れまで待つと、1 本で 30 分以上 GPU の枠をふさぐ。
@@ -63,7 +71,9 @@ MAX_ATTEMPTS = 2
 # 試した回数を数え直してもう一度読む（読めたものは読み直さない）。記録に無ければ 1。
 # 2: 固まった頁を早く止めて頁ごとに読み直す（2026-12-24）。それまでの失敗 47 件は
 #    すべて「時間切れ（1800秒）」で、2 回で打ち切られたまま残っていた。
-READER_GENERATION = 2
+# 3: 頁数に比例した時間を許し、GPU の空きを待つ（2026-12-26）。失敗 57 件は今度もすべて
+#    「時間切れ（1800秒）」で、GPU の枠がふさがっている間に CPU で読んだ長い会議録だった。
+READER_GENERATION = 3
 # 同時に GPU で読む本数。1 本 3.3GB で、8GB の RTX 2070 SUPER に 3 本並べると 1 本が落ちた。
 DEFAULT_GPU_SLOTS = 2
 JST = timezone(timedelta(hours=9))
@@ -121,12 +131,23 @@ def gpu_lock_directory() -> Path:
     return Path(configured) if configured else WORKSPACE_ROOT / "work" / "ocr-gpu"
 
 
+def timeout_for(pages: int) -> int:
+    """その頁数の PDF に許す時間（秒）。"""
+    return max(DEFAULT_TIMEOUT_SECONDS, int(pages) * SECONDS_PER_PAGE)
+
+
+def gpu_wait_for(pages: int) -> int:
+    """その頁数の PDF で、GPU の空きを待つ時間（秒）。"""
+    return min(MAX_GPU_WAIT_SECONDS, max(0, int(pages)) * CPU_SECONDS_PER_PAGE)
+
+
 @contextmanager
-def gpu_slot() -> Iterator[int | None]:
+def gpu_slot(wait_seconds: float = 0) -> Iterator[int | None]:
     """GPU の空きを 1 つ取る。取れたらその番号、取れなければ None（CPU で読む）。
 
     空きは `slot-<番号>.lock` の flock で数える。持ち主の処理が終わるか落ちれば、
-    OS が鍵を外すので、空きが減ったままにはならない。待たずに、空きが無ければ CPU へ回す。
+    OS が鍵を外すので、空きが減ったままにはならない。空きが無ければ `wait_seconds` だけ待つ。
+    待たずに CPU へ回すと、ほかの OCR が枠を使い続けている間、長い会議録はずっと CPU で読むことになる。
     """
     try:
         import fcntl
@@ -138,18 +159,26 @@ def gpu_slot() -> Iterator[int | None]:
     try:
         directory = gpu_lock_directory()
         directory.mkdir(parents=True, exist_ok=True)
-        for index in range(gpu_slots()):
-            try:
-                candidate = os.open(directory / f"slot-{index}.lock", os.O_RDWR | os.O_CREAT, 0o666)
-            except OSError:
-                continue
-            try:
-                fcntl.flock(candidate, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                os.close(candidate)
-                continue
-            descriptor, slot = candidate, index
-            break
+        deadline = time.monotonic() + max(0.0, float(wait_seconds))
+        while slot is None:
+            taken = False
+            for index in range(gpu_slots()):
+                try:
+                    candidate = os.open(directory / f"slot-{index}.lock", os.O_RDWR | os.O_CREAT, 0o666)
+                except OSError:
+                    continue
+                try:
+                    fcntl.flock(candidate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError:
+                    os.close(candidate)
+                    taken = True
+                    continue
+                descriptor, slot = candidate, index
+                break
+            # 使用中の枠が無い（枠が 0、印が開けない）なら、待っても空かない。
+            if slot is not None or not taken or time.monotonic() >= deadline:
+                break
+            time.sleep(GPU_WAIT_POLL_SECONDS)
     except OSError:
         slot = None
     try:
@@ -247,13 +276,14 @@ def join_ocr_pages(names: list[str], texts: list[str], page_count: int) -> str:
 def ocr_pdf_text(
     pdf_path: Path,
     *,
-    timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
+    timeout_seconds: int | None = None,
     max_pages: int = DEFAULT_MAX_PAGES,
     keep_pages: bool = False,
 ) -> tuple[str, str]:
     """PDF を OCR して本文を返す。返すのは (本文, 失敗理由)。
 
     成功したら理由は空文字。取れなかったときだけ理由が入る。
+    `timeout_seconds` を決めなければ、頁数に比例した時間まで待つ。
     `keep_pages` なら頁を改頁文字でつなぎ、文字の無い頁も空のまま残す（検索で「何頁か」を出すため）。
     """
     tool = tool_directory()
@@ -266,6 +296,8 @@ def ocr_pdf_text(
     pages = pdf_page_count(source)
     if max_pages > 0 and pages > max_pages:
         return "", f"ページ数が多すぎる（{pages}ページ）"
+    if timeout_seconds is None:
+        timeout_seconds = timeout_for(pages)
 
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory) / "out"
@@ -280,7 +312,7 @@ def ocr_pdf_text(
         status = ""
         reason = ""
         if ocr_device() == "cuda":
-            with gpu_slot() as slot:
+            with gpu_slot(gpu_wait_for(pages)) as slot:
                 # 固まるのは頁のせいではないので、もう 1 回だけ GPU で読む。
                 for _ in range(2 if slot is not None else 0):
                     clear_directory(output)

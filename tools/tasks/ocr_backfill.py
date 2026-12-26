@@ -14,6 +14,10 @@ OCR で本文になった会議は次から `skipped_existing` になるので�
 再取得していた無駄も同時に消える**。取れなかった分は試行回数で打ち切る
 （`tools/gijiroku/pdf_ocr.py`）。
 
+**掃き取りは 1 本ずつ。** 3 時間おきに始まるのに 1 自治体に 6 時間まで許すので、
+前の回が続いていることがある。二重に走ると、どちらも件数の多い順の先頭から選んで
+同じ自治体を読み、索引の worker を 2 つふさぐ（2026-12-26、美深町）。
+
     python tools/tasks/ocr_backfill.py --limit 3
     python tools/tasks/ocr_backfill.py --list
 """
@@ -23,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -32,15 +37,19 @@ sys.path.append(str(WORKSPACE_ROOT))
 sys.path.append(str(WORKSPACE_ROOT / "tools"))
 sys.path.append(str(WORKSPACE_ROOT / "tools" / "gijiroku"))
 
+import document_crawl  # noqa: E402
 import gijiroku_targets  # noqa: E402
 import pdf_ocr  # noqa: E402
 import second_sources  # noqa: E402
+from tools.tasks.runner import process_group_popen_kwargs, terminate_process_group  # noqa: E402
 
 WORK_ROOT = WORKSPACE_ROOT / "work" / "gijiroku"
 # 1 回の掃き取りで扱う自治体数。1 自治体に数十分かかることがある。
 DEFAULT_LIMIT = 2
 # 会議録スクレイパの入口。scrape_all_minutes と同じ対応表を使う。
 SCRAPER_TIMEOUT_SECONDS = 6 * 60 * 60
+# 掃き取りが続いている間の鍵（`work/gijiroku/.ocr-backfill.lock`）。
+LOCK_NAME = "ocr-backfill"
 
 
 def empty_pdf_count(work_dir: Path) -> int:
@@ -152,22 +161,30 @@ def run_one(slug: str, *, timeout_seconds: int = SCRAPER_TIMEOUT_SECONDS) -> dic
     command = child_command(target)
     environment = dict(os.environ, MIYABE_MINUTES_OCR="1")
     print(f"[INFO] OCR 付きで取り直します: {slug} [{target.get('system_type')}]", flush=True)
-    completed = subprocess.run(
+    with subprocess.Popen(
         command,
         cwd=str(WORKSPACE_ROOT),
         env=environment,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=timeout_seconds,
-    )
-    tail = [line for line in (completed.stdout or "").splitlines() if "OCR" in line]
+        **process_group_popen_kwargs(),
+    ) as process:
+        try:
+            output, _ = process.communicate(timeout=timeout_seconds)
+        finally:
+            # 時間切れや停止のとき、取得器が動かしている OCR も一緒に止める。残すと、誰も見ていない OCR が
+            # 枠を取らないまま GPU を使い続ける。
+            if process.poll() is None:
+                terminate_process_group(process)
+    tail = [line for line in (output or "").splitlines() if "OCR" in line]
     for line in tail[-5:]:
         print(f"    {line}", flush=True)
     return {
         "slug": slug,
-        "returncode": completed.returncode,
+        "returncode": process.returncode,
         "ocr_lines": len(tail),
     }
 
@@ -176,7 +193,14 @@ def run(limit: int = DEFAULT_LIMIT) -> dict:
     if pdf_ocr.tool_directory() is None:
         print("[WARN] NDLOCR-Lite が見つかりません。OCR の掃き取りは何もしません。", flush=True)
         return {"checked": 0, "reason": "NDLOCR-Lite が無い"}
+    with document_crawl.file_lock(WORK_ROOT, LOCK_NAME, wait=False) as held:
+        if not held:
+            print("[INFO] 前の OCR の掃き取りが続いています。今回は何もしません。", flush=True)
+            return {"checked": 0, "reason": "前の掃き取りが続いている"}
+        return sweep(limit)
 
+
+def sweep(limit: int) -> dict:
     targets = pending_targets()
     if not targets:
         print("[INFO] OCR 待ちの自治体はありません", flush=True)
@@ -214,6 +238,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
+    # 止められたら、動かしている取得器と OCR も止めてから終わる（`run_one` の後始末を通す）。
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     if args.list:
         rows = pending_targets()
         total = sum(count for _slug, count in rows)

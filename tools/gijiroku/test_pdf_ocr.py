@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import nullcontext
@@ -188,6 +189,66 @@ class DeviceTest(unittest.TestCase):
             with pdf_ocr.gpu_slot() as again:
                 self.assertEqual(again, 0)
         self.assertEqual((body, reason, devices), ("cpu で読んだ", "", ["cpu"]))
+
+    @unittest.skipIf(os.name == "nt", "flock は Linux（容器）でだけ使う")
+    def test_a_long_document_waits_for_a_slot(self) -> None:
+        # 枠を持っているほかの OCR が終われば、CPU へ回さずその枠で読む。
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_LOCK_DIR": str(self.locks), "MIYABE_NDLOCR_GPU_SLOTS": "1"}):
+            holder = pdf_ocr.gpu_slot()
+            self.assertEqual(holder.__enter__(), 0)
+            timer = threading.Timer(0.5, holder.__exit__, (None, None, None))
+            timer.start()
+            self.addCleanup(timer.join)
+            with pdf_ocr.gpu_slot(30) as slot:
+                self.assertEqual(slot, 0)
+
+    @unittest.skipIf(os.name == "nt", "flock は Linux（容器）でだけ使う")
+    def test_the_wait_ends(self) -> None:
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_LOCK_DIR": str(self.locks), "MIYABE_NDLOCR_GPU_SLOTS": "1"}):
+            with pdf_ocr.gpu_slot(), pdf_ocr.gpu_slot(0.3) as slot:
+                self.assertIsNone(slot)
+        # 枠が 0 なら、待っても空かないので待たない。
+        with mock.patch.dict(os.environ, {"MIYABE_NDLOCR_LOCK_DIR": str(self.locks), "MIYABE_NDLOCR_GPU_SLOTS": "0"}), \
+                mock.patch.object(pdf_ocr.time, "sleep", side_effect=AssertionError("待った")):
+            with pdf_ocr.gpu_slot(30) as slot:
+                self.assertIsNone(slot)
+
+
+class TimeoutTest(unittest.TestCase):
+    """頁の多い会議録は、一律 30 分では CPU で読み終わらない（美深町ほか 19 自治体・57 本）。"""
+
+    def test_the_time_grows_with_the_pages(self) -> None:
+        self.assertEqual(pdf_ocr.timeout_for(3), pdf_ocr.DEFAULT_TIMEOUT_SECONDS)
+        self.assertEqual(pdf_ocr.timeout_for(174), 174 * pdf_ocr.SECONDS_PER_PAGE)
+        # CPU で読み終わる時間より長い。
+        self.assertGreater(pdf_ocr.timeout_for(174), 174 * pdf_ocr.CPU_SECONDS_PER_PAGE)
+
+    def test_the_gpu_wait_grows_with_the_pages_up_to_a_limit(self) -> None:
+        self.assertEqual(pdf_ocr.gpu_wait_for(0), 0)
+        self.assertEqual(pdf_ocr.gpu_wait_for(10), 10 * pdf_ocr.CPU_SECONDS_PER_PAGE)
+        self.assertEqual(pdf_ocr.gpu_wait_for(1000), pdf_ocr.MAX_GPU_WAIT_SECONDS)
+
+    def allowed(self, **options) -> int:
+        seen: list[int] = []
+
+        def fake_run(tool, staged, output, *, device, timeout_seconds, pages):
+            seen.append(timeout_seconds)
+            (output / "input_00001.txt").write_text("本文", encoding="utf-8")
+            return "ok", ""
+
+        with tempfile.TemporaryDirectory() as directory:
+            pdf = Path(directory) / "a.pdf"
+            pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+            with mock.patch.object(pdf_ocr, "tool_directory", return_value=Path(directory)), \
+                    mock.patch.object(pdf_ocr, "pdf_page_count", return_value=174), \
+                    mock.patch.object(pdf_ocr, "run_ndlocr", side_effect=fake_run):
+                pdf_ocr.ocr_pdf_text(pdf, **options)
+        return seen[0]
+
+    def test_a_long_document_gets_the_longer_time(self) -> None:
+        self.assertEqual(self.allowed(), pdf_ocr.timeout_for(174))
+        # 呼ぶ側が決めたときは、それに従う。
+        self.assertEqual(self.allowed(timeout_seconds=99), 99)
 
 
 # 1 頁目だけ出して、そのあと動かなくなる ocr.py。

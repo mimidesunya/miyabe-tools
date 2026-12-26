@@ -668,14 +668,17 @@ def _run_index_update_task(task, kind: str, slug: str) -> None:
 # 同じ結果になる（2026-09-06 時点で 144 自治体・3,860 件）。OCR は 1 件に
 # 数十秒かかるので取得の周期には混ぜず、ここから少しずつ進める。
 # OCR で本文になった会議は次から既存扱いになり、毎周回の再取得も止まる。
+# 別のプロセスで走らせる。worker の中で読むと、配備しても再起動するまで古いコードのまま動く。
 @app.task(name="deploy.scraper_runtime.celery.tasks.sweep_pdf_ocr")
 def sweep_pdf_ocr(limit: int = 0) -> dict[str, object]:
-    from tools.tasks import ocr_backfill
-
+    command = _python_command() + ["tools/tasks/ocr_backfill.py"]
+    if int(limit or 0) > 0:
+        command += ["--limit", str(int(limit))]
     try:
-        return ocr_backfill.run(limit=int(limit or 0) or ocr_backfill.DEFAULT_LIMIT)
+        _run_command("minutes PDF OCR", command)
     except Exception as exc:
         return {"error": str(exc)}
+    return {"ok": True}
 
 
 # 会議録の置き場が 2 か所に分かれている自治体の、2 つ目の置き場を見る（`data/municipalities/assembly_minutes_second_sources.tsv`）。

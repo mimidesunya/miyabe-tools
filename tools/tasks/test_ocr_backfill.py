@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -116,6 +119,62 @@ class NotTargetTest(unittest.TestCase):
         with mock.patch.object(ocr_backfill, "run_second_source", return_value={"returncode": 0}) as runner:
             ocr_backfill.run(limit=1)
         self.assertEqual(runner.call_args.args[0], "10443-katashina-mura")
+
+    def test_only_one_sweep_runs_at_a_time(self) -> None:
+        # 前の回が続いている間に次の回が始まると、同じ自治体を先頭から選んで二重に読む（美深町）。
+        def run_one(slug: str) -> dict:
+            self.assertEqual(ocr_backfill.run(limit=1)["reason"], "前の掃き取りが続いている")
+            return {"slug": slug, "returncode": 0}
+
+        with mock.patch.object(ocr_backfill, "run_one", side_effect=run_one) as runner:
+            self.assertEqual(ocr_backfill.run(limit=1)["checked"], 1)
+            self.assertEqual(runner.call_count, 1)
+            # 終われば、次の回は走る。
+            self.assertEqual(ocr_backfill.run(limit=1)["checked"], 1)
+
+
+# 子を 1 つ立てて、その番号を書いてから止まり続ける取得器。
+FAKE_SCRAPER = """
+import pathlib, subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+pathlib.Path(sys.argv[1]).write_text(str(child.pid))
+print("[INFO] OCR で本文にしました", flush=True)
+time.sleep(float(sys.argv[2]))
+child.kill()
+"""
+
+
+class RunOneTest(unittest.TestCase):
+    def run_one(self, directory: str, seconds: float, timeout: float) -> dict:
+        script = Path(directory) / "scraper.py"
+        script.write_text(FAKE_SCRAPER, encoding="utf-8")
+        self.pid_file = Path(directory) / "pid"
+        command = [sys.executable, str(script), str(self.pid_file), str(seconds)]
+        with mock.patch.object(ocr_backfill.gijiroku_targets, "load_gijiroku_target", return_value={}), \
+                mock.patch.object(ocr_backfill, "child_command", return_value=command):
+            return ocr_backfill.run_one("01469-bifuka-cho", timeout_seconds=timeout)
+
+    def test_the_result_carries_the_ocr_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_one(directory, 0, 60)
+        self.assertEqual((result["returncode"], result["ocr_lines"]), (0, 1))
+
+    @unittest.skipIf(os.name == "nt", "プロセスのまとめ停止は Linux（容器）でだけ使う")
+    def test_a_timeout_also_stops_the_ocr_it_started(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                self.run_one(directory, 60, 5)
+            pid = int(self.pid_file.read_text())
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+                state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+            except (ProcessLookupError, FileNotFoundError):
+                return
+            if state == "Z":  # 止まっていて、親が片付けるのを待つだけ。
+                return
+            time.sleep(0.1)
+        self.fail("取得器が動かしていた OCR が残っている")
 
 
 if __name__ == "__main__":

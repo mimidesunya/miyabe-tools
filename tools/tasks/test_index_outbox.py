@@ -13,7 +13,9 @@ import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -135,6 +137,25 @@ class IndexOutboxTest(unittest.TestCase):
         self.assertEqual(index_outbox.pending_count("reiki"), 0)
         index_outbox.record_pending("reiki", "01209-yubari-shi")
         self.assertEqual(index_outbox.pending_count("reiki"), 1)
+
+    def test_two_workers_finishing_together_do_not_undo_each_other(self) -> None:
+        # 大玉村と中土佐町の索引が 0.02 秒違いで終わり、片方の「済み」が消えた（2026-12-26 の本番）。
+        slugs = [f"{number:05d}-mura" for number in range(12)]
+        for slug in slugs:
+            index_outbox.record_pending("minutes", slug)
+        read = index_outbox._read
+
+        def slow_read(kind: str) -> dict:
+            entries = read(kind)
+            time.sleep(0.01)
+            return entries
+
+        with mock.patch.object(index_outbox, "_read", side_effect=slow_read), ThreadPoolExecutor(6) as pool:
+            done = [pool.submit(index_outbox.mark_done, "minutes", slug) for slug in slugs]
+            added = [pool.submit(index_outbox.record_pending, "minutes", f"new-{number}") for number in range(6)]
+            for future in done + added:
+                future.result()
+        self.assertEqual(sorted(index_outbox.all_entries("minutes")), [f"new-{number}" for number in range(6)])
 
     def test_minutes_and_reiki_are_separate(self) -> None:
         index_outbox.record_pending("minutes", "same-slug")
