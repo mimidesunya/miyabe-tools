@@ -32,7 +32,7 @@ function qr_login_open(?string $path = null): PDO
     $path ??= qr_login_db_path();
     $dir = dirname($path);
     if (!is_dir($dir) && !@mkdir($dir, 02770, true) && !is_dir($dir)) {
-        throw new RuntimeException('ログインの置き場所を作れません');
+        throw new RuntimeException('ログイン情報の保存先を作成できません');
     }
     $pdo = new PDO('sqlite:' . $path, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -89,7 +89,7 @@ function qr_login_device(string $userAgent): string
         default => '',
     };
     $parts = array_values(array_filter([$os, $browser], static fn(string $v): bool => $v !== ''));
-    return $parts === [] ? '種類の分からない機器' : implode('・', $parts);
+    return $parts === [] ? '不明な端末' : implode('・', $parts);
 }
 
 /** 新しい番号を作る。作れないとき（作られすぎ）は null。 */

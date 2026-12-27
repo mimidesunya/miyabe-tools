@@ -82,7 +82,7 @@ function gyosei_api_tag(array $query, array $tags): ?string
 {
     $tag = gyosei_api_param($query, 'tag');
     if ($tag !== null && !isset($tags[$tag])) {
-        throw new GyoseiApiError(400, 'invalid_request', 'tag は次のどれかです: ' . implode('・', array_keys($tags)) . '。');
+        throw new GyoseiApiError(400, 'invalid_request', 'tag は次のいずれかを指定してください: ' . implode('・', array_keys($tags)) . '。');
     }
     return $tag;
 }
@@ -191,7 +191,7 @@ function gyosei_cases_api(array $query): array
     $route = gyosei_api_param($query, 'route');
     $q = gyosei_api_param($query, 'q');
     if ($q !== null && mb_strlen($q) > 100) {
-        throw new GyoseiApiError(400, 'invalid_request', 'q は 100 字までです。');
+        throw new GyoseiApiError(400, 'invalid_request', 'q は 100 文字以内で指定してください。');
     }
     $page = gyosei_api_int($query, 'page', 1, 1, 1000);
     $perPage = gyosei_api_int($query, 'per_page', 30, 1, GYOSEI_API_MAX_PER_PAGE);
@@ -272,11 +272,11 @@ function gyosei_document_api(array $query): array
 {
     $caseId = gyosei_api_param($query, 'case');
     $docId = gyosei_api_param($query, 'doc');
-    // 検索の結果の id（gyosei:<案件>:<番号>）もそのまま受ける。
+    // 検索結果の id（gyosei:<案件>:<番号>）もそのまま受ける。
     $id = gyosei_api_param($query, 'id');
     if ($id !== null) {
         if ($caseId !== null || preg_match('/^gyosei:([a-z0-9][a-z0-9-]*)(?::([0-9]{2,3}))?$/', $id, $m) !== 1) {
-            throw new GyoseiApiError(400, 'invalid_request', 'id は検索の結果の id（gyosei:<案件>:<番号>）です。case と一緒には使えません。');
+            throw new GyoseiApiError(400, 'invalid_request', 'id は検索結果の id（gyosei:<案件>:<番号>）です。case と一緒には使えません。');
         }
         $caseId = $m[1];
         $docId = $docId ?? (($m[2] ?? '') !== '' ? $m[2] : null);
@@ -286,7 +286,7 @@ function gyosei_document_api(array $query): array
     }
     $case = gyosei_case($caseId);
     if ($case === null) {
-        throw new GyoseiApiError(404, 'not_found', 'その案件はありません。');
+        throw new GyoseiApiError(404, 'not_found', '該当する案件がありません。');
     }
     $tags = gyosei_tags();
     $documents = [];
@@ -337,7 +337,7 @@ function gyosei_document_api(array $query): array
     }
     $document = gyosei_document($case, $docId);
     if ($document === null) {
-        throw new GyoseiApiError(404, 'not_found', 'その文書はありません。doc は案件の document_list の doc（01 など）です。');
+        throw new GyoseiApiError(404, 'not_found', '該当する文書がありません。doc は案件の document_list の doc（01 など）です。');
     }
     $text = gyosei_document_text($case, $document);
     $pages = $text['pages'];

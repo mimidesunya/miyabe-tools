@@ -568,7 +568,7 @@
                 <strong>${escapeHtml(card?.name || '')}</strong>
                 <span>${escapeHtml(card?.prefecture_label || '')}</span>
                 <div class="popup-services">${service}</div>
-                <div class="popup-count">${escapeHtml(ready ? '検索できる' : '準備中')}</div>
+                <div class="popup-count">${escapeHtml(ready ? '検索可能' : '準備中')}</div>
                 ${coordinateNote}
             </div>
         `.trim();
@@ -609,12 +609,12 @@
 
     function renderCoverageGap(f) {
         const rows = [
-            ['公開場所が分からない', f.unresolved, '公開しているかどうか分からないものも含みます'],
-            ['未対応の形式', f.notImplemented, '公開場所は分かっていますが、そのサイトの形式から集める仕組みがまだありません'],
-            ['取り込み待ち', f.pending, 'まだ集めていないか、集めた分がまだ検索に出ていません'],
-            ['エラー', f.error, '集める途中でエラーになっています'],
-            ['集められない', f.unavailable, '元のサイトが本文を公開していません（録画映像だけなど）。待っても集められません'],
-            ['集めない方針', f.blocked, '見るのにログインが必要なので、集める対象から外しています'],
+            ['公開場所が不明', f.unresolved, '公開の有無が不明な自治体を含みます'],
+            ['未対応の形式', f.notImplemented, '公開場所は特定済みですが、サイトの形式に対応していません'],
+            ['取り込み待ち', f.pending, '未収集、または収集済みで検索に未反映です'],
+            ['エラー', f.error, '収集中にエラーが発生しています'],
+            ['収集不可', f.unavailable, '公開元が本文を公開していないため、収集できません（録画映像のみなど）'],
+            ['収集対象外', f.blocked, '閲覧にログインが必要なため、収集の対象外としています'],
         ].filter((row) => Number(row[1]) > 0);
         if (rows.length === 0) return '';
         return `<dl class="cov-gap">${rows.map(([label, count, hint]) => `
@@ -631,7 +631,7 @@
         if (feats.length === 0) return;
         const count = (value) => Number(value || 0).toLocaleString('ja-JP');
         const parts = feats.map((f) => `${escapeHtml(f.label)} <strong>${escapeHtml(count(f.searchable))}</strong> 自治体`);
-        coverageLine.innerHTML = `いま検索できるのは、${parts.join('、')}です（全国 ${escapeHtml(count(feats[0].master))} 自治体のうち）。`
+        coverageLine.innerHTML = `全国 ${escapeHtml(count(feats[0].master))} 自治体のうち、${parts.join('、')}を検索できます。`
             + '<a href="/status/">収集状況を見る</a>';
     }
 
@@ -649,9 +649,9 @@
             <section class="cov-feat" data-doc="${f.key === 'reiki' ? 'reiki' : 'minutes'}">
                 <h3>${escapeHtml(f.label)}</h3>
                 <ol class="cov-flow">
-                    <li><span>公開場所が分かった</span><b>${escapeHtml(String(f.resolved))}</b></li>
-                    <li><span>集める対象</span><b>${escapeHtml(String(f.target))}</b></li>
-                    <li class="is-goal"><span>検索できる</span><b>${escapeHtml(String(f.searchable))}</b></li>
+                    <li><span>公開場所を特定</span><b>${escapeHtml(String(f.resolved))}</b></li>
+                    <li><span>収集対象</span><b>${escapeHtml(String(f.target))}</b></li>
+                    <li class="is-goal"><span>検索可能</span><b>${escapeHtml(String(f.searchable))}</b></li>
                 </ol>
                 ${renderCoverageGap(f)}
             </section>`).join('');
@@ -660,26 +660,26 @@
 
     // 状態名だけでは何が起きているか読み取れないので、説明をその場で出す。
     const stateDescriptions = {
-        ready: '集めてあり、検索できます。',
-        complete: '元のサイトの一覧を最後までたどり、見つかった記録をすべて集めました。',
-        index_pending: '集めましたが、まだ全部は検索に出ていません。',
-        body_not_published: '元のサイトが本文を公開していないので、検索できる本文がありません。待っても検索できるようにはなりません。',
-        not_found: '元のサイトは最後までたどれましたが、会議録が見つかりませんでした。このサイトの形式にはまだ対応していません。',
-        coverage_unknown: '検索できます。元のサイトにある分を全部集めたかどうかは、まだ分かりません。',
-        partial_planned: '集めた分は検索できます。残りはこれから集めます。',
-        partial_error: '集める途中でエラーになりました。集められた分だけ検索できます。',
-        partial_recent_only: '元のサイトが最近の分しか公開していないので、それより前の分は集められていません。',
-        update_error: '前回までに集めた分は検索できます。新しい分がないかを確かめる途中でエラーになりました。',
-        search_pending: '集めてありますが、まだ検索に出ていません。',
-        publish_pending: '集めてありますが、まだ公開していないか、検索に出ていません。',
-        index_ahead_of_verified: '検索できる件数が、集めた記録の件数より多くなっています。食い違いの理由を調べています。',
-        unacquired: '公開場所と集め方は分かっていますが、まだ集めていません。',
-        runtime_error: '集めに行きましたが、エラーで止まりました。',
-        warning: '集め終えましたが、警告が出ています。',
-        unsupported: '公開場所は分かっていますが、そのサイトの形式にはまだ対応していません。',
-        source_unresolved: 'どこで公開しているか、まだ分かっていません。',
-        excluded: '方針として、自動では集めていません。',
-        review_required: '自動で集めてよいかを確かめています。',
+        ready: '収集済みで、検索できます。',
+        complete: '公開元の一覧にある記録をすべて収集しました。',
+        index_pending: '収集済みですが、一部はまだ検索に反映されていません。',
+        body_not_published: '公開元が本文を公開していないため、検索できません。',
+        not_found: '公開元のサイトを確認しましたが、会議録が見つかりませんでした。サイトの形式に対応していない可能性があります。',
+        coverage_unknown: '検索できます。公開元の全件を収集できているかどうかは未確認です。',
+        partial_planned: '収集済みの分は検索できます。残りは順次収集します。',
+        partial_error: '収集中にエラーが発生しました。収集済みの分は検索できます。',
+        partial_recent_only: '公開元が最近の分しか公開していないため、それ以前の分は収集できていません。',
+        update_error: '前回までの収集分は検索できます。更新の確認中にエラーが発生しました。',
+        search_pending: '収集済みですが、まだ検索に反映されていません。',
+        publish_pending: '収集済みですが、未公開または検索に未反映です。',
+        index_ahead_of_verified: '検索できる件数が収集済みの件数を上回っています。原因を調査中です。',
+        unacquired: '公開場所と収集方法は確認済みで、これから収集します。',
+        runtime_error: 'エラーのため収集が停止しました。',
+        warning: '収集は完了しましたが、警告があります。',
+        unsupported: '公開場所は特定済みですが、サイトの形式に対応していません。',
+        source_unresolved: '公開場所が特定できていません。',
+        excluded: '運用方針により、自動収集の対象外としています。',
+        review_required: '自動収集の可否を確認しています。',
     };
 
     function featureTooltip(key, feature) {
@@ -696,7 +696,7 @@
     function renderFeatureDot(key, card) {
         const feature = featureByKey(card, key);
         if (!feature) {
-            const missing = `${featureMeta[key].label}: この自治体では扱っていません`;
+            const missing = `${featureMeta[key].label}: この自治体では対象外です`;
             return `<span class="service-dot service-dot-empty" title="${escapeHtml(missing)}" aria-label="${escapeHtml(missing)}">${escapeHtml(featureMeta[key].shortLabel)}</span>`;
         }
         const availabilityState = featureAvailabilityState(feature).replace(/[^a-z_]/g, '');
@@ -710,7 +710,7 @@
             detailPanel.innerHTML = `
                 <div class="detail-empty">
                     <h3>自治体を選んでください</h3>
-                    <p>地図の点か、下の一覧の名前を押すと、ここに出ます。</p>
+                    <p>地図のマーカーか下の一覧から自治体を選択すると、ここに詳細が表示されます。</p>
                 </div>
             `.trim();
             return;
@@ -759,8 +759,8 @@
                     <span class="status ${escapeHtml(feature?.status_class || '')}" title="${escapeHtml(featureTooltip(key, feature))}">${escapeHtml(feature?.status_label || '')}</span>
                     ${action}
                 </div>
-                ${systemType !== '' ? `<p class="feature-system-type">元のサイトの形式: ${escapeHtml(systemType)}</p>` : ''}
-                ${hasSearchableMinutes ? `<p class="feature-search-coverage" title="公開検索で実際に検索できる最古〜最新の会議日です。日付を抽出できない資料は範囲に含まれません。"><strong>検索できる会議日</strong><span>${coverage ? escapeHtml(searchCoverageText(coverage)) : '日付情報がないため範囲を表示できません'}</span></p>` : ''}
+                ${systemType !== '' ? `<p class="feature-system-type">公開元の形式: ${escapeHtml(systemType)}</p>` : ''}
+                ${hasSearchableMinutes ? `<p class="feature-search-coverage" title="検索できる会議録の最も古い日付と最も新しい日付です。日付を取得できない資料は含みません。"><strong>検索できる会議日</strong><span>${coverage ? escapeHtml(searchCoverageText(coverage)) : '日付情報がないため表示できません'}</span></p>` : ''}
                 ${acquisitionDetail !== '' && !detail.includes(acquisitionDetail) ? `<p class="feature-acquisition-detail">${escapeHtml(acquisitionDetail)}</p>` : ''}
                 ${detail !== '' ? `<p>${escapeHtml(detail).replace(/\n/g, '<br>')}</p>` : ''}
             </div>
@@ -815,7 +815,7 @@
                         ${renderFeatureDot('gijiroku', card)}
                         ${renderFeatureDot('reiki', card)}
                     </span>
-                    ${hasSearchableMinutes ? `<span class="municipality-row-range${coverage ? '' : ' is-unknown'}" title="公開検索で実際に検索できる最古〜最新の会議日です。日付を抽出できない資料は範囲に含まれません。">会議日 ${coverage ? escapeHtml(searchCoverageText(coverage, { includeCount: false, compact: true })) : '日付情報なし'}</span>` : ''}
+                    ${hasSearchableMinutes ? `<span class="municipality-row-range${coverage ? '' : ' is-unknown'}" title="検索できる会議録の最も古い日付と最も新しい日付です。日付を取得できない資料は含みません。">会議日 ${coverage ? escapeHtml(searchCoverageText(coverage, { includeCount: false, compact: true })) : '日付情報なし'}</span>` : ''}
                 </button>
             </div>
         `.trim();
@@ -833,7 +833,7 @@
                         return `<span title="${escapeHtml(featureTooltip(featureKey, feature))}">${escapeHtml(feature?.label || '')}: <strong>${escapeHtml(feature?.status_label || '')}</strong></span>`;
                     }).join('')}
                 </div>
-                ${hasSearchableMinutes ? `<p title="公開検索で実際に検索できる最古〜最新の会議日です。日付を抽出できない資料は範囲に含まれません。"><strong>検索できる会議日</strong>${coverage ? escapeHtml(searchCoverageText(coverage)) : '日付情報がないため範囲を表示できません'}</p>` : ''}
+                ${hasSearchableMinutes ? `<p title="検索できる会議録の最も古い日付と最も新しい日付です。日付を取得できない資料は含みません。"><strong>検索できる会議日</strong>${coverage ? escapeHtml(searchCoverageText(coverage)) : '日付情報がないため表示できません'}</p>` : ''}
                 ${features
                     .filter((feature) => String(feature?.acquisition_detail || '').trim() !== '')
                     .map((feature) => `<p class="municipality-inline-note">${escapeHtml(feature?.label || '')}: ${escapeHtml(String(feature.acquisition_detail).trim())}</p>`)
@@ -891,11 +891,11 @@
         const matches = townMatches(text);
         townSuggest.hidden = false;
         if (matches.length === 0) {
-            townSuggest.innerHTML = '<p>その名前の自治体が見つかりません。市区町村の名前を入れてください（例：川崎市）。</p>';
+            townSuggest.innerHTML = '<p>該当する自治体がありません。市区町村名を入力してください（例：川崎市）。</p>';
             return;
         }
         const more = matches.length > TOWN_SUGGEST_LIMIT
-            ? `<p>ほかに ${matches.length - TOWN_SUGGEST_LIMIT} 件あります。名前を続けて入れると絞れます。</p>`
+            ? `<p>ほかに ${matches.length - TOWN_SUGGEST_LIMIT} 件あります。続けて入力すると絞り込めます。</p>`
             : '';
         townSuggest.innerHTML = matches.slice(0, TOWN_SUGGEST_LIMIT).map((card) => `
             <button type="button" data-town-slug="${escapeHtml(card.slug || '')}">${escapeHtml(card.name || '')}<span>${escapeHtml(card.prefecture_label || '')}</span></button>
@@ -922,22 +922,22 @@
         const reiki = featureByKey(card, 'reiki');
         const coverage = featureSearchCoverage(card);
         const minutesAbout = coverage
-            ? `議会での発言を新しい順に読めます（${searchCoverageText(coverage, { includeCount: false, compact: true })}）`
-            : '議会での発言を新しい順に読めます';
+            ? `議会での発言を新しい順に表示します（${searchCoverageText(coverage, { includeCount: false, compact: true })}）`
+            : '議会での発言を新しい順に表示します';
         const links = [
             townLink('minutes', '議会の発言（会議録）を見る', minutesAbout, query('minutes'),
-                featureReady(card, 'gijiroku'), minutes ? `いまは検索できません（${minutes.status_label || '準備中'}）` : 'この自治体の会議録はまだ集めていません'),
-            townLink('reiki', '条例・規則（例規集）を見る', '条例・規則・要綱を探せます', query('reiki'),
-                featureReady(card, 'reiki'), reiki ? `いまは検索できません（${reiki.status_label || '準備中'}）` : 'この自治体の例規集はまだ集めていません'),
-            townLink('hyoka', '事業の評価（事務事業評価）を見る', '事業ごとの費用や今後の方向を探せます', query('hyoka'),
-                hyokaSlugs.has(slug), 'この自治体の事務事業評価はまだ集めていません'),
+                featureReady(card, 'gijiroku'), minutes ? `現在は検索できません（${minutes.status_label || '準備中'}）` : 'この自治体の会議録は未収集です'),
+            townLink('reiki', '条例・規則（例規集）を見る', '条例・規則・要綱を検索できます', query('reiki'),
+                featureReady(card, 'reiki'), reiki ? `現在は検索できません（${reiki.status_label || '準備中'}）` : 'この自治体の例規集は未収集です'),
+            townLink('hyoka', '事業の評価（事務事業評価）を見る', '事業ごとの費用や今後の方向性を検索できます', query('hyoka'),
+                hyokaSlugs.has(slug), 'この自治体の事務事業評価は未収集です'),
         ];
         townResult.hidden = false;
         townResult.innerHTML = `
             <h3>${escapeHtml(card.name || '')}<span>${escapeHtml(card.prefecture_label || '')}</span></h3>
             <div class="town-links">${links.join('')}</div>
             <div class="town-result-foot">
-                <button type="button" data-town-map="${escapeHtml(slug)}">地図で場所と収集状況を見る</button>
+                <button type="button" data-town-map="${escapeHtml(slug)}">地図で位置と収集状況を見る</button>
             </div>
         `.trim();
     }
@@ -990,7 +990,7 @@
             const f = (key === 'gijiroku' || key === 'reiki') ? funnelFor(key) : null;
             if (!f) return `<span>${escapeHtml(item.text || '')}</span>`;
             const icon = f.icon ? `${f.icon} ` : '';
-            return `<span>${escapeHtml(`${icon}${f.label}: 検索できる ${f.searchable} / 集める対象 ${f.target}`)}</span>`;
+            return `<span>${escapeHtml(`${icon}${f.label}: 検索可能 ${f.searchable} / 収集対象 ${f.target}`)}</span>`;
         }).join('');
     }
 

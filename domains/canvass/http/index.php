@@ -48,7 +48,7 @@ $query = '?p=' . rawurlencode($project);
     <button type="button" id="menu-toggle" aria-label="メニュー" aria-expanded="false" aria-controls="menu"><span aria-hidden="true">☰</span><span class="lbl">メニュー</span></button>
 </header>
 <nav id="menu" class="menu" hidden>
-    <a href="/canvass/">名簿を選ぶ</a>
+    <a href="/canvass/">名簿の一覧</a>
     <?php if ($config['canManage']): ?><a href="/canvass/admin.php<?php echo $h($query); ?>">名簿の管理</a><?php endif; ?>
     <button type="button" id="help-open">使い方</button>
     <fieldset id="source-box" hidden>

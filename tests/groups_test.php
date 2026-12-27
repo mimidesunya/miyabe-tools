@@ -111,7 +111,7 @@ $r = groups_accept_invite($pdo, $leaderInvite['token'], $l2, $t + 10);
 check('なし → 管理者（数える）', $r['outcome'] === 'join' && state($pdo, $g, $l2) === 'leader'
     && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 1 && events_of($pdo, $g, 'joined') === 1);
 check('3.2 使える → 使い切った', groups_invite_state(invite_row($pdo, $leaderInvite['id']), $t + 10) === 'used_up');
-check('使い切ったリンクでは新しく入れない', denied(fn() => groups_accept_invite($pdo, $leaderInvite['token'], $x, $t + 20), '決まった人数'));
+check('使い切ったリンクでは新しく入れない', denied(fn() => groups_accept_invite($pdo, $leaderInvite['token'], $x, $t + 20), '利用人数の上限'));
 check('使い切ったリンクを入った本人が開く → すでに入っている（数えない）', groups_accept_invite($pdo, $leaderInvite['token'], $l2, $t + 20)['outcome'] === 'already'
     && (int)invite_row($pdo, $leaderInvite['id'])['uses'] === 1);
 groups_leave($pdo, $g, $l2, $t + 30);
@@ -148,14 +148,14 @@ check('メンバーはリンクを作れない', denied(fn() => groups_create_in
 check('※1 最後の管理者はメンバーに下げられない（サイト管理者でも）', denied(fn() => groups_set_role($pdo, $g, $admin, $l1['id'], 'member', $t + 403), '最後の管理者'));
 check('※1 最後の管理者は外せない（サイト管理者でも）', denied(fn() => groups_remove_member($pdo, $g, $admin, $l1['id'], $t + 403), '最後の管理者'));
 check('※1 最後の管理者は抜けられない', denied(fn() => groups_leave($pdo, $g, $l1, $t + 403), '最後の管理者'));
-check('なしの人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $x['id'], 'leader', $t + 404), 'に入っていません'));
-check('なしの人は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $x['id'], $t + 404), 'に入っていません'));
+check('なしの人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $x['id'], 'leader', $t + 404), 'に参加していません'));
+check('なしの人は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $x['id'], $t + 404), 'に参加していません'));
 check('メンバー → 管理者（上げる）', groups_set_role($pdo, $g, $admin, $m1['id'], 'leader', $t + 405) === true && state($pdo, $g, $m1) === 'leader');
 
 // ---- 2.3 の 5: 作った人が管理者でなくなったリンク ----
 $l1Invite = groups_create_invite($pdo, $g, $l1, 'member', 168, 20, $t + 500);
 groups_set_role($pdo, $g, $m1, $l1['id'], 'member', $t + 510);
-check('作った人がメンバーに下がったら、そのリンクは使えない', denied(fn() => groups_check_invite($pdo, $l1Invite['token'], $m2, $t + 520), '作った人が管理者でなくなった'));
+check('作った人がメンバーに下がったら、そのリンクは使えない', denied(fn() => groups_check_invite($pdo, $l1Invite['token'], $m2, $t + 520), '作成者が管理者ではなくなった'));
 check('保存の状態は「使える」のまま（受けるときに判定）', groups_invite_state(invite_row($pdo, $l1Invite['id']), $t + 520) === 'active');
 groups_set_role($pdo, $g, $m1, $l1['id'], 'leader', $t + 530);
 check('管理者に戻れば、また使える', groups_check_invite($pdo, $l1Invite['token'], $m2, $t + 540)['outcome'] === 'join');
@@ -171,12 +171,12 @@ check('メンバー → 外された（行は残り、時刻が付く）', state
     && groups_member_row($pdo, (int)$g['id'], $m2['id'])['removed_at'] === gmdate('Y-m-d H:i:s', $t + 700) && events_of($pdo, $g, 'removed') === 1);
 check('外された人は役割の上では「なし」', groups_role($pdo, $g, $m2) === 'none' && !groups_can_use($g, groups_role($pdo, $g, $m2)));
 check('外された人はメンバーの一覧に出ない', !in_array($m2['id'], array_column(groups_members($pdo, (int)$g['id']), 'line_user_id'), true));
-check('外された × 外す前のリンク → ×', denied(fn() => groups_accept_invite($pdo, $oldInvite['token'], $m2, $t + 710), 'このリンクでは入れません'));
+check('外された × 外す前のリンク → ×', denied(fn() => groups_accept_invite($pdo, $oldInvite['token'], $m2, $t + 710), 'このリンクでは参加できません'));
 check('外された × 外す前のリンク（同じ秒に作ったもの）も ×', denied(function () use ($pdo, $g, $l1, $m2, $t): void {
     $same = groups_create_invite($pdo, $g, $l1, 'member', 168, 5, $t + 700);
     groups_accept_invite($pdo, $same['token'], $m2, $t + 720);
-}, 'このリンクでは入れません'));
-check('外された人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $m2['id'], 'leader', $t + 720), 'に入っていません'));
+}, 'このリンクでは参加できません'));
+check('外された人の役割は変えられない', denied(fn() => groups_set_role($pdo, $g, $l1, $m2['id'], 'leader', $t + 720), 'に参加していません'));
 $newInvite = groups_create_invite($pdo, $g, $l1, 'member', 168, 5, $t + 800);
 $r = groups_accept_invite($pdo, $newInvite['token'], $m2, $t + 810);
 check('外された × 外したあとのリンク → メンバー（時刻は消える）', $r['outcome'] === 'join' && $r['current'] === 'removed' && state($pdo, $g, $m2) === 'member'
@@ -189,7 +189,7 @@ groups_set_role($pdo, $g, $l1, $m2['id'], 'member', $t + 970);
 // ---- 3.1 自分で抜ける ----
 groups_leave($pdo, $g, $m2, $t + 1000);
 check('メンバー → なし（行を消す）', state($pdo, $g, $m2) === 'none' && groups_member_row($pdo, (int)$g['id'], $m2['id']) === null && events_of($pdo, $g, 'left') === 2);
-check('なしの人は抜けられない', denied(fn() => groups_leave($pdo, $g, $m2, $t + 1001), 'に入っていません'));
+check('なしの人は抜けられない', denied(fn() => groups_leave($pdo, $g, $m2, $t + 1001), 'に参加していません'));
 check('抜けた人は、使えるリンクならまた入れる（外されたのとは違う）', groups_accept_invite($pdo, $oldInvite['token'], $m2, $t + 1010)['outcome'] === 'join');
 groups_leave($pdo, $g, $m1, $t + 1020);
 check('管理者 → なし（管理者がほかにいる）', state($pdo, $g, $m1) === 'none' && groups_leader_count($pdo, (int)$g['id']) === 1);
@@ -201,7 +201,7 @@ check('3.2 使える → 期限切れ（期限ちょうどから）', groups_inv
 check('期限切れのリンクでは新しく入れない', denied(fn() => groups_accept_invite($pdo, $shortInvite['token'], $m3, $t + 2000 + 24 * 3600), '期限'));
 check('期限切れのリンクをメンバーが開く → すでに入っている', groups_accept_invite($pdo, $shortInvite['token'], $m2, $t + 2000 + 24 * 3600)['outcome'] === 'already');
 check('メンバーは取り消せない', denied(fn() => groups_revoke_invite($pdo, $g, $m2, $shortInvite['id'], $t + 2001), '管理者'));
-check('よそのグループのリンクは取り消せない', denied(fn() => groups_revoke_invite($pdo, $g, $l1, 999999, $t + 2001), '見つかりません'));
+check('よそのグループのリンクは取り消せない', denied(fn() => groups_revoke_invite($pdo, $g, $l1, 999999, $t + 2001), '該当するリンクがありません'));
 $check = groups_check_invite($pdo, $memberInvite['token'], $m3, $t + 2001);
 groups_revoke_invite($pdo, $g, $l1, $memberInvite['id'], $t + 2002);
 check('3.2 使える → 取り消した', groups_invite_state(invite_row($pdo, $memberInvite['id']), $t + 2002) === 'revoked' && events_of($pdo, $g, 'invite_revoked') === 1);
@@ -219,7 +219,7 @@ $a = groups_check_invite($pdo, $oneInvite['token'], $m3, $t + 4001);
 $b = groups_check_invite($pdo, $oneInvite['token'], $x, $t + 4001);
 groups_accept_invite($pdo, $oneInvite['token'], $m3, $t + 4002);
 check('1 人だけのリンクを 2 人が確かめても、入れるのは先の 1 人', $a['outcome'] === 'join' && $b['outcome'] === 'join'
-    && state($pdo, $g, $m3) === 'member' && denied(fn() => groups_accept_invite($pdo, $oneInvite['token'], $x, $t + 4003), '決まった人数')
+    && state($pdo, $g, $m3) === 'member' && denied(fn() => groups_accept_invite($pdo, $oneInvite['token'], $x, $t + 4003), '利用人数の上限')
     && state($pdo, $g, $x) === 'none');
 $pdo2 = groups_open();
 $race = groups_create_invite($pdo, $g, $l1, 'member', 24, 1, $t + 4100);
@@ -237,8 +237,8 @@ $pdo->exec('PRAGMA busy_timeout = 5000');
 check('ほかの接続が書いている間は、入る処理は待つ（割り込まない）', $blocked && state($pdo, $g, $x) === 'none' && (int)invite_row($pdo, $race['id'])['uses'] === 0);
 
 // ---- 鍵の形 ----
-check('形の違う鍵は ×', denied(fn() => groups_check_invite($pdo, 'abc', $x, $t), '使えません'));
-check('1 字違う鍵は ×', denied(fn() => groups_check_invite($pdo, substr($race['token'], 0, -1) . (substr($race['token'], -1) === 'A' ? 'B' : 'A'), $x, $t), '使えません'));
+check('形の違う鍵は ×', denied(fn() => groups_check_invite($pdo, 'abc', $x, $t), '無効です'));
+check('1 字違う鍵は ×', denied(fn() => groups_check_invite($pdo, substr($race['token'], 0, -1) . (substr($race['token'], -1) === 'A' ? 'B' : 'A'), $x, $t), '無効です'));
 check('ログインしていなければ入れない', denied(fn() => groups_accept_invite($pdo, $race['token'], [], $t + 4200), 'ログイン'));
 
 // ---- 3.5 道具を開けるか ----
@@ -274,12 +274,12 @@ check('運用中 → 閉じた（使えるリンクは全部取り消す）', $g
     && groups_invite_state(invite_row($pdo, $openInvite['id']), $t + 6002) === 'revoked');
 check('期限切れ・使い切りのリンクは取り消しにしない（そのまま）', groups_invite_state(invite_row($pdo, $oneInvite['id']), $t + 6002) === 'used_up');
 check('閉じたグループはメンバーの一覧から消える', groups_for_user($pdo, $m3) === []);
-check('閉じたグループのリンクでは入れない', denied(fn() => groups_accept_invite($pdo, $openInvite['token'], $m1, $t + 6003), '閉じて'));
-check('閉じたグループのリンクをメンバーが開いても、閉じていると出す', denied(fn() => groups_check_invite($pdo, $openInvite['token'], $m3, $t + 6003), '閉じて'));
-check('閉じたグループでは管理者もリンクを作れない', denied(fn() => groups_create_invite($pdo, $g, $l1, 'member', 24, 5, $t + 6003), '閉じて'));
-check('閉じたグループではサイト管理者もリンクを作れない', denied(fn() => groups_create_invite($pdo, $g, $admin, 'member', 24, 5, $t + 6003), '閉じて'));
-check('閉じたグループでは抜けられない', denied(fn() => groups_leave($pdo, $g, $m3, $t + 6003), '閉じて'));
-check('閉じたグループでは管理者は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $m3['id'], $t + 6003), '閉じて'));
+check('閉じたグループのリンクでは入れない', denied(fn() => groups_accept_invite($pdo, $openInvite['token'], $m1, $t + 6003), '閉鎖中'));
+check('閉じたグループのリンクをメンバーが開いても、閉じていると出す', denied(fn() => groups_check_invite($pdo, $openInvite['token'], $m3, $t + 6003), '閉鎖中'));
+check('閉じたグループでは管理者もリンクを作れない', denied(fn() => groups_create_invite($pdo, $g, $l1, 'member', 24, 5, $t + 6003), '閉鎖中'));
+check('閉じたグループではサイト管理者もリンクを作れない', denied(fn() => groups_create_invite($pdo, $g, $admin, 'member', 24, 5, $t + 6003), '閉鎖中'));
+check('閉じたグループでは抜けられない', denied(fn() => groups_leave($pdo, $g, $m3, $t + 6003), '閉鎖中'));
+check('閉じたグループでは管理者は外せない', denied(fn() => groups_remove_member($pdo, $g, $l1, $m3['id'], $t + 6003), '閉鎖中'));
 groups_close($pdo, $g, $admin, $t + 6004);
 check('閉じた → 閉じるはそのまま（記録しない）', events_of($pdo, $g, 'group_closed') === 1);
 groups_reopen($pdo, $g, $admin, $t + 6005);
@@ -373,7 +373,7 @@ check('中身を消せなければ、登録も消さない', denied(function () 
 }, 'ファイル') && groups_item_find($pdo, 'testtool', $sa) !== null && events_of($pdo, $gd, 'item_deleted') === 0);
 groups_item_delete($pdo, $gd, $d, $tool, $sa, true, $cleanup, $t + 8033);
 check('ある → （無い）（中身を消し、記録に残す）', $cleaned === [$sa] && groups_item_find($pdo, 'testtool', $sa) === null && events_of($pdo, $gd, 'item_deleted') === 1);
-check('消したデータをもう一度消す → 見つからない', denied(fn() => groups_item_delete($pdo, $gd, $d, $tool, $sa, true, $cleanup, $t + 8034), 'もう消されて'));
+check('消したデータをもう一度消す → 見つからない', denied(fn() => groups_item_delete($pdo, $gd, $d, $tool, $sa, true, $cleanup, $t + 8034), '削除済み'));
 groups_item_delete($pdo, $gd, $admin, $tool, $sb, true, $cleanup, $t + 8035);
 groups_item_delete($pdo, $gd, $d, $tool, $sc, true, $cleanup, $t + 8036);
 groups_item_delete($pdo, $gd, $d, ['key' => 'other', 'noun' => '掲示場', 'url' => '/o/', 'limit' => 1], groups_items($pdo, (int)$gd['id'], 'other')[0]['slug'], true, $cleanup, $t + 8037);
@@ -393,15 +393,15 @@ check('運用中 → （無い）（管理者。参加・リンク・記録も�
     && $countIn('members') === 0 && $countIn('invites') === 0 && $countIn('events') === 0);
 check('消したことは ID・作った人・消した人・時刻だけ残す（名前は残さない）', is_array($deletedRow) && $deletedRow['created_by'] === $d['id']
     && $deletedRow['deleted_by'] === $d['id'] && $deletedRow['deleted_at'] === gmdate('Y-m-d H:i:s', $t + 8042) && !in_array('消す会', $deletedRow, true));
-check('消したグループのリンクを開く → 使えません（グループが消された）', denied(fn() => groups_check_invite($pdo, $gdInvite['token'], $x, $t + 8043), 'グループが消されました'));
+check('消したグループのリンクを開く → 使えません（グループが消された）', denied(fn() => groups_check_invite($pdo, $gdInvite['token'], $x, $t + 8043), 'グループが削除されています'));
 check('消したグループにデータは作れない（同時に作ろうとしていた管理者）', denied(fn() => groups_item_create($pdo, $gd, $d, $tool, '遅れた名簿', true, $init, $t + 8044), '見つかりません'));
-check('消したグループをもう一度消す → 見つからない', denied(fn() => groups_delete($pdo, $gd, $d, true, $t + 8045), 'もう消されて'));
+check('消したグループをもう一度消す → 見つからない', denied(fn() => groups_delete($pdo, $gd, $d, true, $t + 8045), '削除済み'));
 check('消したグループは一覧から消える', groups_for_user($pdo, $dm) === [] && groups_for_user($pdo, $d) === []);
 $ge = groups_create($pdo, '閉じられる会', $d, true, $t + 8050);
 groups_close($pdo, $ge, $admin, $t + 8051);
 $ge = regroup($pdo, $ge);
-check('閉じたグループは管理者も消せない', denied(fn() => groups_delete($pdo, $ge, $d, true, $t + 8052), '閉じて'));
-check('閉じたグループにはデータを作れない（サイト管理者でも）', denied(fn() => groups_item_create($pdo, $ge, $admin, $tool, 'x', true, $init, $t + 8052), '閉じて'));
+check('閉じたグループは管理者も消せない', denied(fn() => groups_delete($pdo, $ge, $d, true, $t + 8052), '閉鎖中'));
+check('閉じたグループにはデータを作れない（サイト管理者でも）', denied(fn() => groups_item_create($pdo, $ge, $admin, $tool, 'x', true, $init, $t + 8052), '閉鎖中'));
 groups_delete($pdo, $ge, $admin, true, $t + 8053);
 check('閉じた → （無い）（サイト管理者）', groups_find($pdo, $ge['slug']) === null);
 $pdo3 = groups_open();

@@ -35,7 +35,7 @@ $seek = static function (array $item, float $offset, bool $playable) use ($h, $c
     $label = $label !== '' ? $label : gikai_live_format_position($start);
     if ($playable && $start >= $offset) {
         return '<button type="button" class="recording-seek" data-seek="' . $h(round($start, 3)) . '" title="録音の '
-            . $h(gikai_live_format_position($start)) . ' から聞く">' . $h($label) . '</button>';
+            . $h(gikai_live_format_position($start)) . ' から再生">' . $h($label) . '</button>';
     }
     return '<span class="recording-seek recording-seek-off">' . $h($label) . '</span>';
 };
@@ -43,8 +43,8 @@ $audioUrl = static fn(string $id, string $name, bool $download = false): string 
     '/gikai-live/recordings/audio.php?' . http_build_query(['id' => $id, 'f' => $name] + ($download ? ['download' => '1'] : []));
 $statusLabels = [
     'recording' => '録音中',
-    'finalizing' => 'まとめ中',
-    'done' => '済み',
+    'finalizing' => '処理中',
+    'done' => '完了',
     'empty' => '音声なし',
     'failed' => '失敗',
 ];
@@ -74,11 +74,11 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 <main id="main" class="page recordings">
     <header class="page-head">
         <h1>議会中継の録音</h1>
-        <p>中継が始まると、部屋ごとに音声だけを録ります。録音は管理者だけが聞けます。外へは出しません。</p>
-        <p>録音は 2 分ほどたまるごとに AI が書き起こし、10 分ごとに要約を作り直します。書き起こしと要約は機械が作った物で、聞き違いを含みます。時刻を押すと、その所から聞けます。</p>
+        <p>中継が始まると、会議室ごとに音声のみを録音します。録音を再生できるのはサイト管理者だけで、外部には公開しません。</p>
+        <p>録音は約 2 分ごとに AI が書き起こし、10 分ごとに要約を更新します。書き起こしと要約は AI が自動で作成したもので、誤りを含みます。時刻を選択すると、その位置から再生します。</p>
     </header>
 <?php if ($days === []): ?>
-    <p class="recordings-empty">まだ録音はありません。中継が始まると、1 分ほどでここに出ます。</p>
+    <p class="recordings-empty">録音はまだありません。中継が始まると、約 1 分で表示されます。</p>
 <?php endif; ?>
 <?php foreach ($days as $day => $daySessions): ?>
 <?php
@@ -131,7 +131,7 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
                 <div><dt>長さ</dt><dd><?php echo $h(gikai_live_format_duration($duration)); ?></dd></div>
                 <div><dt>途切れ</dt><dd><?php echo $gaps === [] ? 'なし' : $h(count($gaps) . ' か所・計 ' . gikai_live_format_duration($gapSeconds)); ?></dd></div>
 <?php if (!empty($session['resumed'])): ?>
-                <div><dt>再開</dt><dd><?php echo $h((int)$session['resumed'] . ' 回（休憩のあとなど）'); ?></dd></div>
+                <div><dt>再開</dt><dd><?php echo $h((int)$session['resumed'] . ' 回（休憩後など）'); ?></dd></div>
 <?php endif; ?>
             </dl>
 <?php if (!empty($session['error'])): ?>
@@ -139,13 +139,13 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 <?php endif; ?>
 <?php if ($hasAudio): ?>
             <audio controls preload="none" data-offset="0" src="<?php echo $h($audioUrl($id, 'audio.m4a')); ?>"></audio>
-            <p class="recording-links"><a href="<?php echo $h($audioUrl($id, 'audio.m4a', true)); ?>">m4a を落とす</a></p>
+            <p class="recording-links"><a href="<?php echo $h($audioUrl($id, 'audio.m4a', true)); ?>">m4a をダウンロード</a></p>
 <?php elseif ($lastPart !== ''): ?>
-            <p class="recording-note">録っている途中です。いまの区間（<?php echo $h($lastPart); ?>）を、ここまで聞けます。</p>
+            <p class="recording-note">録音中です。現在の区間（<?php echo $h($lastPart); ?>）は、ここまで再生できます。</p>
             <audio controls preload="none" data-offset="<?php echo $h(round($audioOffset, 3)); ?>" src="<?php echo $h($audioUrl($id, $lastPart)); ?>"></audio>
 <?php endif; ?>
 <?php if ($transcribeState !== null && (int)($transcribeState['failures'] ?? 0) > 0): ?>
-            <p class="recording-error">書き起こしが止まっています（<?php echo $h((int)$transcribeState['failures']); ?> 回続けて失敗。次に試すのは <?php echo $h($clock($transcribeState['retry_at'] ?? '')); ?>）: <?php echo $h($transcribeState['last_error'] ?? ''); ?></p>
+            <p class="recording-error">書き起こしが止まっています（<?php echo $h((int)$transcribeState['failures']); ?> 回連続で失敗。次回の再試行は <?php echo $h($clock($transcribeState['retry_at'] ?? '')); ?>）: <?php echo $h($transcribeState['last_error'] ?? ''); ?></p>
 <?php endif; ?>
 <?php if ($summary !== null && (($summary['headline'] ?? '') !== '' || ($summary['note'] ?? '') !== '')): ?>
             <section class="recording-summary" aria-label="要約">
@@ -174,7 +174,7 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
                 </ol>
 <?php endif; ?>
 <?php if ($decisions !== []): ?>
-                <p class="recording-summary-label">決まったこと</p>
+                <p class="recording-summary-label">決定事項</p>
                 <ul class="recording-decisions">
 <?php foreach ($decisions as $decision): ?>
                     <li><?php echo $h($decision); ?></li>
@@ -188,16 +188,16 @@ $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
                 <summary>書き起こし（録音の <?php echo $h(gikai_live_format_position($transcribedUntil)); ?> まで、<?php echo count($spoken); ?> 区間）</summary>
                 <ol>
 <?php foreach ($spoken as $line): ?>
-                    <li><?php echo $seek($line, $audioOffset, $playable); ?><p><?php echo trim((string)($line['text'] ?? '')) !== '' ? $h($line['text']) : '<span class="recording-note">（音声が読めず、飛ばした）</span>'; ?></p></li>
+                    <li><?php echo $seek($line, $audioOffset, $playable); ?><p><?php echo trim((string)($line['text'] ?? '')) !== '' ? $h($line['text']) : '<span class="recording-note">（音声を認識できず省略）</span>'; ?></p></li>
 <?php endforeach; ?>
                 </ol>
             </details>
 <?php elseif ($status === 'recording'): ?>
-            <p class="recording-note">書き起こしは、録音が 2 分半ほどたまると始まります。</p>
+            <p class="recording-note">書き起こしは、録音開始から約 2 分半後に始まります。</p>
 <?php endif; ?>
 <?php if ($playtexts !== []): ?>
             <details class="recording-playtext">
-                <summary>中継の頁に出ていた文字（<?php echo count($playtexts); ?> 回）</summary>
+                <summary>中継ページに表示されていた文字（<?php echo count($playtexts); ?> 回）</summary>
                 <ol>
 <?php foreach ($playtexts as $event): ?>
                     <li><time><?php echo $h($clock($event['at'] ?? '')); ?></time><pre><?php echo $h($event['text'] ?? ''); ?></pre></li>

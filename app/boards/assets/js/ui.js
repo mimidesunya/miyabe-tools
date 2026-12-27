@@ -87,13 +87,13 @@ export function updateAuthUi(authState, adjustMode) {
 				logout.style.display = '';
 				login.style.display = 'none';
 				if (preLogin) preLogin.style.display = 'none';
-				if (offsetToggle) { offsetToggle.disabled = false; offsetToggle.title = '掲示場の番号を引っぱって位置を直す'; }
+				if (offsetToggle) { offsetToggle.disabled = false; offsetToggle.title = '掲示場の番号をドラッグして位置を修正'; }
 		} else {
 				name.style.display = 'none';
 				logout.style.display = 'none';
 				login.style.display = '';
 				if (preLogin) preLogin.style.display = '';
-				if (offsetToggle) { offsetToggle.disabled = true; offsetToggle.title = 'ログインすると使えます'; }
+				if (offsetToggle) { offsetToggle.disabled = true; offsetToggle.title = 'ログインすると利用できます'; }
 		}
 }
 

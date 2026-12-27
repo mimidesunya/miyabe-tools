@@ -56,7 +56,7 @@ $agencies = gyosei_agency_years([
 check('団体ごと、その中は年ごと（並びはそのまま）', array_column($agencies, 'name') === ['川崎市', '横浜市']
     && $agencies[0]['count'] === 3 && array_column($agencies[0]['years'], 'year') === ['2026', '2024']
     && array_column($agencies[0]['years'][0]['cases'], 'id') === ['k1', 'k2']);
-check('日付の見出し', gyosei_date_heading(['route' => '公開請求']) === '請求した日' && gyosei_date_heading(['route' => 'ウェブ']) === '保存した日' && gyosei_date_heading(['route' => '窓口']) === '手に入れた日');
+check('日付の見出し', gyosei_date_heading(['route' => '公開請求']) === '請求した日' && gyosei_date_heading(['route' => 'ウェブ']) === '保存した日' && gyosei_date_heading(['route' => '窓口']) === '入手した日');
 
 // 名前と日付
 check('補足の 2 つ目からは括弧', gyosei_document_label(['kind' => '決定通知', 'detail' => '部分公開_田島支所']) === '部分公開（田島支所）');

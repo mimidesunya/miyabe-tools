@@ -23,9 +23,9 @@ const ZAISEI_KINDS = [
 ];
 // 文字を検索に入れていない文書の断り書き（索引の text_status）。
 const ZAISEI_NO_TEXT_NOTES = [
-    'needs_ocr' => '画像だけの PDF で、まだ文字にしていません。題名だけで探せます。中身は自治体のサイトの原本で見てください。',
-    'receipts' => '領収書などの束なので、文字は検索に入れていません（店や個人の名前・住所が並ぶため）。中身は自治体のサイトの原本で見てください。',
-    'unreadable' => '文字を取り出せない形のファイルです。中身は自治体のサイトの原本で見てください。',
+    'needs_ocr' => '画像のみの PDF で、テキスト化が完了していません。検索対象はタイトルのみです。内容は自治体のサイトの原本をご覧ください。',
+    'receipts' => '領収書などのため、本文は検索対象外です（店舗や個人の名称・住所が含まれるため）。内容は自治体のサイトの原本をご覧ください。',
+    'unreadable' => 'テキストを抽出できない形式のファイルです。内容は自治体のサイトの原本をご覧ください。',
 ];
 const ZAISEI_ID_PATTERN = '/^(?:zaisei:)?([0-9]{5}-[a-z0-9-]{1,80}):([0-9A-Za-z_-]{4,64})$/';
 const ZAISEI_MAX_QUERY_CHARS = 200;
@@ -80,7 +80,7 @@ function zaisei_year(array $query, string $key): ?int
 {
     $value = zaisei_param($query, $key);
     if ($value !== null && preg_match('/^(19|20)\d{2}$/', $value) !== 1) {
-        throw new ZaiseiApiError(400, 'invalid_request', "{$key} は西暦 4 桁の年度です（令和7年度は 2025）。");
+        throw new ZaiseiApiError(400, 'invalid_request', "{$key} は西暦 4 桁の年度で指定してください（令和7年度は 2025）。");
     }
     return $value === null ? null : (int)$value;
 }
@@ -94,7 +94,7 @@ function zaisei_municipality_code(array $query, ?string $prefCode): ?string
     $value = zaisei_param($query, 'slug') ?? zaisei_param($query, 'municipality_code');
     if ($value !== null) {
         if (preg_match('/^(\d{5})(?:\d|-[a-z0-9-]+)?$/', $value, $m) !== 1) {
-            throw new ZaiseiApiError(400, 'invalid_request', 'slug は 14130-kawasaki-shi の形、municipality_code は団体コード 5 桁です。');
+            throw new ZaiseiApiError(400, 'invalid_request', 'slug は 14130-kawasaki-shi の形式、municipality_code は団体コード 5 桁で指定してください。');
         }
         return $m[1];
     }
@@ -104,7 +104,7 @@ function zaisei_municipality_code(array $query, ?string $prefCode): ?string
     }
     $name = preg_replace('/[\s　]+/u', '', $name) ?? $name;
     if (mb_strlen($name) > 40) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'municipality は 40 字までです。');
+        throw new ZaiseiApiError(400, 'invalid_request', 'municipality は 40 文字以内で指定してください。');
     }
     $found = [];
     foreach (municipality_catalog() as $entry) {
@@ -117,10 +117,10 @@ function zaisei_municipality_code(array $query, ?string $prefCode): ?string
         }
     }
     if ($found === []) {
-        throw new ZaiseiApiError(422, 'municipality_not_found', "「{$name}」という自治体が見つかりません。「町田市」のように、市・町・村・区まで書いてください。");
+        throw new ZaiseiApiError(422, 'municipality_not_found', "「{$name}」という自治体が見つかりません。「町田市」のように、市・町・村・区まで入力してください。");
     }
     if (count($found) > 1) {
-        throw new ZaiseiApiError(422, 'ambiguous_municipality', "「{$name}」という自治体が複数あります。pref_code か municipality_code で 1 つに絞ってください。", [
+        throw new ZaiseiApiError(422, 'ambiguous_municipality', "「{$name}」という自治体が複数あります。pref_code か municipality_code で 1 つに特定してください。", [
             'candidates' => array_map(static fn($code, string $label): array => ['municipality_code' => (string)$code, 'name' => $label],
                 array_keys($found), array_values($found)),
         ]);
@@ -133,7 +133,7 @@ function zaisei_search_request(array $query): array
 {
     $q = japanese_search_normalize_query_text(zaisei_param($query, 'q') ?? '');
     if (mb_strlen($q) > ZAISEI_MAX_QUERY_CHARS) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'q は ' . ZAISEI_MAX_QUERY_CHARS . ' 字までです。');
+        throw new ZaiseiApiError(400, 'invalid_request', 'q は ' . ZAISEI_MAX_QUERY_CHARS . ' 文字以内で指定してください。');
     }
     $prefCode = zaisei_param($query, 'pref_code');
     if ($prefCode !== null) {
@@ -144,11 +144,11 @@ function zaisei_search_request(array $query): array
     }
     $code = zaisei_municipality_code($query, $prefCode);
     if ($q === '' && $code === null) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語なしで並べるときは、自治体（slug・municipality_code・municipality）を 1 つ選んでください。');
+        throw new ZaiseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語を省略する場合は、自治体（slug・municipality_code・municipality）を 1 つ指定してください。');
     }
     $kind = zaisei_param($query, 'kind');
     if ($kind !== null && !isset(ZAISEI_KINDS[$kind])) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'kind は次のどれかです: ' . implode('・', array_map(
+        throw new ZaiseiApiError(400, 'invalid_request', 'kind は次のいずれかを指定してください: ' . implode('・', array_map(
             static fn(string $key, string $label): string => "{$key}（{$label}）", array_keys(ZAISEI_KINDS), ZAISEI_KINDS)) . '。');
     }
     $fiscalYear = zaisei_year($query, 'fiscal_year');
@@ -164,7 +164,7 @@ function zaisei_search_request(array $query): array
     $page = zaisei_int($query, 'page', 1, 1, MIYABE_SEARCH_MAX_RESULT_WINDOW);
     $perPage = zaisei_int($query, 'per_page', 10, 1, ZAISEI_MAX_PER_PAGE);
     if ($page * $perPage > MIYABE_SEARCH_MAX_RESULT_WINDOW) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を足して絞ってください。');
+        throw new ZaiseiApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を追加して絞り込んでください。');
     }
     $includeFacets = in_array(zaisei_param($query, 'include_facets'), ['1', 'true', 'yes'], true);
 
@@ -246,7 +246,7 @@ function zaisei_search_request(array $query): array
 /** 頁（区切り）の呼び名。PDF は頁、頁の番号が分からないもの（Excel・Word など）は区切り。 */
 function zaisei_page_label(string $unit, int $number): string
 {
-    return $unit === 'section' ? "区切り{$number}" : "{$number}頁";
+    return $unit === 'section' ? "区切り{$number}" : "{$number}ページ";
 }
 
 function zaisei_document_url(string $id): string
@@ -409,7 +409,7 @@ function zaisei_document_api(array $query, ?callable $http = null): array
 {
     $id = zaisei_param($query, 'id');
     if ($id === null || preg_match(ZAISEI_ID_PATTERN, $id) !== 1) {
-        throw new ZaiseiApiError(400, 'invalid_request', 'id は検索の結果の id（zaisei:<自治体>:<文書>）です。');
+        throw new ZaiseiApiError(400, 'invalid_request', 'id は検索結果の id（zaisei:<自治体>:<文書>）です。');
     }
     $from = zaisei_int($query, 'page_from', 1, 1, 1000000);
     $to = zaisei_int($query, 'page_to', 1000000, 1, 1000000);
@@ -421,7 +421,7 @@ function zaisei_document_api(array $query, ?callable $http = null): array
     $first = zaisei_read_pages($id, 0, 1, $http);
     $document = $first === null ? null : zaisei_shape_document($first[0]);
     if ($document === null) {
-        throw new ZaiseiApiError(404, 'not_found', 'その文書はありません。');
+        throw new ZaiseiApiError(404, 'not_found', '該当する文書がありません。');
     }
     $unit = (string)($first[0]['unit'] ?? '');
     $parts = [];
@@ -439,7 +439,8 @@ function zaisei_document_api(array $query, ?callable $http = null): array
             if ($number > $to) {
                 break 2;
             }
-            $part = '〔' . zaisei_page_label($unit, $number) . "〕\n" . $text;
+            // 印は MCP の説明にある〔N頁〕の形。画面の「ページ」とは別に決める。
+            $part = ($unit === 'section' ? "〔区切り{$number}〕\n" : "〔{$number}頁〕\n") . $text;
             $length = mb_strlen($part);
             if ($used > 0 && $used + $length > $maxChars) {
                 $next = $number;
@@ -492,7 +493,7 @@ function zaisei_handle(callable $action, string $label): never
         zaisei_respond(['status' => $error->statusCode, 'error' => $error->getMessage()] + $error->extra, $error->httpStatus);
     } catch (MiyabeOpenSearchException $error) {
         error_log("[api/{$label}] " . $error->getMessage());
-        zaisei_respond(['status' => $error->errorCode, 'error' => '予算・決算などの文書の検索は、いま使えません。'], $error->httpStatus);
+        zaisei_respond(['status' => $error->errorCode, 'error' => '予算・決算などの文書の検索は現在利用できません。'], $error->httpStatus);
     } catch (Throwable $error) {
         error_log("[api/{$label}] " . $error->getMessage());
         zaisei_respond(['status' => 'error', 'error' => '予算・決算などの文書を読めませんでした。'], 500);

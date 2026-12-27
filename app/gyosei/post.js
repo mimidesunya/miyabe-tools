@@ -47,7 +47,7 @@
         var hint = section.querySelector('[data-gyosei-post-hint]');
         if (hint) {
             var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-            hint.textContent = coarse ? '押して選ぶと、すぐに送られます' : 'ここへ落とすか、押して選ぶと、すぐに送られます';
+            hint.textContent = coarse ? '選択するとすぐに送信されます' : 'ドラッグ＆ドロップするか、選択するとすぐに送信されます';
         }
 
         function show(text, isError) {
@@ -60,22 +60,22 @@
         function check(files) {
             var total = 0;
             if (!files.length) {
-                return 'ファイルを選んでください。';
+                return 'ファイルを選択してください。';
             }
             if (files.length > maxFiles) {
-                return 'ファイルは 1 回に ' + maxFiles + ' 個までです。分けて送ってください。';
+                return 'ファイルは 1 回に ' + maxFiles + ' 個までです。複数回に分けて送信してください。';
             }
             for (var i = 0; i < files.length; i++) {
                 total += files[i].size;
                 if (!TYPES.test(files[i].name) && MIMES.indexOf(files[i].type) < 0) {
-                    return '「' + files[i].name + '」は送れません。PDF・JPEG・PNG を送ってください。';
+                    return '「' + files[i].name + '」は送信できません。PDF・JPEG・PNG を選択してください。';
                 }
                 if (!files[i].size) {
-                    return '「' + files[i].name + '」は空です。';
+                    return '「' + files[i].name + '」は空のファイルです。';
                 }
             }
             if (total > maxBytes) {
-                return '合計が 100MB を超えています（' + label(total) + '）。分けて送ってください。';
+                return '合計が 100MB を超えています（' + label(total) + '）。複数回に分けて送信してください。';
             }
             return '';
         }
@@ -96,13 +96,13 @@
         }
 
         function fail(body, code) {
-            var text = 'ファイルを送れませんでした。通信を確かめて、もう一度入れてください。';
+            var text = 'ファイルを送信できませんでした。通信状態を確認して、もう一度お試しください。';
             if (body && body.errors && body.errors.length) {
                 text = body.errors.join(' ');
             } else if (code === 413) {
-                text = 'ファイルが大きすぎます。1 回の合計は 100MB までです。分けて送ってください。';
+                text = 'ファイルが大きすぎます。1 回の合計は 100MB までです。複数回に分けて送信してください。';
             } else if (code === 429) {
-                text = '続けて送りすぎました。1 分ほど待ってから、もう一度入れてください。';
+                text = '短時間に送信が集中しています。1 分ほど待ってから、もう一度お試しください。';
             }
             show(text, true);
             finish();
@@ -138,7 +138,7 @@
                 if (event.lengthComputable) {
                     var percent = Math.round(event.loaded / event.total * 100);
                     progress.value = percent;
-                    show('送っています… ' + percent + '%');
+                    show('送信中… ' + percent + '%');
                 }
             };
             request.onload = function () {
@@ -171,7 +171,7 @@
             busy = true;
             section.classList.add('is-busy');
             progress.value = 0;
-            show('送っています… ' + files.length + ' 個・' + label(files.reduce(function (sum, file) { return sum + file.size; }, 0)));
+            show('送信中… ' + files.length + ' 個・' + label(files.reduce(function (sum, file) { return sum + file.size; }, 0)));
             setTimeout(function () { upload(files, false); }, Math.max(0, TOKEN_WAIT_MS - (Date.now() - tokenAt)));
         }
 
@@ -206,16 +206,16 @@
                 var request = new XMLHttpRequest();
                 request.open('POST', noteForm.getAttribute('action'));
                 request.setRequestHeader('Accept', 'application/json');
-                noteMessage.textContent = '書き添えています…';
+                noteMessage.textContent = '補足を送信中…';
                 request.onload = function () {
                     var body = parse(request.responseText);
                     if (request.status === 200 && body && body.ok) {
-                        noteMessage.textContent = '書き添えました。ありがとうございます。';
+                        noteMessage.textContent = '補足を受け付けました。ありがとうございます。';
                     } else {
-                        noteMessage.textContent = body && body.errors && body.errors.length ? body.errors.join(' ') : '書き添えられませんでした。もう一度押してください。';
+                        noteMessage.textContent = body && body.errors && body.errors.length ? body.errors.join(' ') : '補足を送信できませんでした。もう一度お試しください。';
                     }
                 };
-                request.onerror = function () { noteMessage.textContent = '書き添えられませんでした。通信を確かめて、もう一度押してください。'; };
+                request.onerror = function () { noteMessage.textContent = '補足を送信できませんでした。通信状態を確認して、もう一度お試しください。'; };
                 request.send(new FormData(noteForm));
             });
         }

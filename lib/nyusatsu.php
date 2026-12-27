@@ -14,7 +14,7 @@ const NYUSATSU_VERDICTS = [
     'fushin' => '不審な点あり',
     'kininaru' => '気になる点あり',
     'nashi' => '不審な点は見つからなかった',
-    'tarinai' => '調べられるデータがない',
+    'tarinai' => 'データ不足のため判定なし',
 ];
 
 function nyusatsu_dir(): string

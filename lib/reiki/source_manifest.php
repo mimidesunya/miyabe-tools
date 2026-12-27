@@ -73,7 +73,7 @@ function reiki_withdrawn_notice(string $date): string
         return '';
     }
     return sprintf(
-        '自治体の例規集には、もう載っていません（%d年%d月%d日に確認）。前に集めた本文を表示しています。廃止されたのか、公開をやめただけなのかは分かりません。',
+        '自治体の例規集には現在掲載されていません（%d年%d月%d日に確認）。以前に収集した本文を表示しています。廃止されたのか、公開を終了しただけなのかは不明です。',
         (int)$parts[0],
         (int)$parts[1],
         (int)$parts[2]

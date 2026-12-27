@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 }
 $raw = file_get_contents('php://input', false, null, 0, 4097);
 if (!is_string($raw) || strlen($raw) > 4096) {
-    alerts_json(['error' => '送られた中身が大きすぎます。'], 413);
+    alerts_json(['error' => '送信されたデータが大きすぎます。'], 413);
 }
 $input = json_decode($raw, true);
 if (!is_array($input)) {
@@ -55,7 +55,7 @@ try {
             $digest = $code === null ? null : alerts_latest_digest($code);
             alerts_json(['status' => 'ok', 'digest' => $digest ?? [
                 'title' => '議会中継の新着',
-                'body' => '要約がそろった議会中継があります。',
+                'body' => '議会中継の要約が完成しました。',
                 'url' => '/gikai-live/?from=alert',
             ]]);
         default:
@@ -65,5 +65,5 @@ try {
     alerts_json(['error' => $error->getMessage()], 400);
 } catch (Throwable $error) {
     error_log('[alerts/api] ' . $error->getMessage());
-    alerts_json(['error' => 'うまくいきませんでした。時間をおいてもう一度試してください。'], 500);
+    alerts_json(['error' => '処理できませんでした。時間をおいてもう一度お試しください。'], 500);
 }

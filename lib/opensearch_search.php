@@ -188,7 +188,7 @@ function miyabe_search_normalize_pref_code(string $value): string
 }
 
 /**
- * 全国地方公共団体コードを索引の形（5 桁）にそろえる。検査数字つきの 6 桁は先頭 5 桁にする。
+ * 全国地方公共団体コードを索引の形（5 桁）にそろえる。検査数字付きの 6 桁は先頭 5 桁にする。
  * 空なら空、数字 5・6 桁でなければ null（呼び出し側で不正な条件として断る）。
  */
 function miyabe_search_normalize_municipality_code(string $value): ?string
@@ -551,10 +551,10 @@ function miyabe_search_build_request(array $params): array
         $queryError = 'doc_type は minutes / reiki / hyoka を指定してください。';
     }
     if ($requestedSlug !== '' && $resolvedSlug === '') {
-        $queryError = 'slug に当たる自治体が見つかりません。';
+        $queryError = 'slug に該当する自治体が見つかりません。';
     }
     if (mb_strlen($query, 'UTF-8') > MIYABE_SEARCH_MAX_QUERY_CHARS) {
-        $queryError = sprintf('検索語は%d字までにしてください。', MIYABE_SEARCH_MAX_QUERY_CHARS);
+        $queryError = sprintf('検索語は%d文字以内で指定してください。', MIYABE_SEARCH_MAX_QUERY_CHARS);
     }
     if (!in_array($sort, ['date', 'relevance'], true)) {
         $queryError = 'sort は date か relevance を指定してください。';
@@ -563,7 +563,7 @@ function miyabe_search_build_request(array $params): array
         $queryError = 'pref_code は都道府県コード（1〜47）を指定してください。';
     }
     if ($municipalityCode === null) {
-        $queryError = 'municipality_code は5桁の全国地方公共団体コード（検査数字つきの6桁も可）を指定してください。';
+        $queryError = 'municipality_code は5桁の全国地方公共団体コード（検査数字付きの6桁も可）を指定してください。';
     }
     if ($docType !== 'hyoka') {
         foreach (['start_date', 'end_date'] as $key) {
@@ -582,7 +582,7 @@ function miyabe_search_build_request(array $params): array
     // と読まれるので、条件の誤りとして先に断る。
     if ($page * $perPage > MIYABE_SEARCH_MAX_RESULT_WINDOW) {
         $queryError = sprintf(
-            '検索結果は先頭から%s件目までしか表示できません。条件を足して絞り込んでください。',
+            '検索結果は先頭から%s件目までしか表示できません。条件を追加して絞り込んでください。',
             number_format(MIYABE_SEARCH_MAX_RESULT_WINDOW)
         );
     }
@@ -1015,7 +1015,7 @@ function miyabe_search_execute_request(array $params): array
     if ($missingQuery || ($searchRequest['query_error'] ?? '') !== '') {
         return [
             'status' => 'query_error',
-            'error' => $missingQuery ? 'q を指定してください（自治体を 1 つに絞るときは省けます）。' : $searchRequest['query_error'],
+            'error' => $missingQuery ? 'q を指定してください（自治体を 1 つ指定した場合は省略できます）。' : $searchRequest['query_error'],
             'items' => [],
             'total' => 0,
             'total_relation' => 'eq',

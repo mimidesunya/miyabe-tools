@@ -712,7 +712,7 @@
         const page = Number(payload.page || 1);
         refs.stats.innerHTML = `${scope ? `${escapeHtml(scope)}の` : ''}${escapeHtml(label)}が <strong>${escapeHtml(hitCountLabel(payload))}</strong> 件見つかりました`
             // お知らせの一覧（言葉なし）は、いつも新しい順。
-            + `<span>${state.sort === 'relevance' && state.query ? '言葉がよく合う順' : '新しい順'}${page > 1 ? `・${page} ページ目` : ''}</span>`;
+            + `<span>${state.sort === 'relevance' && state.query ? '関連度順' : '新しい順'}${page > 1 ? `・${page} ページ目` : ''}</span>`;
     }
 
     /* 件数は 10,000 で数えるのを止める（total_relation が gte）。そのときは、種類ごとの集計（1 種類だけを
@@ -779,7 +779,7 @@
             return '';
         }
         const total = Math.max(records.length, Number(item.records_total || 0));
-        const scope = item.segment === 'sheet' ? 'この事業のシート' : item.page ? 'この頁' : 'この文書';
+        const scope = item.segment === 'sheet' ? 'この事業のシート' : item.page ? 'このページ' : 'この文書';
         const rows = records.map((record) => {
             const href = `${detailUrl}#${recordAnchor(record.id)}`;
             return `
@@ -792,7 +792,7 @@
         }).join('');
         const rest = total - records.length;
         const note = rest > 0
-            ? `${scope}の事業 ${total.toLocaleString('ja-JP')}件のうち、検索語を含むものから ${records.length}件。残りは「全文を読む」で。`
+            ? `${scope}の事業 ${total.toLocaleString('ja-JP')}件のうち、検索語を含むものから ${records.length}件。残りは「全文を読む」で確認できます。`
             : `${scope}の事業 ${total.toLocaleString('ja-JP')}件。`;
         return `
             <div class="result-records">
@@ -801,10 +801,10 @@
                     <tbody>${rows}</tbody>
                 </table>
                 <p class="result-records-note">${escapeHtml(note)}${records.some((record) => record.method === 'program')
-                    ? '原典の表を、この自治体の様式に合わせた読み取りプログラムで書き写し、検算したもので、人の確認はまだです。'
+                    ? '原典の表を、この自治体の様式に対応したプログラムで転記し、検算したものです。人による確認は行っていません。'
                     : records.some((record) => record.method === 'ai')
-                    ? '原典の表を AI が書き写し、その文字が原典にあることを機械で照合したもので、人の確認はまだです。'
-                    : '原典の表の欄を機械で書き写したもので、人の確認はまだです。'}</p>
+                    ? '原典の表を AI が転記し、原典のテキストと自動照合したものです。人による確認は行っていません。'
+                    : '原典の表をプログラムで転記したものです。人による確認は行っていません。'}</p>
             </div>`;
     }
 
@@ -834,12 +834,12 @@
         if (!item.page) {
             return '';
         }
-        return item.page_end && item.page_end > item.page ? `${item.page}〜${item.page_end}頁` : `${item.page}頁`;
+        return item.page_end && item.page_end > item.page ? `${item.page}〜${item.page_end}ページ` : `${item.page}ページ`;
     }
 
     // 索引の分類（tools/search/hyoka_source_records.py の SEGMENT_*）。シートと一覧だけ札にする。
     function hyokaSegmentLabel(item) {
-        return { sheet: '事業のシート', table: '事業の一覧の頁' }[item.segment] || '';
+        return { sheet: '事業のシート', table: '事業一覧のページ' }[item.segment] || '';
     }
 
     function resultMeta(item) {
@@ -849,8 +849,8 @@
                 item.municipality_name,
                 hyokaKindLabel(item.kind),
                 hyokaSegmentLabel(item),
-                item.page ? hyokaPageLabel(item) : '頁区切りなし（文書全体）',
-                item.status === 'gone' ? '掲載ページで見つからない文書' : '',
+                item.page ? hyokaPageLabel(item) : 'ページ区切りなし（文書全体）',
+                item.status === 'gone' ? '公開元から削除された文書' : '',
             ].filter(Boolean);
         }
         const parts = [
@@ -872,7 +872,7 @@
         }
         const label = `添付: ${shortText(match.link_text, 60) || '添付ファイル'}`;
         const href = safeUrl(match.attachment_url);
-        const pages = Number(match.pages || 0) > 0 ? `<span>${escapeHtml(`全${Number(match.pages).toLocaleString('ja-JP')}頁`)}</span>` : '';
+        const pages = Number(match.pages || 0) > 0 ? `<span>${escapeHtml(`全${Number(match.pages).toLocaleString('ja-JP')}ページ`)}</span>` : '';
         return href
             ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${pages}`
             : `${escapeHtml(label)}${pages}`;
@@ -887,12 +887,12 @@
     function renderNewsItem(item) {
         const sourceUrl = safeUrl(item.url);
         const place = [...new Set([item.pref_name, item.municipality_name].map((part) => String(part || '').trim()).filter(Boolean))];
-        const title = renderExcerpt(item.title_highlight || item.title || '（題名なし）');
+        const title = renderExcerpt(item.title_highlight || item.title || '（タイトルなし）');
         const date = String(item.date || item.sort_date || '').trim();
         const categories = (Array.isArray(item.categories) ? item.categories : []).map((value) => String(value || '').trim()).filter(Boolean);
         const meta = [...categories];
         if (item.event_start) {
-            meta.push(`催しの日 ${item.event_start}${item.event_end && item.event_end !== item.event_start ? `〜${item.event_end}` : ''}`);
+            meta.push(`開催日 ${item.event_start}${item.event_end && item.event_end !== item.event_start ? `〜${item.event_end}` : ''}`);
         }
         if (Number(item.attachments_count || 0) > 0) {
             meta.push(`添付 ${Number(item.attachments_count).toLocaleString('ja-JP')}件`);
@@ -939,7 +939,7 @@
         const date = String(item.requested_on || '').trim();
         const meta = [
             String(item.document_label || '').trim(),
-            Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}頁` : '',
+            Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}ページ` : '',
             String(item.route || '').trim(),
             ...(Array.isArray(item.tags) ? item.tags.map((tag) => String(tag?.label || '').trim()) : []),
         ].filter(Boolean);
@@ -948,10 +948,10 @@
         const shown = withHit.length > 0 ? withHit : matches.slice(0, 1);
         const excerpts = shown.map((match) => {
             const pageUrl = safeUrl(match.url);
-            const label = `${Number(match.page || 0).toLocaleString('ja-JP')}頁`;
+            const label = `${Number(match.page || 0).toLocaleString('ja-JP')}ページ`;
             return `
                 <div class="news-match">
-                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${escapeHtml(label)}</a>` : escapeHtml(label)}${match.excerpt_has_hit ? '' : '<span>頁の頭</span>'}</p>
+                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${escapeHtml(label)}</a>` : escapeHtml(label)}${match.excerpt_has_hit ? '' : '<span>ページの冒頭</span>'}</p>
                     <p class="result-excerpt is-joined">${renderExcerpt(match.excerpt)}</p>
                 </div>`;
         }).join('');
@@ -982,13 +982,13 @@
         const url = safeUrl(item.url);
         const sourceUrl = safeUrl(item.source_url);
         const place = [...new Set([item.pref_name, item.municipality_name].map((part) => String(part || '').trim()).filter(Boolean))];
-        const title = renderExcerpt(item.title_highlight || item.title || '（題名なし）');
+        const title = renderExcerpt(item.title_highlight || item.title || '（タイトルなし）');
         const heading = String(item.heading || '').trim();
         const meta = [
             heading !== String(item.title || '').trim() ? shortText(heading, 60) : '',
-            item.file_type === 'pdf' && Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}頁` : String(item.file_type || '').toUpperCase(),
-            item.ocr ? '画像から読み取った文字（OCR）' : '',
-            item.missing_since ? '自治体のサイトからは外されました' : '',
+            item.file_type === 'pdf' && Number(item.pages || 0) > 0 ? `${Number(item.pages).toLocaleString('ja-JP')}ページ` : String(item.file_type || '').toUpperCase(),
+            item.ocr ? '画像からの読み取り（OCR）' : '',
+            item.missing_since ? '自治体のサイトでは掲載終了' : '',
         ].filter(Boolean);
         const matches = Array.isArray(item.matches) ? item.matches.filter((match) => match && match.excerpt) : [];
         const withHit = matches.filter((match) => match.excerpt_has_hit);
@@ -998,7 +998,7 @@
             const label = escapeHtml(match.page_label || '');
             return `
                 <div class="news-match">
-                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${label}</a>` : label}${match.excerpt_has_hit ? '' : '<span>頁の頭</span>'}${sourcePage ? ` <a href="${escapeHtml(sourcePage)}" target="_blank" rel="noopener noreferrer">原本のこの頁</a>` : ''}</p>
+                    <p class="news-match-source">${pageUrl ? `<a href="${escapeHtml(pageUrl)}">${label}</a>` : label}${match.excerpt_has_hit ? '' : '<span>ページの冒頭</span>'}${sourcePage ? ` <a href="${escapeHtml(sourcePage)}" target="_blank" rel="noopener noreferrer">原本の該当ページ</a>` : ''}</p>
                     <p class="result-excerpt is-joined">${renderExcerpt(match.excerpt)}</p>
                 </div>`;
         }).join('');
@@ -1013,8 +1013,8 @@
                 ${meta.length ? `<div class="result-meta">${meta.map((value) => `<span>${escapeHtml(value)}</span>`).join('')}</div>` : ''}
                 ${item.text_note ? `<p class="result-excerpt is-joined">${escapeHtml(item.text_note)}</p>` : excerpts}
                 <div class="result-actions">
-                    ${url && item.has_text ? `<a class="result-link is-main" href="${escapeHtml(url)}">文字を読む</a>` : ''}
-                    ${sourceUrl ? `<a class="result-link${item.has_text ? '' : ' is-main'}" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">自治体のサイトで原本を見る</a>` : ''}
+                    ${url && item.has_text ? `<a class="result-link is-main" href="${escapeHtml(url)}">本文を読む</a>` : ''}
+                    ${sourceUrl ? `<a class="result-link${item.has_text ? '' : ' is-main'}" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">原本を見る（自治体のサイト）</a>` : ''}
                 </div>
             </article>
         `;
@@ -1030,7 +1030,7 @@
         if (!canSearch()) {
             refs.results.innerHTML = '';
             refs.pager.innerHTML = '';
-            renderMessage('上の箱に調べたい言葉を入れて「検索」を押してください。自治体を選べば、言葉を入れなくても新しい順の一覧が出ます。');
+            renderMessage('キーワードを入力して検索してください。自治体を選択すると、キーワードなしでも新しい順に一覧表示します。');
             return;
         }
         if (!payload || payload.status !== 'ok') {
@@ -1045,8 +1045,8 @@
             refs.pager.innerHTML = '';
             // お知らせは、まだ集めていない自治体がある（新着情報のフィードが見つからないなど）。
             renderMessage(payload.municipality && payload.municipality.collecting === false
-                ? 'この自治体のお知らせはまだ集めていません（新着情報の配信が見つかっていないなど）。'
-                : 'この条件に合う文書は見つかりませんでした。言葉を短くするか、絞り込みを外して試してください。');
+                ? 'この自治体のお知らせは未収集です（新着情報の配信を確認できていない場合など）。'
+                : '条件に一致する文書は見つかりませんでした。キーワードを短くするか、絞り込みを解除してお試しください。');
             return;
         }
 
@@ -1071,7 +1071,7 @@
             // 題名と同じ値（会議の名前がそのまま題名の会議録）も、繰り返さない。
             const plainTitle = String(item.title || '').trim();
             const meta = resultMeta(item).filter((value) => !place.includes(value) && value !== plainTitle);
-            const title = renderExcerpt(item.title_highlight || item.title || '（題名なし）');
+            const title = renderExcerpt(item.title_highlight || item.title || '（タイトルなし）');
             const date = displayDate(item);
             return `
                 <article class="result-item" data-doc="${escapeHtml(normalizeDocType(item.doc_type))}">
@@ -1234,15 +1234,15 @@
                 : `${buckets.length.toLocaleString('ja-JP')}自治体 / ${total.toLocaleString('ja-JP')}件`;
         }
         if (refs.hitMapNote) {
-            const notes = ['円の大きさは件数。押すとその自治体だけに絞ります。'];
+            const notes = ['円の大きさは件数を表します。選択すると、その自治体で絞り込みます。'];
             if (capped) {
                 /* 上限に達したときだけ言う。12自治体しか当たっていないのに
                    「上位」と書くと、それはそれで誤解を招く */
-                notes.push('件数の多い順に50自治体まで出しています。これより少ない件数の自治体は地図に出ません。');
+                notes.push('件数の多い順に50自治体まで表示しています。');
             }
             if (missing > 0) {
                 /* 黙って減らさない。地図の点の数と自治体の数が合わない理由を書く */
-                notes.push(`${missing}自治体は座標が無いため地図に出せません。`);
+                notes.push(`${missing}自治体は位置情報がないため表示していません。`);
             }
             refs.hitMapNote.textContent = notes.join(' ');
         }
@@ -1268,7 +1268,7 @@
         }
         refs.hitMapPanel.classList.toggle('is-collapsed', hitMapCollapsed);
         if (refs.hitMapToggle) {
-            refs.hitMapToggle.textContent = hitMapCollapsed ? '地図をひらく' : '地図をたたむ';
+            refs.hitMapToggle.textContent = hitMapCollapsed ? '地図を開く' : '地図を閉じる';
             refs.hitMapToggle.setAttribute('aria-expanded', hitMapCollapsed ? 'false' : 'true');
         }
         if (!hitMapCollapsed && hitMap) {

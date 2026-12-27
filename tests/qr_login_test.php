@@ -32,7 +32,7 @@ $edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, li
 check('スマホ・LINE のブラウザはスマホとみなす', qr_login_is_mobile($iphone) && qr_login_is_mobile($android) && qr_login_is_mobile($lineApp));
 check('パソコンはスマホとみなさない', !qr_login_is_mobile($pc) && !qr_login_is_mobile($macSafari) && !qr_login_is_mobile(''));
 check('パソコンの種類の名前', qr_login_device($pc) === 'Windows・Chrome' && qr_login_device($edge) === 'Windows・Edge'
-    && qr_login_device($macSafari) === 'Mac・Safari' && qr_login_device('') === '種類の分からない機器');
+    && qr_login_device($macSafari) === 'Mac・Safari' && qr_login_device('') === '不明な端末');
 
 // ---- 番号の流れ ----
 $pdo = qr_login_open(':memory:');
@@ -119,11 +119,11 @@ $set = strpos($qr, "\$_SESSION['user'] = \$user;");
 check('パソコンがログインするとき、セッションの番号を新しくしてから人を置く', $begin !== false && $set !== false && $begin < $set);
 check('確認の画面はほかのサイトの枠に入れさせない', str_contains($qr, "header('X-Frame-Options: DENY');") && str_contains($qr, "frame-ancestors 'none'"));
 check('押すのは POST で、CSRF の札を確かめる', str_contains($qr, "qr_login_check_csrf(\$_POST['csrf'] ?? null)") && str_contains($qr, '<form method="post" class="qr-approve-form">'));
-check('確認の画面にパソコンの種類と注意を出す', str_contains($qr, 'QR コードを出した時刻') && str_contains($qr, '人から送られてきた QR コードやリンクなら、押さないでください。'));
+check('確認の画面にパソコンの種類と注意を出す', str_contains($qr, 'QR コードの表示時刻') && str_contains($qr, '他人から送られてきた QR コードやリンクの場合は、押さないでください。'));
 check('LINE のログインも同じ戻り先の決まりを使う', str_contains($read('domains/election_poster_boards/http/line/callback.php'), 'poster_boards_after_login_location()'));
-check('プライバシーポリシーに書く', str_contains($read('app/privacy/index.php'), 'パソコンがログインしたら消します。この記録は1時間で消します。'));
+check('プライバシーポリシーに書く', str_contains($read('app/privacy/index.php'), 'ログインの完了後に削除します。この記録は1時間で削除します。'));
 check('配備で data/login をほかの人に読ませない', str_contains($read('deploy/deploy.py'), 'for d in canvass groups boards/records alerts login; do'));
-check('名簿の取り込みに、パソコンで開く案内', str_contains($read('domains/canvass/http/admin.php'), 'Excel がパソコンにあるときは、パソコンでこの画面を開いてください。'));
+check('名簿の取り込みに、パソコンで開く案内', str_contains($read('domains/canvass/http/admin.php'), 'Excel がパソコンにある場合は、パソコンでこの画面を開いてください。'));
 
 if ($failures > 0) {
     fwrite(STDERR, "{$failures} 件失敗\n");

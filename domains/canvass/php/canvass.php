@@ -24,14 +24,14 @@ const CANVASS_PEOPLE_MAX = 20000;
 // 1 軒の訪問結果。順番は画面のボタンと凡例の並び。色と絵文字は地図の印に出す（掲示場の地図と同じく、色と絵文字の両方で見分ける）。
 // 鍵（unvisited など）は DB に入っているので変えない。名前は 2026-12-14 に今の言葉へ改めた（断られた→お断り、また行く→再訪問、亡くなった→死去）。
 const CANVASS_STATUSES = [
-    'unvisited' => ['label' => '未訪問', 'emoji' => '', 'color' => '#8a94a0', 'hint' => 'まだ訪問していない'],
-    'absent' => ['label' => '不在', 'emoji' => '🚪', 'color' => '#e0a100', 'hint' => '訪問したが会えなかった'],
-    'signed' => ['label' => '署名済み', 'emoji' => '✅', 'color' => '#1f9d55', 'hint' => '署名をもらえた（すでに署名していた）'],
+    'unvisited' => ['label' => '未訪問', 'emoji' => '', 'color' => '#8a94a0', 'hint' => '訪問していない'],
+    'absent' => ['label' => '不在', 'emoji' => '🚪', 'color' => '#e0a100', 'hint' => '訪問したが不在だった'],
+    'signed' => ['label' => '署名済み', 'emoji' => '✅', 'color' => '#1f9d55', 'hint' => '署名を得た（または署名済みだった）'],
     'refused' => ['label' => 'お断り', 'emoji' => '❌', 'color' => '#d64545', 'hint' => '署名を断られた'],
-    'revisit' => ['label' => '再訪問', 'emoji' => '🔁', 'color' => '#2f6fdb', 'hint' => 'もう一度訪問する（約束した・出直す）'],
-    'moved' => ['label' => '転居・空き家', 'emoji' => '🏚️', 'color' => '#8a4fd1', 'hint' => 'もう住んでいない'],
-    'hospital' => ['label' => '入院・施設', 'emoji' => '🏥', 'color' => '#c2588f', 'hint' => '入院中、または施設に入っている'],
-    'deceased' => ['label' => '死去', 'emoji' => '', 'color' => '#2b2b2b', 'hint' => '亡くなっていた'],
+    'revisit' => ['label' => '再訪問', 'emoji' => '🔁', 'color' => '#2f6fdb', 'hint' => '再度訪問する（約束がある・改めて訪問する）'],
+    'moved' => ['label' => '転居・空き家', 'emoji' => '🏚️', 'color' => '#8a4fd1', 'hint' => '居住していない'],
+    'hospital' => ['label' => '入院・施設', 'emoji' => '🏥', 'color' => '#c2588f', 'hint' => '入院中または施設に入所中'],
+    'deceased' => ['label' => '死去', 'emoji' => '', 'color' => '#2b2b2b', 'hint' => '死亡を確認'],
 ];
 
 const CANVASS_MEMO_MAX = 2000;
@@ -64,7 +64,7 @@ function canvass_open(string $project): PDO
     $path = canvass_db_path($project);
     $dir = dirname($path);
     if (!is_dir($dir) && !mkdir($dir, 02770, true) && !is_dir($dir)) {
-        throw new RuntimeException('名簿の置き場所を作れません');
+        throw new RuntimeException('名簿の保存先を作成できません');
     }
     $pdo = new PDO('sqlite:' . $path, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -162,7 +162,7 @@ function canvass_roster_create(PDO $groupsPdo, array $group, array $actor, strin
     return groups_item_create($groupsPdo, $group, $actor, CANVASS_TOOL, $title, $agreed, static function (string $slug) use ($prefix): void {
         // 置き場所が残っていたら（消し損ねた古い名簿）、その中身を新しい名簿に混ぜない。
         if (is_dir(dirname(canvass_db_path($slug)))) {
-            throw new RuntimeException('名簿を作れませんでした。もう一度試してください。');
+            throw new RuntimeException('名簿を作成できませんでした。もう一度お試しください。');
         }
         $pdo = canvass_open($slug);
         canvass_set_meta($pdo, 'prefix', mb_substr(canvass_norm($prefix), 0, 30));
@@ -192,11 +192,11 @@ function canvass_remove_dir(string $dir): void
     }
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
         if (!($f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname()))) {
-            throw new RuntimeException('名簿のファイルを消せませんでした。');
+            throw new RuntimeException('名簿のファイルを削除できませんでした。');
         }
     }
     if (!rmdir($dir)) {
-        throw new RuntimeException('名簿のフォルダを消せませんでした。');
+        throw new RuntimeException('名簿のフォルダを削除できませんでした。');
     }
 }
 
@@ -262,7 +262,7 @@ function canvass_gate(bool $page, string $returnPath): array
         $page ? canvass_page_message($message, $status) : canvass_json(['error' => $message], $status);
     };
     if ($project === null) {
-        $fail('名簿が選ばれていません。', 404);
+        $fail('名簿が選択されていません。', 404);
     }
     try {
         $groupsPdo = groups_open();
@@ -277,7 +277,7 @@ function canvass_gate(bool $page, string $returnPath): array
     }
     $role = groups_role($groupsPdo, $group, $user);
     if (!groups_can_use($group, $role)) {
-        $fail('この名簿は、名簿のグループに入っている人だけが使えます。グループに入るには、管理者に招待リンクをもらってください。', 403);
+        $fail('この名簿を利用できるのは、グループの参加者のみです。参加するには、管理者から招待リンクを受け取ってください。', 403);
     }
     try {
         $pdo = canvass_open($project);
@@ -494,7 +494,7 @@ function canvass_import(PDO $pdo, array $sheets, string $prefix, string $byLineU
             $info = ['name' => $source, 'rows' => max(0, count($rows) - 1), 'used' => 0, 'skipped' => ''];
             $map = canvass_map_header($rows[0] ?? []);
             if ($map['name'] === null || $map['addr1'] === null) {
-                $info['skipped'] = '見出しに「氏名」と「住所」の列が見つからないので取り込まなかった';
+                $info['skipped'] = '見出しに「氏名」と「住所」の列がないため、取り込みを省略';
                 $result['sheets'][] = $info;
                 continue;
             }
@@ -545,8 +545,8 @@ function canvass_import(PDO $pdo, array $sheets, string $prefix, string $byLineU
         }
         $people = (int)$pdo->query('SELECT COUNT(*) FROM people')->fetchColumn();
         if ($people > $maxPeople) {
-            throw new RuntimeException('1 つの名簿に入れられるのは ' . number_format($maxPeople) . ' 人までです（取り込むと ' . number_format($people)
-                . ' 人になります）。名簿を分けてください。今回の取り込みはしていません。');
+            throw new RuntimeException('1 つの名簿に登録できるのは ' . number_format($maxPeople) . ' 人までです（取り込むと ' . number_format($people)
+                . ' 人になります）。名簿を分けてください。今回の取り込みは行っていません。');
         }
         canvass_set_meta($pdo, 'last_import', gmdate('c') . "\t" . $byName);
         $pdo->commit();
@@ -792,7 +792,7 @@ function canvass_move(PDO $pdo, int $id, float $lat, float $lon, array $user): b
 function canvass_check_position(float $lat, float $lon): void
 {
     if (!is_finite($lat) || !is_finite($lon) || $lat < 20 || $lat > 46 || $lon < 122 || $lon > 154) {
-        throw new InvalidArgumentException('位置が日本の中ではありません');
+        throw new InvalidArgumentException('位置が日本国内ではありません');
     }
 }
 
@@ -809,13 +809,13 @@ function canvass_add_household(PDO $pdo, string $address, string $name, string $
     $name = canvass_norm($name);
     $kana = canvass_norm($kana);
     if ($address === '') {
-        throw new InvalidArgumentException('住所を書いてください');
+        throw new InvalidArgumentException('住所を入力してください');
     }
     if (mb_strlen($address) > CANVASS_ADDRESS_MAX) {
-        throw new InvalidArgumentException('住所が長すぎます（' . CANVASS_ADDRESS_MAX . ' 字まで）');
+        throw new InvalidArgumentException('住所が長すぎます（' . CANVASS_ADDRESS_MAX . ' 文字まで）');
     }
     if (mb_strlen($name) > CANVASS_NAME_MAX || mb_strlen($kana) > CANVASS_NAME_MAX) {
-        throw new InvalidArgumentException('名前が長すぎます（' . CANVASS_NAME_MAX . ' 字まで）');
+        throw new InvalidArgumentException('名前が長すぎます（' . CANVASS_NAME_MAX . ' 文字まで）');
     }
     if ($position !== null) {
         canvass_check_position((float)$position[0], (float)$position[1]);
@@ -858,7 +858,7 @@ function canvass_add_household(PDO $pdo, string $address, string $name, string $
             $already = in_array(canvass_name_key($name), array_map('canvass_name_key', $names->fetchAll(PDO::FETCH_COLUMN)), true);
             if (!$already) {
                 if ((int)$pdo->query('SELECT COUNT(*) FROM people')->fetchColumn() >= $maxPeople) {
-                    throw new InvalidArgumentException('1 つの名簿に入れられるのは ' . number_format($maxPeople) . ' 人までです');
+                    throw new InvalidArgumentException('1 つの名簿に登録できるのは ' . number_format($maxPeople) . ' 人までです');
                 }
                 $pdo->prepare('INSERT OR IGNORE INTO people(household_id, person_key, name, kana) VALUES(?, ?, ?, ?)')
                     ->execute([$id, canvass_name_key($name) . '|addr:' . $key, $name, $kana]);
@@ -936,7 +936,7 @@ function canvass_delete_household(PDO $pdo, int $id, array $user, bool $canManag
         return false;
     }
     if (!canvass_can_delete($pdo, $id, $user, $canManage)) {
-        throw new InvalidArgumentException('削除できるのは、地図から追加した家だけです（追加した人と管理者が削除できます）');
+        throw new InvalidArgumentException('削除できるのは、地図から追加した家のみです（追加した人または管理者が削除できます）');
     }
     $pdo->prepare('DELETE FROM households WHERE id = ?')->execute([$id]);
     return true;

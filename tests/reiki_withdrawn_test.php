@@ -45,7 +45,7 @@ check('置き場が空なら出ない', reiki_source_withdrawn_date('', 'c104RG0
 
 $notice = reiki_withdrawn_notice('2026-12-05');
 check('日付の頭の 0 を外して出す', str_contains($notice, '2026年12月5日に確認'));
-check('廃止と決めつけない', str_contains($notice, '分かりません'));
+check('廃止と決めつけない', str_contains($notice, '不明です'));
 check('日付が無ければ何も出さない', reiki_withdrawn_notice('') === '');
 
 $minutes = ['doc_type' => 'minutes', 'slug' => '03203-ofunato-shi', 'source_file' => 'c104RG00000019_j.html'];

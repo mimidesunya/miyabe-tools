@@ -278,10 +278,10 @@ function miyabe_hyoka_display_sheet_canvas_html(array $page): string
 function miyabe_hyoka_display_sheet_page_html(array $page): string
 {
     if (!empty($page['image_only'])) {
-        return '<p class="detail-note">この頁には文字の層がありません。原典の PDF をご覧ください。</p>';
+        return '<p class="detail-note">このページにはテキストデータがありません。原典の PDF をご覧ください。</p>';
     }
     if (!empty($page['garbled'])) {
-        return '<p class="detail-note">この頁の文字の層は文字化けしていて読めません。原典の PDF をご覧ください。</p>';
+        return '<p class="detail-note">このページのテキストデータは文字化けのため表示できません。原典の PDF をご覧ください。</p>';
     }
     if (isset($page['plain'])) {
         return '<pre class="hyoka-sheet-plain">' . htmlspecialchars((string)$page['plain'], ENT_QUOTES, 'UTF-8') . '</pre>';
@@ -315,10 +315,10 @@ function miyabe_hyoka_display_sheet_page_html(array $page): string
 function miyabe_hyoka_display_sheet_page_text(array $page): string
 {
     if (!empty($page['image_only'])) {
-        return '（この頁には文字の層がありません）';
+        return '（このページにはテキストデータがありません）';
     }
     if (!empty($page['garbled'])) {
-        return '（この頁の文字の層は文字化けしていて読めません）';
+        return '（このページのテキストデータは文字化けのため表示できません）';
     }
     if (isset($page['plain'])) {
         return trim((string)$page['plain']);
@@ -374,11 +374,11 @@ function miyabe_hyoka_display_sheet_html(array $sheet, string $sourceUrl = ''): 
     $index = array_search($number, $pages, true);
     $html = '<div class="hyoka-sheet-nav">';
     if ($index !== false && $index > 0) {
-        $html .= '<button type="button" data-sheet-page="' . $pages[$index - 1] . '">前の頁</button>';
+        $html .= '<button type="button" data-sheet-page="' . $pages[$index - 1] . '">前のページ</button>';
     }
-    $html .= '<span>原典 ' . $number . '頁（全 ' . count($pages) . ' 頁）</span>';
+    $html .= '<span>原典 ' . $number . 'ページ（全 ' . count($pages) . ' ページ）</span>';
     if ($index !== false && $index < count($pages) - 1) {
-        $html .= '<button type="button" data-sheet-page="' . $pages[$index + 1] . '">次の頁</button>';
+        $html .= '<button type="button" data-sheet-page="' . $pages[$index + 1] . '">次のページ</button>';
     }
     if ($sourceUrl !== '' && preg_match('#^https?://#i', $sourceUrl)) {
         $base = preg_replace('/#.*$/', '', $sourceUrl);
@@ -512,11 +512,11 @@ function miyabe_hyoka_display_pivot_html(mixed $table, string $title): string
         $hasYen = $hasYen || (is_array($row) && is_array($row['yen'] ?? null));
     }
     $note = $hasYen
-        ? '（円にそろえ、万円未満は四捨五入' . ($unit !== '' ? '。原典の単位は' . $unit : '') . '）'
+        ? '（円に換算し、万円未満は四捨五入' . ($unit !== '' ? '。原典の単位は' . $unit : '') . '）'
         : ($unit !== '' ? '（単位：' . $unit . '）' : '');
     $html = '<h3 class="hyoka-record-subhead">' . miyabe_hyoka_display_h($title)
         . ($note !== '' ? '<small>' . miyabe_hyoka_display_h($note) . '</small>' : '') . '</h3>'
-        . '<div class="hyoka-sheet-scroll"><table class="hyoka-record-table"><thead><tr><th scope="col">欄</th>';
+        . '<div class="hyoka-sheet-scroll"><table class="hyoka-record-table"><thead><tr><th scope="col">項目</th>';
     foreach ($table['columns'] as $column) {
         $year = (int)($column['year'] ?? 0);
         $html .= '<th scope="col">' . miyabe_hyoka_display_h(($year > 0 ? $year . '年度' : '') . ' ' . (string)($column['stage'] ?? '')) . '</th>';
@@ -602,7 +602,7 @@ function miyabe_hyoka_display_evaluations_html(mixed $evaluations): string
         foreach (['achievement' => '達成度', 'overall' => '総合評価'] as $key => $name) {
             $level = $evaluation[$key] ?? null;
             if (is_array($level) && (string)($level['level'] ?? '') !== '') {
-                $parts[] = $name . '（そろえた段階）: ' . miyabe_hyoka_display_level_text($level, (string)($level['raw'] ?? ''));
+                $parts[] = $name . '（共通の段階）: ' . miyabe_hyoka_display_level_text($level, (string)($level['raw'] ?? ''));
             }
         }
         foreach (array_filter($evaluation['aspect_levels'] ?? [], 'is_array') as $aspect) {
@@ -638,12 +638,12 @@ function miyabe_hyoka_display_policy_html(array $record): string
     $html = '';
     $path = array_values(array_filter($record['policy_path'] ?? [], 'is_array'));
     if ($path !== []) {
-        $html .= '<h3 class="hyoka-record-subhead">体系の道筋</h3><ol class="hyoka-record-path">';
+        $html .= '<h3 class="hyoka-record-subhead">政策体系での位置付け</h3><ol class="hyoka-record-path">';
         foreach ($path as $step) {
             $head = trim((string)($step['level'] ?? '') . ' ' . (string)($step['code'] ?? '') . ' ' . (string)($step['name'] ?? ''));
             $goal = (string)($step['goal'] ?? '');
             // この文書に体系図が無く、同じ年度のほかの文書（分冊の前の方など）から補った段
-            $from = (string)($step['from_doc'] ?? '') !== '' ? '<small>同じ年度のほかの文書の体系図から補った段</small>' : '';
+            $from = (string)($step['from_doc'] ?? '') !== '' ? '<small>同じ年度の別文書の体系図から補完</small>' : '';
             $html .= '<li>' . miyabe_hyoka_display_h($head) . ($goal !== '' ? '<small>' . miyabe_hyoka_display_h($goal) . '</small>' : '') . $from . '</li>';
         }
         $html .= '</ol>';
@@ -653,8 +653,8 @@ function miyabe_hyoka_display_policy_html(array $record): string
     $notes = array_filter([
         (string)($record['level'] ?? '') !== '' ? '階層: ' . $record['level'] : '',
         $parent !== [] ? '親の事業: ' . ((string)($parent['name'] ?? '') ?: (string)($parent['record_id'] ?? '')) : '',
-        (string)($variant['base_name'] ?? '') !== '' ? '分け: ' . $variant['base_name'] . ' の ' . (string)($variant['label'] ?? '') : '',
-        ($record['is_main'] ?? null) === true ? '主な事業（体系図の印）' : '',
+        (string)($variant['base_name'] ?? '') !== '' ? '区分: ' . $variant['base_name'] . ' の ' . (string)($variant['label'] ?? '') : '',
+        ($record['is_main'] ?? null) === true ? '主な事業（体系図の記載による）' : '',
     ]);
     if ($notes !== []) {
         $html .= '<p class="hyoka-record-notes">' . miyabe_hyoka_display_h(implode(' / ', $notes)) . '</p>';
@@ -674,7 +674,7 @@ function miyabe_hyoka_display_texts_html(array $record): string
             $label = trim((string)($text['label'] ?? ''));
             $html .= '<div><dt>' . miyabe_hyoka_display_h($name !== '' ? $name : $label);
             if ($label !== '' && $name !== '' && $label !== $name) {
-                $html .= '<small>原典の欄名: ' . miyabe_hyoka_display_h($label) . '</small>';
+                $html .= '<small>原典の項目名: ' . miyabe_hyoka_display_h($label) . '</small>';
             }
             $html .= '</dt><dd>' . miyabe_hyoka_display_h((string)($text['text'] ?? '')) . '</dd></div>';
         }
@@ -694,8 +694,8 @@ function miyabe_hyoka_display_checks_html(mixed $checks): string
     if ($pairs === 0 && $problems === []) {
         return '';
     }
-    $html = '<p class="hyoka-record-checks">検算: 合計と内訳を ' . number_format($pairs) . ' 組確かめ、'
-        . ($problems === [] ? 'すべて合っています。' : '合わないものがあります（原典のまま載せています）。') . '</p>';
+    $html = '<p class="hyoka-record-checks">検算: 合計と内訳 ' . number_format($pairs) . ' 組を照合し、'
+        . ($problems === [] ? 'すべて一致しました。' : '一致しないものがあります（原典のとおり掲載しています）。') . '</p>';
     if ($problems !== []) {
         $html .= '<ul class="hyoka-record-checks">';
         foreach ($problems as $problem) {
@@ -718,7 +718,7 @@ function miyabe_hyoka_display_record_body_html(array $record, string $sourceUrl)
         $label = trim((string)($field['label'] ?? ''));
         $html .= '<div><dt>' . miyabe_hyoka_display_h($name);
         if ($label !== '' && $label !== $name) {
-            $html .= '<small>原典の欄名: ' . miyabe_hyoka_display_h($label) . '</small>';
+            $html .= '<small>原典の項目名: ' . miyabe_hyoka_display_h($label) . '</small>';
         }
         $html .= '</dt><dd>' . miyabe_hyoka_display_h((string)($field['text'] ?? '')) . '</dd></div>';
     }
@@ -734,7 +734,7 @@ function miyabe_hyoka_display_record_body_html(array $record, string $sourceUrl)
     $raw = array_merge(array_values(array_filter($record['raw_fields'] ?? [], 'is_array')),
         array_values(array_filter($record['extra_fields'] ?? [], 'is_array')));
     if ($raw !== []) {
-        $html .= '<h3 class="hyoka-record-subhead">そのほかの欄（原典の欄名のまま）</h3><dl class="hyoka-record-fields is-raw">';
+        $html .= '<h3 class="hyoka-record-subhead">その他の項目（原典の項目名のまま）</h3><dl class="hyoka-record-fields is-raw">';
         foreach ($raw as $field) {
             $section = (string)($field['section'] ?? '');
             $html .= '<div><dt>' . miyabe_hyoka_display_h((string)($field['label'] ?? ''))
@@ -785,7 +785,7 @@ function miyabe_hyoka_display_location_label(array $record): string
 {
     $page = (int)($record['page'] ?? 0);
     if ($page > 0) {
-        return '原典 ' . $page . '頁';
+        return '原典 ' . $page . 'ページ';
     }
     $sheet = trim((string)($record['sheet'] ?? ''));
     $cells = trim((string)($record['cells'] ?? ''));
@@ -795,10 +795,10 @@ function miyabe_hyoka_display_location_label(array $record): string
 function miyabe_hyoka_display_fetch_label(string $status): string
 {
     return match ($status) {
-        'ok' => '集めた',
-        'partial' => '一部だけ集めた',
-        'entry_unreachable' => '掲載ページを開けない',
-        'error' => '集められなかった',
-        default => 'まだ集めていない',
+        'ok' => '収集済み',
+        'partial' => '一部収集済み',
+        'entry_unreachable' => '掲載ページに接続できない',
+        'error' => '収集失敗',
+        default => '未収集',
     };
 }

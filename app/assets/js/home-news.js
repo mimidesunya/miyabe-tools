@@ -49,7 +49,7 @@
         var count = list.querySelectorAll('.news-item').length;
         section.classList.add('is-collapsed');
         more.hidden = count <= COLLAPSED_COUNT;
-        more.textContent = '残り ' + Math.max(0, count - COLLAPSED_COUNT) + ' 件も見る';
+        more.textContent = '残り ' + Math.max(0, count - COLLAPSED_COUNT) + ' 件を表示';
     }
 
     function show(payload) {

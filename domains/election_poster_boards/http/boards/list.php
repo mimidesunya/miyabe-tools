@@ -251,18 +251,18 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
     <div class="header">
         <div>
             <h1>掲示場の一覧</h1>
-            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。グループに入っている人だけが見られます）<?php endif; ?></div>
+            <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。グループの参加者のみ閲覧可）<?php endif; ?></div>
         </div>
         <div class="header-links">
             <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?> 件</span>
             <a href="/">トップ</a>
             <?php $mapQuery = ltrim(($record !== null ? '&r=' . rawurlencode($record['record']) : '') . poster_boards_ward_query($ward), '&'); ?>
-            <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $mapQuery !== '' ? '?' . h($mapQuery) : ''; ?>">地図で見る</a>
-            <?php if ($record !== null): ?><a href="/boards/records.php">記録を選ぶ</a><?php endif; ?>
+            <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $mapQuery !== '' ? '?' . h($mapQuery) : ''; ?>">地図で表示</a>
+            <?php if ($record !== null): ?><a href="/boards/records.php">記録の一覧</a><?php endif; ?>
             <?php if ($me): ?>
                 <span><?php echo h($me['name'] ?? ''); ?> さんでログイン中</span>
                 <?php if (poster_boards_is_admin($me) && $record === null): ?>
-                    <a href="/boards/users.php?slug=<?php echo h($requestSlug); ?>">記録した人の一覧</a>
+                    <a href="/boards/users.php?slug=<?php echo h($requestSlug); ?>">記録者の一覧</a>
                 <?php endif; ?>
                 <a href="/line/logout.php">ログアウト</a>
             <?php else: ?>
@@ -318,7 +318,7 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
                     <?php if ($me): ?>
                         <label style="margin-left: 15px;">
                             <input type="checkbox" name="mine" value="1" onchange="this.form.submit()" <?php echo $onlyMine ? 'checked' : ''; ?>>
-                            自分が記録したものだけ
+                            自分の記録のみ
                         </label>
                     <?php endif; ?>
                 </div>
@@ -333,14 +333,14 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
                         <th>住所</th>
                         <th>設置場所</th>
                         <th>状態</th>
-                        <th>記録した日時</th>
+                        <th>記録日時</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($boards)): ?>
                         <tr>
                             <td colspan="5" style="text-align: center; padding: 40px 20px; color: #999;">
-                                当てはまる掲示場はありません
+                                該当する掲示場はありません
                             </td>
                         </tr>
                     <?php else: ?>

@@ -61,7 +61,7 @@ function un_api_choice(array $query, string $key, array $allowed, string $what):
 {
     $value = un_api_param($query, $key);
     if ($value !== null && !in_array($value, $allowed, true)) {
-        throw new UnApiError(400, 'invalid_request', "{$key}（{$what}）は次のどれかです: " . implode('・', $allowed) . '。');
+        throw new UnApiError(400, 'invalid_request', "{$key}（{$what}）は次のいずれかを指定してください: " . implode('・', $allowed) . '。');
     }
     return $value;
 }
@@ -208,7 +208,7 @@ function un_api_topic_catalog(): array
 function un_api_list(array $query): array
 {
     $body = un_api_body($query);
-    $source = un_api_choice($query, 'source', array_keys(un_sources()), '出どころ');
+    $source = un_api_choice($query, 'source', array_keys(un_sources()), '出典');
     $topic = un_api_choice($query, 'topic', array_keys(un_topics()), '主題');
     $type = un_api_param($query, 'type');
     $year = un_api_year($query, 'year');
@@ -216,11 +216,11 @@ function un_api_list(array $query): array
     $yearTo = un_api_year($query, 'year_to');
     $q = un_api_param($query, 'q');
     if ($q !== null && mb_strlen($q) > 100) {
-        throw new UnApiError(400, 'invalid_request', 'q は 100 字までです。');
+        throw new UnApiError(400, 'invalid_request', 'q は 100 文字以内で指定してください。');
     }
-    $sort = un_api_choice($query, 'sort', ['date', 'topic'], '並び') ?? ($topic !== null ? 'topic' : 'date');
+    $sort = un_api_choice($query, 'sort', ['date', 'topic'], '並び順') ?? ($topic !== null ? 'topic' : 'date');
     if ($sort === 'topic' && $topic === null) {
-        throw new UnApiError(400, 'invalid_request', 'sort=topic には topic が要ります。');
+        throw new UnApiError(400, 'invalid_request', 'sort=topic には topic の指定が必要です。');
     }
     $page = un_api_int($query, 'page', 1, 1, 10000);
     $perPage = un_api_int($query, 'per_page', 30, 1, UN_API_MAX_PER_PAGE);
@@ -302,25 +302,26 @@ function un_api_document(array $query): array
     if ($kind === 'recommendation') {
         $item = un_recommendation($plain);
         if ($item === null) {
-            throw new UnApiError(404, 'not_found', 'その勧告はありません。');
+            throw new UnApiError(404, 'not_found', '該当する勧告がありません。');
         }
         return ['status' => 'ok', 'kind' => 'recommendation', 'recommendation' => un_api_recommendation_item($item), 'note' => UN_LANGUAGE_NOTE];
     }
     $document = un_document($plain);
     if ($document === null) {
-        throw new UnApiError(404, 'not_found', 'その文書はありません。');
+        throw new UnApiError(404, 'not_found', '該当する文書がありません。');
     }
     $lang = un_api_choice($query, 'lang', ['en', 'ja'], '言語') ?? 'en';
     $translation = un_translation($document);
     if ($lang === 'ja' && $translation === null) {
-        throw new UnApiError(404, 'not_found', 'その文書には政府の仮訳がありません（英語の原文だけです）。');
+        throw new UnApiError(404, 'not_found', 'この文書には政府の仮訳がありません（英語の原文のみ）。');
     }
     $pages = un_document_pages($plain, $lang);
     $count = count($pages);
     $from = un_api_int($query, 'page_from', 1, 1, max(1, $count));
     $to = un_api_int($query, 'page_to', $count, $from, max($from, $count));
     $maxChars = un_api_int($query, 'max_chars', UN_API_DEFAULT_CHARS, 0, UN_API_MAX_CHARS);
-    $word = un_page_word($lang === 'ja' ? $translation : $document);
+    // 印は MCP の説明にある〔N頁〕の形。画面の「ページ」とは別に決める。
+    $word = !empty(($lang === 'ja' ? $translation : $document)['paged']) ? '頁' : '区切り';
     $ocrPages = un_ocr_pages($lang === 'ja' ? $translation : $document);
     $langMark = $lang === 'ja' ? '・仮訳' : '';
     $parts = [];

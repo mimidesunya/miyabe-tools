@@ -58,11 +58,11 @@ $found = miyabe_hyoka_display_find_record("hyoka:{$slug}:{$docId}", 'r2');
 check('事業を ID で引く', $found !== null && $found['source_url'] === 'https://example.jp/a.pdf#old');
 $html = miyabe_hyoka_display_record_body_html($found['record'], $found['source_url']);
 check('中身の文字を逃がす', str_contains($html, '防災&lt;script&gt;') && !str_contains($html, '<script>'));
-check('原典の欄名が標準の名前と違えば添える', str_contains($html, '原典の欄名: 事務事業名'));
-check('そのほかの欄も出す', str_contains($html, 'そのほかの欄') && str_contains($html, '事業概要'));
-check('原典の頁へ飛ぶ（元の # は外す）', str_contains($html, 'href="https://example.jp/a.pdf#page=3"') && str_contains($html, '原典 3頁を開く'));
+check('原典の欄名が標準の名前と違えば添える', str_contains($html, '原典の項目名: 事務事業名'));
+check('そのほかの欄も出す', str_contains($html, 'その他の項目') && str_contains($html, '事業概要'));
+check('原典の頁へ飛ぶ（元の # は外す）', str_contains($html, 'href="https://example.jp/a.pdf#page=3"') && str_contains($html, '原典 3ページを開く'));
 check('一覧の札は長い文を切る', miyabe_hyoka_display_short(str_repeat('あ', 40), 30) === str_repeat('あ', 30) . '…');
-check('取得の状態の名前', miyabe_hyoka_display_fetch_label('entry_unreachable') === '掲載ページを開けない');
+check('取得の状態の名前', miyabe_hyoka_display_fetch_label('entry_unreachable') === '掲載ページに接続できない');
 
 // --- 検索結果の一覧に添える事業
 $found = miyabe_hyoka_display_search_records("hyoka:{$slug}:{$docId}", ['訓練']);
@@ -119,10 +119,10 @@ check('空の升目も残す', str_contains($sheetHtml, '<td></td>'));
 check('列の幅を保つ', str_contains($sheetHtml, '<col style="width:25.0%">'));
 check('表の外の文字を上から順に出す', strpos($sheetHtml, '令和6年度') < strpos($sheetHtml, '事業名'));
 check('縦書きの文字も出す', str_contains($sheetHtml, '縦の字'));
-check('次の頁へ動ける', str_contains($sheetHtml, 'data-sheet-page="2"') && !str_contains($sheetHtml, '前の頁'));
+check('次の頁へ動ける', str_contains($sheetHtml, 'data-sheet-page="2"') && !str_contains($sheetHtml, '前のページ'));
 check('原典の頁へ飛ぶ', str_contains($sheetHtml, 'href="https://example.jp/a.pdf#page=1"'));
 check('文字化けの頁はそう書く', str_contains(miyabe_hyoka_display_sheet_page_html($sheetLines[2]), '文字化け'));
-check('画像だけの頁はそう書く', str_contains(miyabe_hyoka_display_sheet_page_html($sheetLines[3]), '文字の層がありません'));
+check('画像だけの頁はそう書く', str_contains(miyabe_hyoka_display_sheet_page_html($sheetLines[3]), 'テキストデータがありません'));
 check('図形の多い頁は文字のまま出す', str_contains(miyabe_hyoka_display_sheet_page_html($sheetLines[4]), '&lt;文字&gt;'));
 $canvasHtml = miyabe_hyoka_display_sheet_page_html(['page' => 5, 'width' => 595.0, 'height' => 842.0, 'tables' => [], 'lines' => [], 'canvas' => [
     ['l' => 10.5, 't' => 20.25, 's' => 1.4, 'x' => '事業<名>'],
@@ -178,7 +178,7 @@ check('金額は年度と段階の表にする', str_contains($formHtml, '（単
 check('金額の欄名も逃がす', str_contains($formHtml, '総コスト&lt;A+B&gt;'));
 check('指標の目標と実績を出す', str_contains($formHtml, '受講者数') && str_contains($formHtml, '<td>612</td>') && !str_contains($formHtml, '達成率'));
 check('評価の段階を出す', str_contains($formHtml, '所管局') && str_contains($formHtml, '必要性: A'));
-check('検算の結果を出す', str_contains($formHtml, '合計と内訳を 4 組確かめ、すべて合っています'));
+check('検算の結果を出す', str_contains($formHtml, '合計と内訳 4 組を照合し、すべて一致しました'));
 // 形 2.0 の体系の道筋、分け、主な事業、そろえた評価と理由、文章の項目、そのほかの欄
 $form2 = $formRecord + [
     'policy_path' => [['level' => '基本政策', 'code' => '5', 'name' => '市民自治の地域づくり'],
@@ -194,19 +194,19 @@ $form2['evaluations'][0] += [
 ];
 $form2Html = miyabe_hyoka_display_record_body_html($form2, '');
 check('体系の道筋を上の段から出す', str_contains($form2Html, '<ol class="hyoka-record-path"><li>基本政策 5 市民自治の地域づくり</li><li>施策 5-2-1 人権尊重のまちづくり<small>差別の無い社会</small>'));
-check('階層・分け・主な事業を出す', str_contains($form2Html, '階層: 事務事業 / 分け: 人権関連事業 の 川崎区 / 主な事業（体系図の印）'));
-check('そろえた評価に原典の記載を添える', str_contains($form2Html, '達成度（そろえた段階）: 目標を下回る（原典 1「目標を下回った」）')
+check('階層・分け・主な事業を出す', str_contains($form2Html, '階層: 事務事業 / 区分: 人権関連事業 の 川崎区 / 主な事業（体系図の記載による）'));
+check('そろえた評価に原典の記載を添える', str_contains($form2Html, '達成度（共通の段階）: 目標を下回る（原典 1「目標を下回った」）')
     && str_contains($form2Html, '観点 必要性: 高い（原典 A「必要性が高い」）'));
 $form2['evaluations'][0]['aspect_levels'][0]['aspect_raw'] = '市民のニーズ';
 check('観点の中の問いを括弧で添える', str_contains(miyabe_hyoka_display_record_body_html($form2, ''), '観点 必要性（市民のニーズ）: 高い'));
 check('評価の理由を全文で出す', str_contains($form2Html, '<dt>評価の理由（必要性）</dt><dd>相談が増えている</dd>'));
-check('文章の項目は標準の名前と原典の欄名', str_contains($form2Html, '事業の内容・手段<small>原典の欄名: 事業内容</small></dt><dd>隣保館を運営する'));
-check('そのほかの欄は区画の名前を添えて 1 つの見出しにまとめる', substr_count($form2Html, 'そのほかの欄') === 1
+check('文章の項目は標準の名前と原典の欄名', str_contains($form2Html, '事業の内容・手段<small>原典の項目名: 事業内容</small></dt><dd>隣保館を運営する'));
+check('そのほかの欄は区画の名前を添えて 1 つの見出しにまとめる', substr_count($form2Html, 'その他の項目') === 1
     && str_contains($form2Html, '<dt>事業開始年度<small>事業の概要</small></dt><dd>1970</dd>') && str_contains($form2Html, '人権教育法'));
 $form2['policy_path'][0]['from_doc'] = 'cccccccccccccccc';
 check('ほかの文書から補った段にはそう添える', str_contains(miyabe_hyoka_display_record_body_html($form2, ''),
-    '<li>基本政策 5 市民自治の地域づくり<small>同じ年度のほかの文書の体系図から補った段</small></li>'));
-check('2.0 の項目が無い記録には出さない', !str_contains($formHtml, '体系の道筋') && !str_contains($formHtml, '事業の説明'));
+    '<li>基本政策 5 市民自治の地域づくり<small>同じ年度の別文書の体系図から補完</small></li>'));
+check('2.0 の項目が無い記録には出さない', !str_contains($formHtml, '政策体系での位置付け') && !str_contains($formHtml, '事業の説明'));
 check('表の無い記録には表を出さない', !str_contains(miyabe_hyoka_display_record_body_html(
     ['id' => 'r9', 'fields' => [['key' => 'project_name', 'name' => '事業名', 'label' => '', 'text' => '広報事業']], 'raw_fields' => []], ''
 ), 'hyoka-record-table'));

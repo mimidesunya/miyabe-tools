@@ -57,10 +57,10 @@ foreach ($real as $verdict => $items) {
             // 不審な点には、結論・確率・根拠・正常な説明・確かめる方法をいつもそろえる
             $n = preg_match_all('/^\*\*結論：/mu', $item['body']);
             check("{$label}: どの不審な点にも5つの項目がある", $n > 0
-                && substr_count($item['body'], '### 偶然でこうなる確率') === $n
+                && substr_count($item['body'], '### 偶然に起こる確率') === $n
                 && substr_count($item['body'], '### 不審と考える根拠') === $n
-                && substr_count($item['body'], '### 正常な入札でも説明がつくか') === $n
-                && substr_count($item['body'], '### 確かめる方法') === $n);
+                && substr_count($item['body'], '### 正常な入札として説明できるか') === $n
+                && substr_count($item['body'], '### 確認する方法') === $n);
         }
     }
 }

@@ -17,7 +17,7 @@
         if (date && !Number.isNaN(date.getTime())) {
             return date.toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
         }
-        return `録音の ${line.start}秒`;
+        return `録音開始から ${line.start}秒`;
     };
 
     class Row {

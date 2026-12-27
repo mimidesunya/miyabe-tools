@@ -62,7 +62,7 @@ function registry_warning_summary(string $code, string $slug, string $name, arra
 // 直島町は台帳で取得対象外（not_published）。
 $summary = registry_warning_summary('37364', '37364-naoshima-cho', '直島町', ['会議録本体ではない候補を除外 21件']);
 $visible = $summary['visible_features'][0] ?? [];
-if (($visible['status_label'] ?? '') !== '集めない') {
+if (($visible['status_label'] ?? '') !== '収集対象外') {
     $failures[] = '取得対象外の取得元が、残った警告で「' . ($visible['status_label'] ?? '(空)') . '」と出た';
 }
 
@@ -80,12 +80,12 @@ if (!in_array($line, $visible['display']['warning_lines'] ?? [], true)) {
 // 興部町は台帳で取得対象外（not_published）。昔取った議会だよりが検索に載らずに残っている。
 $summary = registry_warning_summary('01561', '01561-okoppe-cho', '興部町', [], true);
 $visible = $summary['visible_features'][0] ?? [];
-if (($visible['status_label'] ?? '') !== '集めない') {
+if (($visible['status_label'] ?? '') !== '収集対象外') {
     $failures[] = '取得対象外の取得元が、残った未索引のデータで「' . ($visible['status_label'] ?? '(空)') . '」と出た';
 }
 
 // 件数や失敗の記録も、昔の実行の名残なので出さない。
-if (($visible['display']['label'] ?? '') !== '集めない' || ($visible['display']['progress_current'] ?? null) !== null) {
+if (($visible['display']['label'] ?? '') !== '収集対象外' || ($visible['display']['progress_current'] ?? null) !== null) {
     $failures[] = '取得対象外の取得元に、昔の実行の表示「' . ($visible['display']['label'] ?? '(空)') . '」が残っている';
 }
 if (($visible['acquisition_state'] ?? '') !== 'unacquired' || ($visible['acquisition_detail'] ?? '') !== '') {

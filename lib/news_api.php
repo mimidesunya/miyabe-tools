@@ -56,7 +56,7 @@ function news_api_open(): PDO
 {
     $path = news_api_index_path();
     if (!is_file($path)) {
-        throw new NewsApiError(503, 'unavailable', 'お知らせの索引がまだありません。');
+        throw new NewsApiError(503, 'unavailable', 'お知らせの索引が作成されていません。');
     }
     $pdo = new PDO('sqlite:' . $path, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -117,7 +117,7 @@ function news_api_date(array $query, string $key): ?string
     }
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
     if ($date === false || $date->format('Y-m-d') !== $value) {
-        throw new NewsApiError(400, 'invalid_request', "{$key} は YYYY-MM-DD の形の日付です。");
+        throw new NewsApiError(400, 'invalid_request', "{$key} は YYYY-MM-DD 形式の日付で指定してください。");
     }
     return $value;
 }
@@ -142,12 +142,12 @@ function news_api_resolve_municipality(PDO $pdo, array $query, ?string $prefCode
     $name = news_api_param($query, 'municipality');
     if ($slug !== null) {
         if (preg_match(NEWS_API_SLUG_PATTERN, $slug, $match) !== 1) {
-            throw new NewsApiError(400, 'invalid_request', 'slug の形が違います（例: 13209-machida-shi）。');
+            throw new NewsApiError(400, 'invalid_request', 'slug の形式が正しくありません（例: 13209-machida-shi）。');
         }
         $code = $match[1];
     } elseif ($code !== null) {
         if (preg_match('/^\d{5,6}$/', $code) !== 1) {
-            throw new NewsApiError(400, 'invalid_request', 'municipality_code は 5 桁（検査数字つきなら 6 桁）の数字です。');
+            throw new NewsApiError(400, 'invalid_request', 'municipality_code は 5 桁（検査数字付きなら 6 桁）の数字です。');
         }
         $code = substr($code, 0, 5);
     }
@@ -165,7 +165,7 @@ function news_api_resolve_municipality(PDO $pdo, array $query, ?string $prefCode
     }
     $name = preg_replace('/[\s　]+/u', '', $name) ?? $name;
     if (mb_strlen($name) > 40) {
-        throw new NewsApiError(400, 'invalid_request', 'municipality は 40 字までです。');
+        throw new NewsApiError(400, 'invalid_request', 'municipality は 40 文字以内で指定してください。');
     }
     // 「町田市」も「東京都町田市」も受ける。
     $sql = 'SELECT * FROM municipalities WHERE (name = :name OR pref_name || name = :name)';
@@ -178,10 +178,10 @@ function news_api_resolve_municipality(PDO $pdo, array $query, ?string $prefCode
     $statement->execute($params);
     $rows = $statement->fetchAll();
     if ($rows === []) {
-        throw new NewsApiError(422, 'municipality_not_found', "「{$name}」という自治体が見つかりません。市区町村名は「町田市」のように、市・町・村・区まで書いてください。");
+        throw new NewsApiError(422, 'municipality_not_found', "「{$name}」という自治体が見つかりません。市区町村名は「町田市」のように、市・町・村・区まで入力してください。");
     }
     if (count($rows) > 1) {
-        throw new NewsApiError(422, 'ambiguous_municipality', "「{$name}」という自治体が複数あります。pref_code か municipality_code で 1 つに絞ってください。", [
+        throw new NewsApiError(422, 'ambiguous_municipality', "「{$name}」という自治体が複数あります。pref_code か municipality_code で 1 つに特定してください。", [
             'candidates' => array_map(static fn(array $row): array => [
                 'municipality_name' => $row['name'],
                 'pref_name' => $row['pref_name'],
@@ -270,7 +270,7 @@ function news_api_list(array $query, ?PDO $pdo = null, ?string $today = null): a
     }
     $q = news_api_param($query, 'q');
     if ($q !== null && mb_strlen($q) > NEWS_API_MAX_QUERY_CHARS) {
-        throw new NewsApiError(400, 'invalid_request', 'q は ' . NEWS_API_MAX_QUERY_CHARS . ' 字までです。');
+        throw new NewsApiError(400, 'invalid_request', 'q は ' . NEWS_API_MAX_QUERY_CHARS . ' 文字以内で指定してください。');
     }
     // 言葉は題名と概要を 1 件ずつ見るので、全国では期間を区切る（全国の 10 万 8 千件で 1.1 秒。1 日 2,400 件ずつ増える）。
     $note = null;
@@ -278,18 +278,18 @@ function news_api_list(array $query, ?PDO $pdo = null, ?string $today = null): a
         $today ??= (new DateTimeImmutable('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
         if ($since === null) {
             $since = (new DateTimeImmutable($until ?? $today))->modify('-' . (NEWS_API_NATIONWIDE_Q_DEFAULT_DAYS - 1) . ' days')->format('Y-m-d');
-            $note = '全国を言葉で絞るときは、since を書かなければ直近 ' . NEWS_API_NATIONWIDE_Q_DEFAULT_DAYS . ' 日です。';
+            $note = '全国をキーワードで検索する場合、since を省略すると直近 ' . NEWS_API_NATIONWIDE_Q_DEFAULT_DAYS . ' 日間が対象です。';
         }
         $days = (int)(new DateTimeImmutable($since))->diff(new DateTimeImmutable($until ?? $today))->format('%a') + 1;
         if ($days > NEWS_API_NATIONWIDE_Q_DAYS) {
-            throw new NewsApiError(400, 'invalid_request', '全国を言葉で絞るときは、期間を ' . NEWS_API_NATIONWIDE_Q_DAYS
-                . ' 日以内にしてください。都道府県か自治体を指定すれば、期間は自由です。');
+            throw new NewsApiError(400, 'invalid_request', '全国をキーワードで検索する場合は、期間を ' . NEWS_API_NATIONWIDE_Q_DAYS
+                . ' 日以内にしてください。都道府県または自治体を指定した場合、期間の制限はありません。');
         }
     }
     $page = news_api_int($query, 'page', 1, 1, NEWS_API_MAX_WINDOW);
     $perPage = news_api_int($query, 'per_page', 20, 1, NEWS_API_MAX_PER_PAGE);
     if ($page * $perPage > NEWS_API_MAX_WINDOW) {
-        throw new NewsApiError(400, 'invalid_request', 'page × per_page は ' . NEWS_API_MAX_WINDOW . ' までです。期間で絞ってください。');
+        throw new NewsApiError(400, 'invalid_request', 'page × per_page は ' . NEWS_API_MAX_WINDOW . ' までです。期間で絞り込んでください。');
     }
 
     $where = ['i.hidden = 0'];
@@ -354,7 +354,7 @@ function news_api_list(array $query, ?PDO $pdo = null, ?string $today = null): a
         'items' => $items,
     ];
     if ($municipality !== null && $municipality['slug'] === null) {
-        $payload['note'] = 'この自治体のお知らせはまだ集めていません（新着情報のフィードが見つかっていないなど）。';
+        $payload['note'] = 'この自治体のお知らせは未収集です（新着情報のフィードを確認できていない場合など）。';
     } elseif ($note !== null) {
         $payload['note'] = $note;
     }
@@ -433,7 +433,7 @@ function news_api_item(array $query, ?PDO $pdo = null): array
     $statement->execute(['slug' => $slug, 'item' => $itemId]);
     $row = $statement->fetch();
     if (!is_array($row)) {
-        throw new NewsApiError(404, 'not_found', 'そのお知らせは見つかりません。');
+        throw new NewsApiError(404, 'not_found', '該当するお知らせがありません。');
     }
     $item = news_api_item_shape($row);
     unset($item['api_item_url']);
@@ -530,6 +530,6 @@ function news_api_handle(callable $action, string $label): never
         news_api_respond(['status' => $error->statusCode, 'error' => $error->getMessage()] + $error->extra, $error->httpStatus);
     } catch (Throwable $error) {
         error_log("[api/{$label}] " . $error->getMessage());
-        news_api_respond(['status' => 'error', 'error' => 'お知らせを読めませんでした。'], 500);
+        news_api_respond(['status' => 'error', 'error' => 'お知らせを読み込めませんでした。'], 500);
     }
 }

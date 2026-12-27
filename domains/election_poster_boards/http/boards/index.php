@@ -145,7 +145,7 @@ if ($ward !== null) {
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <div id="page-header">
     <?php if ($record !== null): ?>
-      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（グループに入っている人だけが見られます）</div>
+      <div class="record-banner"><b><?php echo h((string)$record['item']['title']); ?></b>　グループ「<?php echo h((string)$record['group']['name']); ?>」の記録（グループの参加者のみ閲覧可）</div>
     <?php endif; ?>
     <?php if ($listNotice !== null): ?>
       <div class="record-banner list-notice"><?php echo h($listNotice['text']); ?></div>
@@ -162,7 +162,7 @@ if ($ward !== null) {
       <a href="<?php echo h((string)$municipality['boards']['list_url'] . $recordQuery . $wardQuery); ?>">一覧</a>
       <a href="/boards/api/kml.php?slug=<?php echo h($requestSlug . $recordQuery . $wardQuery); ?>" download class="kml-link">KML</a>
       <?php if ($record !== null): ?>
-      <a href="/boards/records.php">記録を選ぶ</a>
+      <a href="/boards/records.php">記録の一覧</a>
       <?php else: ?>
       <select aria-label="自治体を選ぶ" onchange="if (this.value) { window.location.href = this.value; }">
         <?php foreach ($switcherItems as $item): ?>
@@ -172,7 +172,7 @@ if ($ward !== null) {
           </option>
         <?php endforeach; ?>
         <?php // 一覧の無い自治体の人があきらめないよう、選ぶ欄の最後に追加の頼み方を出す（doc/groups.md R17）。 ?>
-        <option value="/support/#boards-list">一覧にない自治体は、追加を依頼する</option>
+        <option value="/support/#boards-list">一覧にない自治体の追加を依頼</option>
       </select>
       <?php endif; ?>
     </div>
@@ -180,16 +180,16 @@ if ($ward !== null) {
   <div id="controls">
     <div id="auth" style="display:flex; gap:8px; align-items:center; justify-content:flex-end;">
       <span id="auth-name" style="display:none;"></span>
-      <a id="auth-login" href="/line/login.php?slug=<?php echo h($requestSlug); ?>" style="display:none;">LINEでログインして記録する</a>
+      <a id="auth-login" href="/line/login.php?slug=<?php echo h($requestSlug); ?>" style="display:none;">LINEでログインして記録</a>
       <a id="auth-logout" href="/line/logout.php" style="display:none;">ログアウト</a>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
-      <input id="search-input" type="text" placeholder="番号・住所・設置場所で探す" />
-      <button id="search-btn">探す</button>
+      <input id="search-input" type="text" placeholder="番号・住所・設置場所で検索" />
+      <button id="search-btn">検索</button>
       <button id="help-btn">使い方</button>
     </div>
     <div style="display:flex; gap:6px; align-items:center; justify-content:flex-end;">
-      <button id="gps-btn"><span id="gps-label">現在地を追う</span><span class="gps-hint">歩くのに合わせて地図が動きます</span></button>
+      <button id="gps-btn"><span id="gps-label">現在地を追跡</span><span class="gps-hint">移動に合わせて地図が動きます</span></button>
     </div>
 
   </div>
@@ -210,11 +210,11 @@ if ($ward !== null) {
       </div>
       <hr style="border:none;border-top:1px solid #eee;margin:8px 0;">
       <div style="font-size:13px; color:#333; line-height:1.3;">
-        <div>👤 自分が記録した</div>
+        <div>👤 自分が記録</div>
         <div>💬 コメントあり</div>
       </div>
     </div>
-    <button id="offset-toggle" style="display:none;">位置を直す</button>
+    <button id="offset-toggle" style="display:none;">位置を修正</button>
   </div>
   <div id="help-modal"
     style="display:none; position:fixed; inset:0; background: rgba(0,0,0,0.4); z-index:2000; align-items:center; justify-content:center;">
@@ -227,46 +227,46 @@ if ($ward !== null) {
           style="border:none; background:#f3f4f6; border-radius:6px; padding:6px 10px; cursor:pointer;">閉じる</button>
       </div>
       <div style="padding:14px 16px; font-size:14px; color:#333; line-height:1.7;">
-        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所を地図に出し、ポスターを貼り終えたかどうかをボランティアと共有するための地図です。だれかが記録すると、ほかの人の地図にもすぐ出ます。</p>
+        <p style="margin-bottom: 1em;">選挙ポスター掲示場の場所と、ポスター貼りの進捗をボランティアと共有するための地図です。記録した内容は、他の人の地図にもすぐ反映されます。</p>
         <?php if ($record !== null): ?>
-        <p style="margin-bottom: 1em;">いま開いているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントは、このグループに入っている人だけが見られます。ほかのグループや共有の記録とは別に残ります。</p>
+        <p style="margin-bottom: 1em;">表示しているのは、グループ「<?php echo h((string)$record['group']['name']); ?>」の記録です。状態とコメントを閲覧できるのは、このグループの参加者だけです。他のグループや共有の記録とは別に保存されます。</p>
         <?php else: ?>
-        <p style="margin-bottom: 1em;">いま開いているのは共有の記録で、だれでも見られます。陣営や団体の中だけで記録したいときは、<a href="/team/">グループの記録</a>を使ってください。</p>
+        <p style="margin-bottom: 1em;">表示しているのは共有の記録で、誰でも閲覧できます。陣営や団体の中だけで記録する場合は、<a href="/team/">グループの記録</a>をご利用ください。</p>
         <?php endif; ?>
-        <p style="margin-bottom: 1em;"><b>自分の自治体が選べないときは:</b> 掲示場の一覧を取り込んだ自治体だけを選べます。ほかの自治体は、サイト管理者に一覧の追加を依頼してください（<a href="/support/#boards-list">一覧の追加の頼み方</a>）。</p>
+        <p style="margin-bottom: 1em;"><b>利用したい自治体が一覧にない場合:</b> 選択できるのは、掲示場の一覧を取り込んだ自治体だけです。その他の自治体は、サイト管理者に一覧の追加を依頼してください（<a href="/support/#boards-list">一覧の追加を依頼する方法</a>）。</p>
         <?php if ($wards !== []): ?>
-        <p style="margin-bottom: 1em;">市長の選挙は市全体が、市議会の選挙は区ごとが選挙区です。上の「市全体」を区に切り替えると、その区の掲示場だけを地図・一覧・数に出します。記録は市全体と区で共通です。</p>
+        <p style="margin-bottom: 1em;">選挙区は、市長選挙では市全体、市議会議員選挙では区ごとです。上部の「市全体」を区に切り替えると、地図・一覧・件数がその区の掲示場だけになります。記録は市全体と区で共通です。</p>
         <?php endif; ?>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">見る・探す</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">表示・検索</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li><b>探す:</b> 掲示場の番号・住所・設置場所の名前で探せます。</li>
-          <li><b>現在地を追う:</b> 押すと、歩くのに合わせて地図が動きます。もう一度押すとやめます。</li>
-          <li><b>掲示場の番号を押す:</b> 設置場所の説明と、Google マップで開くリンクが出ます。</li>
+          <li><b>検索:</b> 掲示場の番号・住所・設置場所の名前で検索できます。</li>
+          <li><b>現在地を追跡:</b> 押すと、移動に合わせて地図が動きます。もう一度押すと停止します。</li>
+          <li><b>掲示場の番号を押す:</b> 設置場所の説明と、Google マップへのリンクが表示されます。</li>
         </ul>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">状態を記録する（LINE でのログインが要ります）</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">状態を記録する（LINE でのログインが必要）</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li>ログインしてから掲示場の番号を押し、状態を選びます。</li>
-          <li><b>未着手:</b> まだ手を付けていない。</li>
-          <li><b>⏳ 着手:</b> これから貼る、または貼っている途中。</li>
-          <li><b>✅ 掲示:</b> 貼り終えた（はがす作業なら、はがし終えた）。</li>
-          <li><b>⚠️ 異常:</b> 掲示場が壊れている、ほかのポスターでふさがっているなど、貼れない。</li>
-          <li>異常のときは、コメントに様子を書いてください。</li>
+          <li>ログインしてから掲示場の番号を押し、状態を選択します。</li>
+          <li><b>未着手:</b> 作業を始めていない。</li>
+          <li><b>⏳ 着手:</b> これから貼る、または作業中。</li>
+          <li><b>✅ 掲示:</b> 貼り終えた（はがす作業では、はがし終えた）。</li>
+          <li><b>⚠️ 異常:</b> 掲示場の破損、他のポスターなどのため貼れない。</li>
+          <li>異常の場合は、コメントに状況を記入してください。</li>
         </ul>
 
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">印の意味</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">アイコンの意味</h3>
         <ul style="padding-left: 20px; margin: 0;">
-          <li>👤: 最後に記録したのが自分の掲示場。</li>
-          <li>💬: コメントが付いている掲示場。</li>
+          <li>👤: 自分が最後に記録した掲示場。</li>
+          <li>💬: コメントのある掲示場。</li>
         </ul>
 
       <div id="help-offset-section" style="display:none;">
-        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">位置を直す（ログインが要ります）</h3>
+        <h3 style="font-size:15px; font-weight:700; margin:1em 0 0.5em; border-left:4px solid #34a853; padding-left:8px;">位置を修正する（ログインが必要）</h3>
         <p style="margin:0;">
-          選挙管理委員会が掲示場を移したときや、地図の位置が実際とずれているときに使います。<br>
-          右下の「位置を直す」を押してから、掲示場の番号を引っぱって正しい場所に動かします。<br>
-          直した位置は、ほかの人の地図にも出ます。
+          掲示場が移設された場合や、地図の位置が実際と異なる場合に利用します。<br>
+          右下の「位置を修正」を押してから、掲示場の番号を正しい場所にドラッグします。<br>
+          修正した位置は、他の人の地図にも反映されます。
         </p>
       </div>
       </div>

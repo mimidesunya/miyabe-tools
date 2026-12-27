@@ -91,20 +91,20 @@ function boards_record_create(PDO $groupsPdo, array $group, array $actor, string
     $slug = resolve_municipality_slug($municipalitySlug);
     $choices ??= boards_record_municipalities(); // 試験では選べる自治体を渡す（掲示場の一覧は git に無い）
     if ($slug === '' || !isset($choices[$slug])) {
-        throw new GroupsDenied('掲示場の一覧がある自治体を選んでください。');
+        throw new GroupsDenied('掲示場の一覧がある自治体を選択してください。');
     }
     $note = trim(preg_replace('/\s+/u', ' ', $note) ?? '');
     if (mb_strlen($note) > BOARDS_RECORD_NOTE_MAX) {
-        throw new GroupsDenied('添え書きは ' . BOARDS_RECORD_NOTE_MAX . ' 字までにしてください。');
+        throw new GroupsDenied('備考は ' . BOARDS_RECORD_NOTE_MAX . ' 文字以内で入力してください。');
     }
     $title = $choices[$slug] . ($note !== '' ? ' ' . $note : '');
     return groups_item_create($groupsPdo, $group, $actor, boards_record_tool($slug), $title, true, static function (string $record) use ($slug): void {
         $dir = dirname(boards_record_db_path($record));
         if (is_dir($dir)) {
-            throw new RuntimeException('記録の置き場所がすでにあります。');
+            throw new RuntimeException('記録の保存先がすでにあります。');
         }
         if (!@mkdir($dir, 02770, true) && !is_dir($dir)) {
-            throw new RuntimeException('記録の置き場所を作れませんでした。');
+            throw new RuntimeException('記録の保存先を作成できませんでした。');
         }
         boards_record_init_db(boards_record_db_path($record), $slug);
     });
@@ -120,11 +120,11 @@ function boards_record_delete(PDO $groupsPdo, array $group, array $actor, string
         }
         foreach (scandir($dir) ?: [] as $name) {
             if ($name !== '.' && $name !== '..' && !@unlink($dir . DIRECTORY_SEPARATOR . $name)) {
-                throw new RuntimeException('記録のファイルを消せませんでした。');
+                throw new RuntimeException('記録のファイルを削除できませんでした。');
             }
         }
         if (!@rmdir($dir)) {
-            throw new RuntimeException('記録の置き場所を消せませんでした。');
+            throw new RuntimeException('記録の保存場所を削除できませんでした。');
         }
     });
 }
@@ -158,17 +158,17 @@ function boards_record_resolve(PDO $groupsPdo, string $record, string $municipal
     $item = groups_item_find($groupsPdo, 'boards', $record);
     $group = $item !== null ? groups_find_by_id($groupsPdo, (int)$item['group_id']) : null;
     if ($item === null || $group === null) {
-        throw new BoardsRecordDenied('記録が見つかりません（消されたかもしれません）。', 404);
+        throw new BoardsRecordDenied('記録が見つかりません（削除された可能性があります）。', 404);
     }
     $role = groups_role($groupsPdo, $group, $user);
     if (!groups_can_use($group, $role)) {
         throw new BoardsRecordDenied($group['status'] === 'closed' && in_array($role, ['leader', 'member'], true)
-            ? 'この記録のグループはいま閉じています。'
-            : 'この記録は、記録のグループに入っている人だけが使えます。グループに入るには、管理者に招待リンクをもらってください。', 403);
+            ? 'この記録のグループは閉鎖中です。'
+            : 'この記録を利用できるのは、グループの参加者のみです。参加するには、管理者から招待リンクを受け取ってください。', 403);
     }
     $municipality = boards_record_municipality($record);
     if ($municipality === '' || $municipality !== resolve_municipality_slug($municipalitySlug)) {
-        throw new BoardsRecordDenied('記録が見つかりません（自治体が違います）。', 404);
+        throw new BoardsRecordDenied('記録が見つかりません（自治体の指定が異なります）。', 404);
     }
     return [
         'record' => $record, 'item' => $item, 'group' => $group, 'role' => $role, 'user' => $user,
@@ -201,7 +201,7 @@ function boards_record_gate(mixed $recordParam, string $municipalitySlug, bool $
         $status = $e->status;
     } catch (Throwable $e) {
         error_log('boards record gate failed: ' . $e->getMessage());
-        $message = '記録を開けませんでした。';
+        $message = '記録を読み込めませんでした。';
         $status = 500;
     }
     http_response_code($status);

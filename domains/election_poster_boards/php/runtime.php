@@ -409,7 +409,7 @@ function poster_boards_page_meta(string $title, string $page, string $slug, stri
     $notice = poster_boards_list_notice($slug);
     $description = $municipalityName . ($ward ?? '') . 'の選挙ポスター掲示場' . ($count > 0 ? number_format($count) . 'か所' : '')
         . ($page === 'list' ? 'の一覧' : 'の地図') . ($notice !== null ? '（' . $notice['label'] . '）' : '') . 'です。'
-        . '番号・住所・設置場所が分かり、LINEでログインすると、ポスターを貼った所を記録できます。';
+        . '番号・住所・設置場所を確認でき、LINEでログインすると、ポスター貼りの進捗を記録できます。';
     $publicSlug = municipality_public_slug($slug);
     $path = $page === 'list'
         ? '/boards/list.php?slug=' . rawurlencode($publicSlug) . poster_boards_ward_query($ward)

@@ -61,32 +61,32 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
 <?php if (!$user): ?>
         <header class="docs-hero">
             <h1>ログイン</h1>
-            <p>LINE のアカウントでログインします。検索や閲覧には、ログインは要りません。</p>
+            <p>LINE のアカウントでログインします。検索や閲覧にログインは不要です。</p>
         </header>
 <?php if (!$isMobile): ?>
         <section class="docs-section qr-login" data-qr-login data-csrf="<?php echo $h(qr_login_csrf()); ?>">
             <h2>スマホで読み取ってログイン</h2>
             <div class="qr-login-box">
-                <div class="qr-login-code" data-qr-code><p class="note">QR コードを用意しています…</p></div>
+                <div class="qr-login-code" data-qr-code><p class="note">QR コードを準備中です…</p></div>
                 <ol class="docs-steps qr-login-steps">
                     <li>スマホのカメラで、この QR コードを読み取ります。</li>
-                    <li>スマホに出る「パソコンでログインする」を押します。スマホでこのサイトにログインしていなければ、先に LINE でログインします。</li>
-                    <li>このパソコンが、そのままログインします。</li>
+                    <li>スマホに表示される「パソコンでログインする」を押します。スマホでこのサイトにログインしていない場合は、先に LINE でログインします。</li>
+                    <li>このパソコンのログインが完了します。</li>
                 </ol>
             </div>
             <p class="qr-login-status" data-qr-status aria-live="polite"></p>
-            <p><button type="button" class="button-quiet" data-qr-renew hidden>QR コードを出し直す</button></p>
+            <p><button type="button" class="button-quiet" data-qr-renew hidden>QR コードを再表示</button></p>
         </section>
 <?php endif; ?>
         <section class="docs-section">
 <?php if (!$isMobile): ?>
             <h2>LINE でログイン</h2>
-            <p>パソコンの LINE のログインの画面に進みます。LINE に登録したメールアドレスとパスワードでもログインできます。</p>
+            <p>LINE のログイン画面に進みます。LINE に登録したメールアドレスとパスワードでもログインできます。</p>
 <?php else: ?>
-            <p>ログインすると、選挙ポスター掲示場の作業を記録できます。サイト管理者は、管理用の画面も開けます。</p>
+            <p>ログインすると、選挙ポスター掲示場の作業を記録できます。サイト管理者は、管理画面も利用できます。</p>
 <?php endif; ?>
             <p><a class="button login-line" href="<?php echo $h($lineHref); ?>">LINE でログイン</a></p>
-            <p class="note">LINE から受け取るのは、表示名とプロフィール画像と、LINE の利用者を見分ける番号だけです。くわしくは<a href="/privacy/#line-login">プライバシーポリシー</a>をご覧ください。</p>
+            <p class="note">LINE から取得するのは、表示名、プロフィール画像、LINE の利用者を識別する番号のみです。詳しくは<a href="/privacy/#line-login">プライバシーポリシー</a>をご覧ください。</p>
         </section>
 <?php else: ?>
         <header class="docs-hero login-identity">
@@ -100,24 +100,24 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
         </header>
 
         <section class="docs-section">
-            <h2>使える画面</h2>
+            <h2>利用できる機能</h2>
             <ul class="login-links">
                 <li>
                     <a href="/line/profile.php">選挙ポスター掲示場</a>
-                    <span class="note">掲示場の地図と、貼り付けの作業の記録。<?php if ($isAdmin): ?>参加者の一覧と作業の割り振りもここから。<?php endif; ?></span>
+                    <span class="note">掲示場の地図と、ポスター貼りの作業の記録。<?php if ($isAdmin): ?>参加者の一覧と作業の割り振りも利用できます。<?php endif; ?></span>
                 </li>
                 <li>
                     <a href="/groups/">グループ</a>
-                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。入っている人の一覧と、招待リンク（管理者）。' : 'グループを作ると、署名マップやポスター貼りツールを、入った人だけで使えます。誰でも作れます（<a href="/team/">使い方</a>）。'; ?></span>
+                    <span class="note"><?php echo $myGroups !== [] ? $h(implode('、', array_column($myGroups, 'name'))) . '。参加者の一覧と、招待リンク（管理者）。' : 'グループを作成すると、署名マップやポスター貼りツールを参加者だけで利用できます。誰でも作成できます（<a href="/team/">使い方</a>）。'; ?></span>
                 </li>
 <?php if ($myGroups !== [] || $isAdmin): ?>
                 <li>
                     <a href="/canvass/">署名マップ</a>
-                    <span class="note">グループの名簿の家を地図に出し、回った結果をグループの人と共有します。</span>
+                    <span class="note">グループの名簿の家を地図に表示し、訪問結果を参加者と共有します。</span>
                 </li>
                 <li>
                     <a href="/boards/records.php">ポスター貼りツール（グループ）</a>
-                    <span class="note">選挙ポスターをグループのボランティアで手分けして貼るための地図です。</span>
+                    <span class="note">選挙ポスターをグループのボランティアで分担して貼るための地図です。</span>
                 </li>
 <?php endif; ?>
             </ul>
@@ -129,15 +129,15 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
             <ul class="login-links">
                 <li>
                     <a href="/login/usage.php">利用状況</a>
-                    <span class="note">署名マップとポスター貼りツールが、どのグループでどれだけ使われているか。</span>
+                    <span class="note">署名マップとポスター貼りツールの、グループごとの利用状況。</span>
                 </li>
                 <li>
                     <a href="/gikai-live/recordings/">議会中継の録音</a>
-                    <span class="note">議会の生中継の録音と、その書き起こし・要約。録音はサイト管理者だけが聞けます。</span>
+                    <span class="note">議会の生中継の録音と、その書き起こし・要約。録音を再生できるのはサイト管理者だけです。</span>
                 </li>
                 <li>
                     <a href="/notes/">調査メモ</a>
-                    <span class="note">下書きの記事も、サイト管理者には一覧と記事の頁に出ます（ほかの人には出ません）。</span>
+                    <span class="note">下書きの記事も、サイト管理者には一覧と記事のページに表示されます（他の人には表示されません）。</span>
 <?php if ($drafts !== []): ?>
                     <ul>
 <?php foreach ($drafts as $draft): ?>
@@ -148,7 +148,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                 </li>
                 <li>
                     <a href="/status/">収集状況</a>
-                    <span class="note">会議録・例規集などの収集の進み具合と、全体の巡回の遅れ。だれでも見られる頁です。</span>
+                    <span class="note">会議録・例規集などの収集の進捗と、巡回の遅延。誰でも閲覧できるページです。</span>
                 </li>
             </ul>
         </section>
@@ -157,7 +157,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
 <?php if ($isMobile): ?>
         <section class="docs-section">
             <h2>パソコンでもログインする</h2>
-            <p>パソコンで <strong>tools.miya.be/login/</strong> を開くと、QR コードが出ます。それをこのスマホのカメラで読み取り、「パソコンでログインする」を押すと、パソコンもログインします。名簿の Excel の取り込みなどは、パソコンのほうが楽です。</p>
+            <p>パソコンで <strong>tools.miya.be/login/</strong> を開くと、QR コードが表示されます。このスマホのカメラで読み取り、「パソコンでログインする」を押すと、パソコンでもログインできます。名簿の Excel の取り込みなどは、パソコンでの操作をおすすめします。</p>
         </section>
 <?php endif; ?>
 
@@ -186,8 +186,8 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
         }
         function poll() {
             var left = Math.ceil((deadline - Date.now()) / 60000);
-            if (left <= 0) { stop('QR コードの期限（10 分）が切れました。「QR コードを出し直す」を押してください。'); return; }
-            status.textContent = 'スマホで読み取るのを待っています（あと ' + left + ' 分使えます）。';
+            if (left <= 0) { stop('QR コードの期限（10 分）が切れました。「QR コードを再表示」を押してください。'); return; }
+            status.textContent = 'スマホでの読み取りを待っています（有効期限: あと ' + left + ' 分）。';
             fetch('/login/qr.php?action=poll', { credentials: 'same-origin', cache: 'no-store' })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
@@ -195,12 +195,12 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                     if (d.state === 'done') {
                         clearInterval(timer);
                         timer = null;
-                        status.textContent = 'ログインしました。画面を移ります…';
+                        status.textContent = 'ログインしました。画面を切り替えます…';
                         location.href = d.next || '/login/';
                     } else if (d.state === 'denied') {
-                        stop('スマホで「やめる」が押されました。ログインするときは、「QR コードを出し直す」を押してください。');
+                        stop('スマホでキャンセルされました。ログインする場合は、「QR コードを再表示」を押してください。');
                     } else if (d.state === 'expired') {
-                        stop('この QR コードは使えなくなりました。「QR コードを出し直す」を押してください。');
+                        stop('この QR コードは無効になりました。「QR コードを再表示」を押してください。');
                     }
                 })
                 .catch(function () {});
@@ -223,7 +223,7 @@ $pageTitle = ($user ? 'ログイン中' : 'ログイン') . '｜自治体マッ�
                     timer = setInterval(poll, 2000);
                     poll();
                 })
-                .catch(function (e) { stop(e.message || 'QR コードを出せませんでした。「QR コードを出し直す」を押してください。'); });
+                .catch(function (e) { stop(e.message || 'QR コードを表示できませんでした。「QR コードを再表示」を押してください。'); });
         }
         renew.addEventListener('click', start);
         start();

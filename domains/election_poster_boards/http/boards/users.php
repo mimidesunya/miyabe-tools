@@ -51,14 +51,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     if (!poster_boards_is_admin($me)) {
         http_response_code(403);
-        echo json_encode(['error' => 'この頁はサイト管理者だけが開けます']);
+        echo json_encode(['error' => 'このページはサイト管理者のみ閲覧できます']);
         exit;
     }
 
     $toUserId = (int)($_POST['to_user_id'] ?? 0);
     if ($toUserId <= 0) {
         http_response_code(400);
-        echo json_encode(['error' => '割り振る相手を選んでください']);
+        echo json_encode(['error' => '割り振る相手を選択してください']);
         exit;
     }
 
@@ -214,7 +214,7 @@ if (!$me) {
 if (!poster_boards_is_admin($me)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=UTF-8');
-    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>開けません</title><body><h1>開けません</h1><p>この頁はサイト管理者だけが開けます。</p></body></html>';
+    echo '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><title>閲覧できません</title><body><h1>閲覧できません</h1><p>このページはサイト管理者のみ閲覧できます。</p></body></html>';
     exit;
 }
 
@@ -223,7 +223,7 @@ if (!poster_boards_is_admin($me)) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>記録した人の一覧 - <?php echo h($municipalityName); ?> 選挙ポスター掲示場</title>
+  <title>記録者の一覧 - <?php echo h($municipalityName); ?> 選挙ポスター掲示場</title>
   <?php echo site_render_favicon_links(); ?>
   <style>
     :root { --bg:#f6f8fb; --card:#fff; --text:#222; --muted:#667788; --accent:#275ea3; --success:#10b981; --error:#ef4444; --warning:#f59e0b; }
@@ -273,7 +273,7 @@ if (!poster_boards_is_admin($me)) {
   <script>if(/Line\//i.test(navigator.userAgent)&&!location.search.includes('openExternalBrowser=1')){var u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.replace(u.toString());}</script>
   <header>
     <div class="title-wrap">
-      <div class="title">記録した人の一覧</div>
+      <div class="title">記録者の一覧</div>
       <div class="subtitle"><?php echo h($municipalityName); ?></div>
     </div>
     <div class="links">
@@ -301,8 +301,8 @@ if (!poster_boards_is_admin($me)) {
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=done">掲示が多い順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=in_progress">着手が多い順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=issue">異常が多い順</a>
-      <a href="?slug=<?php echo h($requestSlug); ?>&sort=boards">記録した掲示場が多い順</a>
-      <a href="?slug=<?php echo h($requestSlug); ?>&sort=last">最後に記録したのが新しい順</a>
+      <a href="?slug=<?php echo h($requestSlug); ?>&sort=boards">記録数が多い順</a>
+      <a href="?slug=<?php echo h($requestSlug); ?>&sort=last">最終記録が新しい順</a>
       <a href="?slug=<?php echo h($requestSlug); ?>&sort=name">名前順</a>
       <div style="margin-left:auto;">
         <?php if ($me) { echo '<span class="muted">' . h($me['name'] ?? '') . ' さんでログイン中</span>'; } else { echo '<a href="/line/login.php?slug=' . h($requestSlug) . '">LINEでログイン</a>'; } ?>
@@ -312,14 +312,14 @@ if (!poster_boards_is_admin($me)) {
     <?php if (poster_boards_is_admin($me) && !empty($users)): ?>
     <div class="bulk-reassign">
       <h3>📋 着手中の掲示場をまとめて割り振る</h3>
-      <p class="muted" style="margin: 0 0 12px 0;">自分が「着手」にしている掲示場を、まとめてほかの人に割り振れます。</p>
+      <p class="muted" style="margin: 0 0 12px 0;">自分が「着手」にしている掲示場を、まとめて他の人に割り振れます。</p>
       <form id="bulkReassignForm" onsubmit="handleBulkReassign(event)">
         <input type="hidden" name="slug" value="<?php echo h($requestSlug); ?>">
         <div class="form-row">
           <div class="form-group">
             <label for="toUserId">割り振る相手</label>
             <select id="toUserId" name="to_user_id" required>
-              <option value="">選んでください</option>
+              <option value="">選択してください</option>
               <?php foreach ($users as $u): ?>
                 <?php if ($u['line_user_id'] !== ($me['id'] ?? '')): ?>
                 <option value="<?php echo (int)$u['id']; ?>">
@@ -340,9 +340,9 @@ if (!poster_boards_is_admin($me)) {
     <?php endif; ?>
 
     <?php if (!$pdo): ?>
-      <div class="muted">記録がまだ無いので、出せるものがありません。</div>
+      <div class="muted">記録はまだありません。</div>
     <?php elseif (empty($users)): ?>
-      <div class="muted">まだだれも記録していません。</div>
+      <div class="muted">記録者はまだいません。</div>
     <?php else: ?>
       <div class="grid">
         <?php foreach ($users as $u): ?>
@@ -372,9 +372,9 @@ if (!poster_boards_is_admin($me)) {
                 </div>
               </div>
               <div class="meta">
-                <div>記録した掲示場: <strong><?php echo (int)$u['boards_updated']; ?></strong></div>
+                <div>記録数: <strong><?php echo (int)$u['boards_updated']; ?></strong></div>
                 <div>コメント: <strong><?php echo (int)$u['comments_count']; ?></strong></div>
-                <div>最後に記録: <strong><?php echo $u['last_activity'] ? h(app_format_tokyo_datetime((string)$u['last_activity'])) : '—'; ?></strong></div>
+                <div>最終記録: <strong><?php echo $u['last_activity'] ? h(app_format_tokyo_datetime((string)$u['last_activity'])) : '—'; ?></strong></div>
               </div>
             </div>
           </div>
@@ -395,7 +395,7 @@ if (!poster_boards_is_admin($me)) {
       const statusMsg = document.getElementById('statusMessage');
 
       btn.disabled = true;
-      btn.textContent = '割り振っています…';
+      btn.textContent = '処理中…';
       statusMsg.style.display = 'none';
 
       try {
@@ -425,7 +425,7 @@ if (!poster_boards_is_admin($me)) {
         }
       } catch (error) {
         statusMsg.className = 'status-message error';
-        statusMsg.textContent = 'つながりませんでした。もう一度試してください';
+        statusMsg.textContent = '通信に失敗しました。もう一度お試しください';
         statusMsg.style.display = 'block';
       } finally {
         btn.disabled = false;

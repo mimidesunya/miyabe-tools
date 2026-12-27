@@ -38,7 +38,7 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     $tags ??= gyosei_tags();
     $q = japanese_search_normalize_query_text(gyosei_api_param($query, 'q') ?? '');
     if (mb_strlen($q) > GYOSEI_SEARCH_MAX_QUERY_CHARS) {
-        throw new GyoseiApiError(400, 'invalid_request', 'q は ' . GYOSEI_SEARCH_MAX_QUERY_CHARS . ' 字までです。');
+        throw new GyoseiApiError(400, 'invalid_request', 'q は ' . GYOSEI_SEARCH_MAX_QUERY_CHARS . ' 文字以内で指定してください。');
     }
     $area = gyosei_api_area($query);
     $agency = gyosei_api_param($query, 'agency');
@@ -54,7 +54,7 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     }
     // 検索語が無いときは、団体・地域などで絞った中の文書を日付の新しい順に並べる（サイトの検索の画面で団体を選んだとき）。
     if ($q === '' && $area === null && $agency === null && $agencyCode === null && $tag === null && $route === null && $caseId === null) {
-        throw new GyoseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語なしで並べるときは area・agency_code・tag などで絞ってください。案件を並べるだけなら /api/gyosei-cases.php も使えます。');
+        throw new GyoseiApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語を省略する場合は area・agency_code・tag などで絞り込んでください。案件の一覧だけが必要な場合は /api/gyosei-cases.php も利用できます。');
     }
     $sort = gyosei_api_param($query, 'sort') ?? ($q === '' ? 'date' : 'relevance');
     if (!in_array($sort, ['relevance', 'date'], true)) {
@@ -73,7 +73,7 @@ function gyosei_search_build_request(array $query, ?array $tags = null): array
     $page = gyosei_api_int($query, 'page', 1, 1, MIYABE_SEARCH_MAX_RESULT_WINDOW);
     $perPage = gyosei_api_int($query, 'per_page', 10, 1, GYOSEI_SEARCH_MAX_PER_PAGE);
     if ($page * $perPage > MIYABE_SEARCH_MAX_RESULT_WINDOW) {
-        throw new GyoseiApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を足して絞ってください。');
+        throw new GyoseiApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を追加して絞り込んでください。');
     }
     $includeFacets = in_array(gyosei_api_param($query, 'include_facets'), ['1', 'true', 'yes'], true);
 
@@ -306,7 +306,7 @@ function gyosei_search_handle(): never
         gyosei_api_respond(['status' => $error->statusCode, 'error' => $error->getMessage()], $error->httpStatus);
     } catch (MiyabeOpenSearchException $error) {
         error_log('[api/gyosei-search] ' . $error->getMessage());
-        gyosei_api_respond(['status' => $error->errorCode, 'error' => '行政文書の全文検索は、いま使えません。'], $error->httpStatus);
+        gyosei_api_respond(['status' => $error->errorCode, 'error' => '行政文書の全文検索は現在利用できません。'], $error->httpStatus);
     } catch (Throwable $error) {
         error_log('[api/gyosei-search] ' . $error->getMessage());
         gyosei_api_respond(['status' => 'error', 'error' => '行政文書を検索できませんでした。'], 500);

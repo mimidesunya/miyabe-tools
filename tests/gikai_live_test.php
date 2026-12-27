@@ -112,7 +112,7 @@ foreach (['failed', 'empty', 'done'] as $status) {
 $live = gikai_live_public_session($liveId, $root);
 $closed = gikai_live_public_session($closedId, $root);
 check('無音を省くが進捗には含める', count($closed['transcript']) === 1 && $closed['until'] === 140.0);
-check('中継中は途中の文言と分数を出す', $live['live'] && $live['updating'] && gikai_live_public_progress($live) === '中継中・録音の2分までの書き起こし。あとで書き直されます。');
+check('中継中は途中の文言と分数を出す', $live['live'] && $live['updating'] && gikai_live_public_progress($live) === '中継中・録音の2分までの書き起こしです。今後更新されます。');
 check('配信時刻は日本時間', gikai_live_public_time($live['transcript'][0]) === '10:00:00');
 check('配信時刻がなければ位置と明記', gikai_live_public_time(['at' => '', 'start' => 120]) === '録音の 2:00');
 check('中継中を含むと60秒キャッシュ', gikai_live_public_cache_control([$closed, $live]) === 'public, max-age=60');
@@ -145,15 +145,15 @@ foreach ([[], ['id' => $closedId], ['id' => $liveId]] as $query) {
     $page = $render($query);
     $html = $page['html'];
     check('公開頁はログインなしで200', $page['status'] === 200);
-    check('注意と公式録画へのリンク', str_contains($html, '公式の会議録ではありません') && str_contains($html, 'AI による機械の書き起こしと要約で、誤りを含みます') && str_contains($html, '正確な内容は、議会の会議録') && str_contains($html, 'https://kawasaki-city.stream.jfit.co.jp/'));
+    check('注意と公式録画へのリンク', str_contains($html, '公式の会議録ではありません') && str_contains($html, 'AI が自動で作成した書き起こしと要約で、誤りを含みます') && str_contains($html, '正確な内容は、議会の会議録') && str_contains($html, 'https://kawasaki-city.stream.jfit.co.jp/'));
     check('音声・管理者リンク・内部情報を出さない', preg_match('/<audio|audio\.php|audio\.m4a|part-\d+|recordings\/|_gikai_live|PRIVATE_|HTTP 503/', $html) === 0);
     check('共通メタ情報とフッター', str_contains($html, 'name="description"') && str_contains($html, 'rel="canonical"') && str_contains($html, '議会中継の要約'));
     check('HTMLとして実行しない', !str_contains($html, '<script>alert'));
 }
 $detailHtml = $render(['id' => $closedId])['html'];
-check('要約・話者・決定・配信時刻と全文を表示', str_contains($detailHtml, '市長が説明しました。') && str_contains($detailHtml, '発言した人：市長') && str_contains($detailHtml, '翌日に再開する。') && str_contains($detailHtml, '09:58:10') && str_contains($detailHtml, 'ただいまから本会議を開きます。'));
+check('要約・話者・決定・配信時刻と全文を表示', str_contains($detailHtml, '市長が説明しました。') && str_contains($detailHtml, '発言者：市長') && str_contains($detailHtml, '翌日に再開する。') && str_contains($detailHtml, '09:58:10') && str_contains($detailHtml, 'ただいまから本会議を開きます。'));
 check('個別頁のcanonical', str_contains($detailHtml, 'href="https://tools.miya.be/gikai-live/' . $closedId . '/"'));
-check('要約なしでも途中の全文を読める', str_contains($render(['id' => $liveId])['html'], '要約はまだありません。') && str_contains($render(['id' => $liveId])['html'], '&lt;script&gt;'));
+check('要約なしでも途中の全文を読める', str_contains($render(['id' => $liveId])['html'], '要約は作成されていません。') && str_contains($render(['id' => $liveId])['html'], '&lt;script&gt;'));
 foreach (['../x', '14130/2026-12-11/room04-100000', '14130/2026-12-11/room05-100000', '14130/2026-12-30/room01-100000', []] as $missing) {
     check('非公開・不正・存在しないidは404', $render(['id' => $missing])['status'] === 404);
 }
@@ -201,7 +201,7 @@ check('検索語と本文のscriptは実行されない', !str_contains($attackH
 $quoteHtml = $render(['q' => '"><script>alert(1)</script>'])['html'];
 check('検索語は属性から抜け出さない', str_contains($quoteHtml, 'value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"'));
 $onlyMeeting = $render(['id' => $closedId, 'q' => '副市長'])['html'];
-check('個別頁ではその会議だけを探す', str_contains($onlyMeeting, '0件（') && str_contains($onlyMeeting, 'この会議の書き起こしと要約を探す'));
+check('個別頁ではその会議だけを探す', str_contains($onlyMeeting, '0件（') && str_contains($onlyMeeting, 'この会議の書き起こしと要約を検索'));
 $detailWithAnchors = $render(['id' => $liveId])['html'];
 check('同じ整数秒の区間でもアンカーを重ねない', str_contains($detailWithAnchors, 'id="t-125"') && str_contains($detailWithAnchors, 'id="t-125-2"'));
 check('要約のリンク先がある', str_contains($render(['id' => $closedId])['html'], 'id="summary-topic-0"'));

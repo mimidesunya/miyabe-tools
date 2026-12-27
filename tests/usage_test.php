@@ -113,10 +113,10 @@ $page = static function (?array $user) use ($root): string {
 $adminId = (string)((load_config()['ADMIN_LINE_IDS'] ?? [])[0] ?? '');
 $html = $page(['id' => $adminId, 'name' => 'サイト管理者']);
 check('サイト管理者には出る。名前はエスケープする', str_contains($html, '<h1>利用状況</h1>') && str_contains($html, '使っている会') && str_contains($html, '作っただけの会 &lt;b&gt;') && str_contains($html, 'noindex'));
-check('読めない記録はそう出す', str_contains($html, '読めませんでした'));
+check('読めない記録はそう出す', str_contains($html, '読み込めませんでした'));
 check('画面に名簿の中身・人の名前・ID が出ない', !preg_match('/U-leader|U-member|秘密|署名済み|お断り/u', $html));
 $html = $page($leader);
-check('グループの管理者には出さない', str_contains($html, '[status 403]') && str_contains($html, 'サイト管理者だけが開けます') && !str_contains($html, '使っている会'));
+check('グループの管理者には出さない', str_contains($html, '[status 403]') && str_contains($html, 'サイト管理者のみ閲覧できます') && !str_contains($html, '使っている会'));
 $html = $page(null);
 check('ログインしていなければログインへ送り、済んだら戻す', str_contains($html, '[return /login/usage.php]') && !str_contains($html, '使っている会'));
 $_SESSION['login_return_path'] = '/login/usage.php';

@@ -3,7 +3,7 @@
 // 設計は doc/alerts.md。
 'use strict';
 
-const FALLBACK = {title: '議会中継の新着', body: '要約がそろった議会中継があります。', url: '/gikai-live/?from=alert'};
+const FALLBACK = {title: '議会中継の新着', body: '議会中継の要約が完成しました。', url: '/gikai-live/?from=alert'};
 
 const callApi = (body) => fetch('/alerts/api.php', {
     method: 'POST',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 // 事業を条件で探す（/api/hyoka-projects.php）、金額を集計する（/api/hyoka-aggregate.php）、
 // 事業 1 件の全部を返す（/api/hyoka-project.php）の 3 つが使う。MCP はこの API を呼ぶだけ。
 // 金額は索引を作るときに円にそろえてある。集計は、同じ事業・年度・費目の金額を 1 つだけ数える
-// （索引の amounts.best。決算 → 見込 → 予算 → 計画、同じ段階なら新しい文書の値）。
+// （索引の amounts.best。決算 → 見込 → 予算 → 計画、同じ段階では新しい文書の値を採用）。
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'opensearch_search.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'hyoka_display.php';
@@ -130,40 +130,40 @@ function miyabe_hyoka_projects_filters(array $input): array
         'policy' => $string('policy'),
     ];
     if (mb_strlen($params['q'], 'UTF-8') > MIYABE_SEARCH_MAX_QUERY_CHARS) {
-        return ['params' => $params, 'error' => 'q は ' . MIYABE_SEARCH_MAX_QUERY_CHARS . ' 字までにしてください。'];
+        return ['params' => $params, 'error' => 'q は ' . MIYABE_SEARCH_MAX_QUERY_CHARS . ' 文字以内で指定してください。'];
     }
     if ($params['slug'] !== '' && preg_match('/^[0-9]{5}-[a-z0-9-]{1,60}$/', $params['slug']) !== 1) {
-        return ['params' => $params, 'error' => 'slug の形が正しくありません。'];
+        return ['params' => $params, 'error' => 'slug の形式が正しくありません。'];
     }
     $code = miyabe_search_normalize_municipality_code($string('municipality_code'));
     if ($code === null) {
-        return ['params' => $params, 'error' => 'municipality_code は 5 桁（検査数字つきは 6 桁）の数字にしてください。'];
+        return ['params' => $params, 'error' => 'municipality_code は 5 桁（検査数字付きは 6 桁）の数字で指定してください。'];
     }
     $params['municipality_code'] = $code;
     $prefRaw = $string('pref_code');
     $params['pref_code'] = miyabe_search_normalize_pref_code($prefRaw);
     if ($prefRaw !== '' && $params['pref_code'] === '') {
-        return ['params' => $params, 'error' => 'pref_code は 2 桁の都道府県コードにしてください。'];
+        return ['params' => $params, 'error' => 'pref_code は 2 桁の都道府県コードで指定してください。'];
     }
     if (mb_strlen($params['department'], 'UTF-8') > 100) {
-        return ['params' => $params, 'error' => 'department は 100 字までにしてください。'];
+        return ['params' => $params, 'error' => 'department は 100 文字以内で指定してください。'];
     }
     if (mb_strlen($params['policy'], 'UTF-8') > 100) {
-        return ['params' => $params, 'error' => 'policy は 100 字までにしてください。'];
+        return ['params' => $params, 'error' => 'policy は 100 文字以内で指定してください。'];
     }
     $year = miyabe_hyoka_projects_int($input['evaluation_year'] ?? null, 1000, 9999);
     if ($year === PHP_INT_MIN) {
-        return ['params' => $params, 'error' => 'evaluation_year は西暦 4 桁の年度にしてください。'];
+        return ['params' => $params, 'error' => 'evaluation_year は西暦 4 桁の年度で指定してください。'];
     }
     $params['evaluation_year'] = $year;
     $lists = [
-        'direction' => [MIYABE_HYOKA_PROJECT_DIRECTIONS, 'direction は ' . implode(' / ', MIYABE_HYOKA_PROJECT_DIRECTIONS) . ' から選んでください（カンマ区切りで複数）。'],
-        'rating' => [null, 'rating は原典の評価の記載をカンマ区切りで 10 個まで（各 40 字まで）にしてください。'],
-        'aspect' => [null, 'aspect は「成果:c」の形をカンマ区切りで 10 個までにしてください。'],
-        'achievement' => [MIYABE_HYOKA_PROJECT_ACHIEVEMENTS, 'achievement は ' . implode(' / ', MIYABE_HYOKA_PROJECT_ACHIEVEMENTS) . ' から選んでください（カンマ区切りで複数）。'],
-        'overall' => [MIYABE_HYOKA_PROJECT_OVERALLS, 'overall は ' . implode(' / ', MIYABE_HYOKA_PROJECT_OVERALLS) . ' から選んでください（カンマ区切りで複数）。'],
-        'method' => [MIYABE_HYOKA_PROJECT_METHODS, 'method は program / ai / machine から選んでください。'],
-        'flag' => [MIYABE_HYOKA_PROJECT_FLAGS, 'flag は ' . implode(' / ', MIYABE_HYOKA_PROJECT_FLAGS) . ' から選んでください（カンマ区切りで複数、すべてを持つ事業）。'],
+        'direction' => [MIYABE_HYOKA_PROJECT_DIRECTIONS, 'direction は ' . implode(' / ', MIYABE_HYOKA_PROJECT_DIRECTIONS) . ' から指定してください（カンマ区切りで複数指定可）。'],
+        'rating' => [null, 'rating は原典の評価の記載をカンマ区切りで 10 個まで（各 40 文字以内）で指定してください。'],
+        'aspect' => [null, 'aspect は「成果:c」の形式を、カンマ区切りで 10 個まで指定してください。'],
+        'achievement' => [MIYABE_HYOKA_PROJECT_ACHIEVEMENTS, 'achievement は ' . implode(' / ', MIYABE_HYOKA_PROJECT_ACHIEVEMENTS) . ' から指定してください（カンマ区切りで複数指定可）。'],
+        'overall' => [MIYABE_HYOKA_PROJECT_OVERALLS, 'overall は ' . implode(' / ', MIYABE_HYOKA_PROJECT_OVERALLS) . ' から指定してください（カンマ区切りで複数指定可）。'],
+        'method' => [MIYABE_HYOKA_PROJECT_METHODS, 'method は program / ai / machine から指定してください。'],
+        'flag' => [MIYABE_HYOKA_PROJECT_FLAGS, 'flag は ' . implode(' / ', MIYABE_HYOKA_PROJECT_FLAGS) . ' から指定してください（カンマ区切りで複数指定可。すべてに該当する事業を返します）。'],
     ];
     foreach ($lists as $key => [$allowed, $message]) {
         $values = miyabe_hyoka_projects_list($input[$key] ?? null);
@@ -179,15 +179,15 @@ function miyabe_hyoka_projects_filters(array $input): array
     foreach (['min_cost', 'max_cost', 'min_cost_per_person'] as $key) {
         $value = miyabe_hyoka_projects_int($input[$key] ?? null, 0, PHP_INT_MAX);
         if ($value === PHP_INT_MIN) {
-            return ['params' => $params, 'error' => $key . ' は 0 以上の整数（円）にしてください。'];
+            return ['params' => $params, 'error' => $key . ' は 0 以上の整数（円）で指定してください。'];
         }
         $params[$key] = $value;
     }
     $params['has_amounts'] = miyabe_hyoka_projects_bool($input['has_amounts'] ?? null);
     $params['is_main'] = miyabe_hyoka_projects_bool($input['is_main'] ?? null);
     $ratios = [
-        'max_outcome_ratio' => ['実績 ÷ 目標', 1000], 'min_cost_change_ratio' => ['今年の費用 ÷ 前年の費用', 1000],
-        'max_outcome_best_ratio' => ['成果指標ごとの年度の比のうち最良の値', 1000],
+        'max_outcome_ratio' => ['実績 ÷ 目標', 1000], 'min_cost_change_ratio' => ['当年度の費用 ÷ 前年度の費用', 1000],
+        'max_outcome_best_ratio' => ['成果指標ごとの各年度の比率のうち最良の値', 1000],
         'max_actual_change_ratio' => ['最後の年度の実績 ÷ 最初の年度の実績', 1000],
         'min_personnel_ratio' => ['人件費 ÷ 費用。0〜1', 1],
     ];
@@ -198,7 +198,7 @@ function miyabe_hyoka_projects_filters(array $input): array
             continue;
         }
         if (!is_scalar($ratio) || !is_numeric(trim((string)$ratio)) || (float)$ratio < 0 || (float)$ratio > $max) {
-            return ['params' => $params, 'error' => $key . ' は 0 以上の数（' . $meaning . '）にしてください。'];
+            return ['params' => $params, 'error' => $key . ' は 0 以上の数（' . $meaning . '）で指定してください。'];
         }
         $params[$key] = (float)$ratio;
     }
@@ -314,15 +314,15 @@ function miyabe_hyoka_projects_search_request(array $input): array
     $sort = is_scalar($input['sort'] ?? null) ? trim((string)$input['sort']) : '';
     $sort = $sort !== '' ? $sort : ($params['q'] !== '' ? 'relevance' : 'cost_desc');
     if (!in_array($sort, MIYABE_HYOKA_PROJECT_SORTS, true)) {
-        return ['body' => null, 'params' => $params, 'error' => 'sort は ' . implode(' / ', MIYABE_HYOKA_PROJECT_SORTS) . ' から選んでください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'sort は ' . implode(' / ', MIYABE_HYOKA_PROJECT_SORTS) . ' から指定してください。'];
     }
     $page = miyabe_hyoka_projects_int($input['page'] ?? null, 1, 10000) ?? 1;
     $perPage = miyabe_hyoka_projects_int($input['per_page'] ?? null, 1, 100) ?? 20;
     if ($page === PHP_INT_MIN || $perPage === PHP_INT_MIN) {
-        return ['body' => null, 'params' => $params, 'error' => 'page は 1 以上、per_page は 1〜100 にしてください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'page は 1 以上、per_page は 1〜100 で指定してください。'];
     }
     if ($page * $perPage > 10000) {
-        return ['body' => null, 'params' => $params, 'error' => '先頭から 10000 件目までしか取れません（page × per_page を 10000 以下に）。'];
+        return ['body' => null, 'params' => $params, 'error' => '取得できるのは先頭から 10000 件目までです（page × per_page は 10000 以下）。'];
     }
     $params += ['sort' => $sort, 'page' => $page, 'per_page' => $perPage];
     $byCost = static fn(string $order): array => ['cost_yen' => ['order' => $order, 'missing' => '_last']];
@@ -367,13 +367,13 @@ function miyabe_hyoka_projects_aggregate_request(array $input): array
     $stage = $string('stage', 'best');
     $groupBy = $string('group_by', 'none');
     if (!in_array($scope, MIYABE_HYOKA_AMOUNT_SCOPES, true)) {
-        return ['body' => null, 'params' => $params, 'error' => 'scope は ' . implode(' / ', MIYABE_HYOKA_AMOUNT_SCOPES) . ' から選んでください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'scope は ' . implode(' / ', MIYABE_HYOKA_AMOUNT_SCOPES) . ' から指定してください。'];
     }
     if (!in_array($stage, MIYABE_HYOKA_AMOUNT_STAGES, true)) {
-        return ['body' => null, 'params' => $params, 'error' => 'stage は ' . implode(' / ', MIYABE_HYOKA_AMOUNT_STAGES) . ' から選んでください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'stage は ' . implode(' / ', MIYABE_HYOKA_AMOUNT_STAGES) . ' から指定してください。'];
     }
     if (!array_key_exists($groupBy, MIYABE_HYOKA_AMOUNT_GROUPS)) {
-        return ['body' => null, 'params' => $params, 'error' => 'group_by は ' . implode(' / ', array_keys(MIYABE_HYOKA_AMOUNT_GROUPS)) . ' から選んでください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'group_by は ' . implode(' / ', array_keys(MIYABE_HYOKA_AMOUNT_GROUPS)) . ' から指定してください。'];
     }
     $year = miyabe_hyoka_projects_int($input['year'] ?? null, 1000, 9999);
     $fromYear = miyabe_hyoka_projects_int($input['from_year'] ?? null, 1000, 9999);
@@ -381,10 +381,10 @@ function miyabe_hyoka_projects_aggregate_request(array $input): array
     $limit = miyabe_hyoka_projects_int($input['limit'] ?? null, 1, 200) ?? 20;
     $top = miyabe_hyoka_projects_int($input['top'] ?? null, 0, 20) ?? 5;
     if (in_array(PHP_INT_MIN, [$year, $fromYear, $toYear], true)) {
-        return ['body' => null, 'params' => $params, 'error' => 'year・from_year・to_year は西暦 4 桁の年度にしてください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'year・from_year・to_year は西暦 4 桁の年度で指定してください。'];
     }
     if ($limit === PHP_INT_MIN || $top === PHP_INT_MIN) {
-        return ['body' => null, 'params' => $params, 'error' => 'limit は 1〜200、top は 0〜20 にしてください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'limit は 1〜200、top は 0〜20 で指定してください。'];
     }
     if ($groupBy === 'year') {
         if ($year !== null) {
@@ -392,10 +392,10 @@ function miyabe_hyoka_projects_aggregate_request(array $input): array
         }
     } elseif ($year === null) {
         // 年度をまたいで足すと、同じ事業の毎年の金額を足した数になり、意味が無い。
-        return ['body' => null, 'params' => $params, 'error' => 'year（金額の年度）を指定してください。年度ごとの推移は group_by=year と from_year・to_year で出せます。'];
+        return ['body' => null, 'params' => $params, 'error' => 'year（金額の年度）を指定してください。年度ごとの推移は group_by=year と from_year・to_year で取得できます。'];
     }
     if ($fromYear !== null && $toYear !== null && $fromYear > $toYear) {
-        return ['body' => null, 'params' => $params, 'error' => 'from_year は to_year 以下にしてください。'];
+        return ['body' => null, 'params' => $params, 'error' => 'from_year は to_year 以下で指定してください。'];
     }
     $params += ['year' => $year, 'from_year' => $fromYear, 'to_year' => $toYear, 'scope' => $scope, 'stage' => $stage,
         'group_by' => $groupBy, 'limit' => $limit, 'top' => $top];
@@ -567,9 +567,9 @@ function miyabe_hyoka_projects_execute_aggregate(array $input): array
         'top_projects' => $top,
         'took_ms' => (int)($response['took'] ?? 0),
         'notes' => [
-            '事務事業評価に載った事業の金額だけの合計で、自治体の予算・決算の総額ではありません。',
-            '同じ事業・年度・費目の金額は 1 つだけ数えます（stage=best は決算・見込・予算・計画の順、同じ段階なら新しい文書の値）。',
-            '金額は原典の単位（千円など）を円にした値です。単位が読めない金額と、事業ごとの欄に分けていない文書の事業は入りません。',
+            '事務事業評価に掲載された事業のみの合計で、自治体の予算・決算の総額ではありません。',
+            '同じ事業・年度・費目の金額は重複して計上しません（stage=best は決算・見込・予算・計画の順、同じ段階では新しい文書の値を採用）。',
+            '金額は原典の単位（千円など）を円に換算した値です。単位を判別できない金額と、事業ごとにデータ化していない文書の事業は含みません。',
         ],
     ];
 }
@@ -608,7 +608,7 @@ function miyabe_hyoka_projects_execute_get(array $input): array
     $includeSheet = miyabe_hyoka_projects_bool($input['include_sheet'] ?? null) ?? true;
     $maxChars = miyabe_hyoka_projects_int($input['max_sheet_chars'] ?? null, 0, 100000) ?? 20000;
     if ($maxChars === PHP_INT_MIN) {
-        return ['status' => 'query_error', 'error' => 'max_sheet_chars は 0〜100000 にしてください。'];
+        return ['status' => 'query_error', 'error' => 'max_sheet_chars は 0〜100000 で指定してください。'];
     }
     $alias = miyabe_hyoka_projects_alias();
     $response = miyabe_search_http_request('POST', '/' . rawurlencode($alias) . '/_search', [

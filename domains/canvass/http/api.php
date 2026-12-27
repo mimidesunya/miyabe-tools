@@ -41,10 +41,10 @@ if ($method === 'GET') {
 }
 
 if ($method !== 'POST') {
-    canvass_json(['error' => 'GET か POST だけです'], 405);
+    canvass_json(['error' => 'GET または POST を使用してください'], 405);
 }
 if (!canvass_check_csrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
-    canvass_json(['error' => '画面を開き直してください（合言葉が合いません）'], 403);
+    canvass_json(['error' => '画面の有効期限が切れました。ページを再読み込みしてください'], 403);
 }
 $data = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($data)) {

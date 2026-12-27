@@ -48,7 +48,7 @@ function status_asset_url(string $relativePath): string
     <title>収集・公開状況｜自治体マップ</title>
     <?php echo site_render_page_meta(
         '収集・公開状況｜自治体マップ',
-        '全国の自治体の会議録・例規集・事務事業評価を、どこまで集めて、どこまで検索できるようにしたかを、自治体ごとに見られます。',
+        '全国の自治体の会議録・例規集・事務事業評価の収集と検索対応の状況を、自治体ごとに確認できます。',
         '/status/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -62,34 +62,34 @@ function status_asset_url(string $relativePath): string
         <section class="page-head">
             <h1>収集状況</h1>
             <p>
-                会議録・例規集・事務事業評価を、どこまで集めて、どこまで検索できるようにしたかを、全国ぶんまとめています。
-                会議録と例規集の自治体ごとの状態は<a href="/#map">トップの地図</a>で、事務事業評価は<a href="#hyoka">下の表</a>で見られます。
+                全国の自治体の会議録・例規集・事務事業評価について、収集と検索対応の状況をまとめています。
+                会議録と例規集の自治体ごとの状態は<a href="/#map">トップの地図</a>で、事務事業評価は<a href="#hyoka">下の表</a>で確認できます。
             </p>
             <div class="page-meta">
-                <span data-home-municipality-count>自治体の数を読み込んでいます</span>
-                <span data-home-generated-at>更新の時刻を読み込んでいます</span>
+                <span data-home-municipality-count>自治体数を読み込み中</span>
+                <span data-home-generated-at>更新日時を読み込み中</span>
             </div>
         </section>
 
         <section class="section" aria-labelledby="status-coverage-title">
             <div class="section-head">
                 <h2 id="status-coverage-title">会議録と例規集</h2>
-                <p>全国の自治体のうち、検索できるところまで進んだ数</p>
+                <p>全国の自治体のうち、検索に対応済みの数</p>
             </div>
-            <aside class="stats-strip-page" aria-label="収録状況のまとめ" data-home-statbar>
-                <div class="stat-card-loading">収録状況を読み込んでいます。</div>
+            <aside class="stats-strip-page" aria-label="収録状況の概要" data-home-statbar>
+                <div class="stat-card-loading">収録状況を読み込み中です。</div>
             </aside>
         </section>
 
         <section class="section state-board" aria-labelledby="status-state-title">
             <div class="section-head">
-                <h2 id="status-state-title">状態ごとの自治体の数</h2>
+                <h2 id="status-state-title">状態別の自治体数</h2>
             </div>
             <p class="state-board-note">
-                数を押すと、その状態の自治体だけをトップの地図に出します。
+                数字を選択すると、該当する自治体だけをトップページの地図に表示します。
             </p>
             <div class="state-board-groups" data-status-state-counts>
-                <div class="loading-panel">状態ごとの数を読み込んでいます。</div>
+                <div class="loading-panel">状態別の自治体数を読み込み中です。</div>
             </div>
         </section>
 
@@ -98,60 +98,60 @@ function status_asset_url(string $relativePath): string
                 <h2 class="hyoka-status-title" id="hyoka-status-title">事務事業評価</h2>
             </div>
             <?php if ($hyokaStatus === null): ?>
-                <p class="hyoka-status-lead">取り込みの状態をまだ集計していません。</p>
+                <p class="hyoka-status-lead">取り込み状況は集計されていません。</p>
             <?php else: ?>
                 <p class="hyoka-status-lead">
-                    各自治体の評価の掲載ページから文書を集め、本文を取り出して<a href="/search/?doc_type=hyoka">検索</a>に載せています。
-                    文字の無い画像だけの PDF は OCR で読んでいます。事業ごとの欄（事業名・担当部署・今後の方向性など）に分けたのは一部の自治体です。
+                    各自治体の評価の掲載ページから文書を収集し、本文を抽出して<a href="/search/?doc_type=hyoka">検索</a>の対象としています。
+                    画像のみの PDF は OCR で読み取っています。事業ごとのデータ化（事業名・担当部署・今後の方向性など）に対応しているのは一部の自治体です。
                     集計 <?php echo status_h((string)($hyokaStatus['generated_at'] ?? '')); ?>。
                 </p>
                 <div class="hyoka-status-grid">
                     <section class="cov-feat">
                         <h3>自治体</h3>
                         <ol class="cov-flow">
-                            <li><span>集める対象</span><b><?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?></b></li>
-                            <li><span>文書を集められた</span><b><?php echo status_n($hyokaFetched); ?></b></li>
-                            <li class="is-goal"><span>検索できる</span><b><?php echo status_n($hyokaTotals['searchable_municipalities'] ?? 0); ?></b></li>
+                            <li><span>収集対象</span><b><?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?></b></li>
+                            <li><span>文書を収集済み</span><b><?php echo status_n($hyokaFetched); ?></b></li>
+                            <li class="is-goal"><span>検索可能</span><b><?php echo status_n($hyokaTotals['searchable_municipalities'] ?? 0); ?></b></li>
                         </ol>
                     </section>
                     <section class="cov-feat">
                         <h3>文書</h3>
                         <ol class="cov-flow">
-                            <li><span>集めた文書</span><b><?php echo status_n($hyokaTotals['documents'] ?? 0); ?></b></li>
-                            <li><span>本文にできた</span><b><?php echo status_n($hyokaTotals['text_ok'] ?? 0); ?></b></li>
-                            <li class="is-goal"><span>検索できる</span><b><?php echo status_n($hyokaTotals['indexed_documents'] ?? 0); ?></b></li>
+                            <li><span>収集済みの文書</span><b><?php echo status_n($hyokaTotals['documents'] ?? 0); ?></b></li>
+                            <li><span>本文を抽出済み</span><b><?php echo status_n($hyokaTotals['text_ok'] ?? 0); ?></b></li>
+                            <li class="is-goal"><span>検索可能</span><b><?php echo status_n($hyokaTotals['indexed_documents'] ?? 0); ?></b></li>
                         </ol>
                         <p class="hyoka-status-sub">
-                            うち OCR で読んだ <?php echo status_n($hyokaTotals['ocr_done'] ?? 0); ?> 本。
-                            OCR 待ち <?php echo status_n($hyokaTotals['ocr_waiting'] ?? 0); ?> 本、OCR で読めなかった <?php echo status_n($hyokaTotals['ocr_failed'] ?? 0); ?> 本、
-                            本文の無い文書（ZIP など）<?php echo status_n($hyokaTotals['no_text'] ?? 0); ?> 本。
+                            うち OCR で読み取り <?php echo status_n($hyokaTotals['ocr_done'] ?? 0); ?> 本。
+                            OCR 待ち <?php echo status_n($hyokaTotals['ocr_waiting'] ?? 0); ?> 本、OCR で読み取り不可 <?php echo status_n($hyokaTotals['ocr_failed'] ?? 0); ?> 本、
+                            本文のない文書（ZIP など）<?php echo status_n($hyokaTotals['no_text'] ?? 0); ?> 本。
                         </p>
                     </section>
                     <section class="cov-feat">
-                        <h3>事業ごとの欄</h3>
+                        <h3>事業ごとのデータ</h3>
                         <ol class="cov-flow">
-                            <li><span>欄に分けた自治体</span><b><?php echo status_n($hyokaTotals['municipalities_with_records'] ?? 0); ?></b></li>
-                            <li class="is-goal"><span>事業の記録</span><b><?php echo status_n($hyokaTotals['records'] ?? 0); ?></b></li>
+                            <li><span>対応済みの自治体</span><b><?php echo status_n($hyokaTotals['municipalities_with_records'] ?? 0); ?></b></li>
+                            <li class="is-goal"><span>事業データ</span><b><?php echo status_n($hyokaTotals['records'] ?? 0); ?></b></li>
                         </ol>
-                        <p class="hyoka-status-sub">原典の表の欄から機械で書き写したもの（人の確認前）。文書の詳細画面に事業の一覧として出ます。</p>
+                        <p class="hyoka-status-sub">原典の表からプログラムまたは AI で転記したもの（人による確認前）。文書の詳細画面に事業の一覧として表示します。</p>
                     </section>
                 </div>
                 <details class="hyoka-status-detail">
-                    <summary>自治体ごとの状態（<?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?>）</summary>
+                    <summary>自治体別の状況（<?php echo status_n($hyokaTotals['municipalities'] ?? 0); ?>）</summary>
                     <?php foreach ($hyokaByPref as $prefCode => $rows): ?>
                         <h3 class="prefecture-heading"><?php echo status_h($prefectureNames[$prefCode] ?? $prefCode); ?><span class="prefecture-count"><?php echo count($rows); ?></span></h3>
                         <div class="table-scroll">
                             <table class="municipality-table hyoka-status-table">
-                                <caption class="visually-hidden"><?php echo status_h($prefectureNames[$prefCode] ?? $prefCode); ?>の事務事業評価の取り込みの状態</caption>
+                                <caption class="visually-hidden"><?php echo status_h($prefectureNames[$prefCode] ?? $prefCode); ?>の事務事業評価の取り込み状況</caption>
                                 <thead>
                                     <tr>
                                         <th scope="col">自治体</th>
-                                        <th scope="col">集めたか</th>
+                                        <th scope="col">収集状況</th>
                                         <th scope="col" class="is-num">文書</th>
-                                        <th scope="col" class="is-num">検索できる</th>
-                                        <th scope="col" class="is-num">OCR で読んだ</th>
-                                        <th scope="col" class="is-num">OCR 待ち・読めず</th>
-                                        <th scope="col" class="is-num">事業の記録</th>
+                                        <th scope="col" class="is-num">検索可能</th>
+                                        <th scope="col" class="is-num">OCR 済み</th>
+                                        <th scope="col" class="is-num">OCR 待ち・不可</th>
+                                        <th scope="col" class="is-num">事業データ</th>
                                         <th scope="col">年度</th>
                                         <th scope="col">掲載ページ</th>
                                     </tr>
@@ -188,7 +188,7 @@ function status_asset_url(string $relativePath): string
 
         <section class="section running-board" hidden data-running-section aria-labelledby="status-running-title">
             <div class="section-head">
-                <h2 id="status-running-title">いま動いている処理</h2>
+                <h2 id="status-running-title">実行中の処理</h2>
             </div>
             <div class="running-board-head">
                 <div class="running-summary-list" data-running-summary-list></div>

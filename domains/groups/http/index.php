@@ -21,14 +21,14 @@ try {
     $pdo = groups_open();
 } catch (Throwable $e) {
     error_log('groups open failed: ' . $e->getMessage());
-    groups_render_message('グループ', 'グループを開けませんでした。', 500);
+    groups_render_message('グループ', 'グループを読み込めませんでした。', 500);
 }
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $action = $isPost ? (string)($_POST['action'] ?? '') : '';
 $notice = '';
 $error = '';
 if ($isPost && !groups_check_csrf($_POST['csrf'] ?? null)) {
-    $error = '画面を開き直してください（合言葉が合いません）。';
+    $error = '画面の有効期限が切れました。ページを再読み込みしてください。';
     $action = '';
 }
 
@@ -51,38 +51,38 @@ if ($slug === '') {
     ?>
     <header class="docs-hero">
         <h1>グループ</h1>
-        <p>団体や陣営ごとに、活動する人が集まる場所です。グループに入っている人だけで、署名マップの名簿などを使います。入るには、グループの管理者から招待リンクをもらって開いてください。
-            自分でグループを作ることもできます（作った人が管理者になります）。</p>
+        <p>団体や陣営ごとに、署名マップの名簿などを参加者だけで共有するための機能です。参加するには、グループの管理者から招待リンクを受け取ってください。
+            ご自身でグループを作成することもできます（作成した人が管理者になります）。</p>
     </header>
     <?php if ($error !== ''): ?><p class="groups-error"><?php echo groups_h($error); ?></p><?php endif; ?>
     <section class="docs-section">
-        <h2>入っているグループ</h2>
+        <h2>参加中のグループ</h2>
         <?php if ($groups === []): ?>
-            <p>まだどのグループにも入っていません。</p>
+            <p>参加中のグループはありません。</p>
         <?php else: ?>
             <ul class="groups-list">
                 <?php foreach ($groups as $g): ?>
                     <li><a href="/groups/?g=<?php echo groups_h($g['slug']); ?>"><?php echo groups_h($g['name']); ?></a>
-                        <span class="note"><?php echo groups_h(GROUPS_ROLE_LABELS[$g['role']] ?? 'サイト管理者'); ?><?php echo $g['status'] === 'closed' ? '・閉じています' : ''; ?></span></li>
+                        <span class="note"><?php echo groups_h(GROUPS_ROLE_LABELS[$g['role']] ?? 'サイト管理者'); ?><?php echo $g['status'] === 'closed' ? '・閉鎖中' : ''; ?></span></li>
                 <?php endforeach; ?>
             </ul>
             <p><a href="/canvass/">署名マップ</a></p>
         <?php endif; ?>
     </section>
     <section class="docs-section">
-        <h2>グループを作る</h2>
-        <p>作った人がグループの管理者になります。作ったら、グループの画面で招待リンクを作り、ボランティアに LINE などで送ってください。
-            グループは 1 人 <?php echo GROUPS_CREATE_LIMIT; ?> つまで作れます（いま <?php echo $createdCount; ?> つ<?php echo $isAdmin ? '。サイト管理者は上限なし' : ''; ?>）。</p>
+        <h2>グループの作成</h2>
+        <p>作成した人がグループの管理者になります。作成後、グループの画面で招待リンクを作成し、ボランティアに LINE などで送ってください。
+            グループは 1 人 <?php echo GROUPS_CREATE_LIMIT; ?> つまで作成できます（現在 <?php echo $createdCount; ?> つ<?php echo $isAdmin ? '。サイト管理者は上限なし' : ''; ?>）。</p>
         <?php if ($canCreate): ?>
             <form method="post" class="groups-form">
                 <?php echo groups_form_fields('create'); ?>
                 <label class="field"><span>グループの名前（団体の名前など）</span><input type="text" name="name" maxlength="<?php echo GROUPS_NAME_MAX; ?>" required></label>
-                <p class="note">グループで扱う名簿は、手に入れることと、その目的で使うことが法令で許されているものだけにしてください。規約に反する使い方や権利侵害の申し出があったときは、運営者がグループを閉じることがあります。</p>
-                <label class="groups-check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>を読んで、同意します</span></label>
-                <button class="button" type="submit">作る</button>
+                <p class="note">グループで扱えるのは、入手とその目的での利用が法令で認められている名簿に限ります。規約に反する利用や権利侵害の申し出があった場合、運営者がグループを閉鎖することがあります。</p>
+                <label class="groups-check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>に同意します</span></label>
+                <button class="button" type="submit">作成</button>
             </form>
         <?php else: ?>
-            <p>いまは作れません。使わないグループを、そのグループの画面で消してから作ってください。</p>
+            <p>上限に達しているため作成できません。使用していないグループを削除してから作成してください。</p>
         <?php endif; ?>
     </section>
     <?php
@@ -96,7 +96,7 @@ if ($group === null) {
 }
 $role = groups_role($pdo, $group, $user);
 if (!groups_can_use($group, $role)) {
-    groups_render_message('グループ', 'このグループに入っている人だけが開けます。グループに入るには、管理者に招待リンクをもらってください。', 403);
+    groups_render_message('グループ', 'このグループを閲覧できるのは参加者のみです。参加するには、管理者から招待リンクを受け取ってください。', 403);
 }
 groups_touch_name($pdo, $group, $user);
 
@@ -107,7 +107,7 @@ if ($action !== '') {
             case 'invite':
                 $createdInvite = groups_create_invite($pdo, $group, $user, (string)($_POST['role'] ?? 'member'),
                     (int)($_POST['ttl'] ?? GROUPS_INVITE_DEFAULT_TTL), (int)($_POST['uses'] ?? GROUPS_INVITE_DEFAULT_USES));
-                $notice = '招待リンクを作りました。下のリンクを LINE などで送るか、QR コードを見せてください。';
+                $notice = '招待リンクを作成しました。下のリンクを LINE などで送るか、QR コードを見せてください。';
                 break;
             case 'revoke':
                 groups_revoke_invite($pdo, $group, $user, (int)($_POST['invite_id'] ?? 0));
@@ -115,29 +115,29 @@ if ($action !== '') {
                 break;
             case 'role':
                 $changed = groups_set_role($pdo, $group, $user, (string)($_POST['target'] ?? ''), (string)($_POST['role'] ?? ''));
-                $notice = $changed ? '役割を変えました。' : '役割はそのままです。';
+                $notice = $changed ? '役割を変更しました。' : '役割に変更はありません。';
                 break;
             case 'remove':
                 groups_remove_member($pdo, $group, $user, (string)($_POST['target'] ?? ''));
-                $notice = 'グループから外しました。その人に送っていたリンクは、もう使えません。';
+                $notice = 'グループから削除しました。その人に送った招待リンクは無効になりました。';
                 break;
             case 'leave':
                 groups_leave($pdo, $group, $user);
-                groups_render_message('グループ', '「' . $group['name'] . '」から抜けました。');
+                groups_render_message('グループ', '「' . $group['name'] . '」から退出しました。');
             case 'rename':
                 groups_rename($pdo, $group, $user, (string)($_POST['name'] ?? ''));
-                $notice = '名前を変えました。';
+                $notice = '名前を変更しました。';
                 break;
             case 'delete':
                 groups_delete($pdo, $group, $user, ($_POST['confirm'] ?? '') === '1');
-                groups_render_message('グループ', '「' . $group['name'] . '」を消しました。入っている人の登録・招待リンク・記録も消え、元に戻せません。');
+                groups_render_message('グループ', '「' . $group['name'] . '」を削除しました。参加者の登録・招待リンク・記録も削除されました。');
             case 'close':
                 groups_close($pdo, $group, $user);
-                $notice = 'グループを閉じました。ボランティアはグループの画面も、署名マップの名簿もポスター貼りツールの記録も開けなくなり、使えるリンクは全部取り消しました。';
+                $notice = 'グループを閉鎖しました。参加者は、グループの画面、署名マップの名簿、ポスター貼りツールの記録を利用できなくなり、有効な招待リンクはすべて取り消されました。';
                 break;
             case 'reopen':
                 groups_reopen($pdo, $group, $user);
-                $notice = 'グループを開き直しました。以前の招待リンクは使えないので、要るなら作り直してください。';
+                $notice = 'グループを再開しました。以前の招待リンクは無効のため、必要に応じて新しく作成してください。';
                 break;
         }
     } catch (GroupsDenied $e) {
@@ -163,7 +163,7 @@ ob_start();
 <p><a href="/groups/">← グループの一覧</a></p>
 <header class="docs-hero">
     <h1><?php echo groups_h($group['name']); ?></h1>
-    <p class="note">あなたは<?php echo groups_h($isAdmin ? 'サイト管理者' : GROUPS_ROLE_LABELS[$role]); ?>です。<?php echo $group['status'] === 'closed' ? 'このグループは閉じています（サイト管理者だけが見られます）。' : ''; ?></p>
+    <p class="note">あなたは<?php echo groups_h($isAdmin ? 'サイト管理者' : GROUPS_ROLE_LABELS[$role]); ?>です。<?php echo $group['status'] === 'closed' ? 'このグループは閉鎖中です（サイト管理者のみ閲覧可）。' : ''; ?></p>
 </header>
 <?php if ($notice !== ''): ?><p class="groups-notice" role="status"><?php echo groups_h($notice); ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p class="groups-error" role="alert"><?php echo groups_h($error); ?></p><?php endif; ?>
@@ -173,49 +173,49 @@ ob_start();
 <?php endif; ?>
 
 <section class="docs-section">
-    <h2>このグループで使えるもの</h2>
+    <h2>利用できるツール</h2>
     <ul class="groups-list">
-        <li><a href="/canvass/">署名マップ</a> <span class="note">名簿の家を地図に出し、回った結果をグループの人と共有します。<?php echo $canManage ? '名簿は管理者が署名マップで作ります。' : ''; ?></span></li>
-        <li><a href="/boards/records.php">ポスター貼りツール</a> <span class="note">選挙ポスターを手分けして貼るための地図です。貼った掲示場をグループの中だけで記録します。<?php echo $canManage ? '記録は管理者がポスター貼りツールの画面で作ります。' : ''; ?></span></li>
+        <li><a href="/canvass/">署名マップ</a> <span class="note">名簿の家を地図に表示し、訪問結果を参加者と共有します。<?php echo $canManage ? '名簿は管理者が署名マップで作成します。' : ''; ?></span></li>
+        <li><a href="/boards/records.php">ポスター貼りツール</a> <span class="note">選挙ポスターを分担して貼るための地図です。進捗をグループ内だけで共有します。<?php echo $canManage ? '記録は管理者がポスター貼りツールの画面で作成します。' : ''; ?></span></li>
     </ul>
     <?php if ($items !== []): ?>
         <h3>このグループのデータ</h3>
         <ul class="groups-list">
             <?php foreach ($items as $item): ?>
                 <li><?php echo groups_h(groups_item_noun($item)); ?> <a href="<?php echo groups_h($item['url']); ?>"><?php echo groups_h($item['title']); ?></a>
-                    <span class="note"><?php echo groups_h(groups_jst($item['created_at'])); ?> に作った</span></li>
+                    <span class="note"><?php echo groups_h(groups_jst($item['created_at'])); ?> に作成</span></li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
 </section>
 
 <section class="docs-section">
-    <h2>入っている人（<?php echo count($members); ?> 人）</h2>
+    <h2>参加者（<?php echo count($members); ?> 人）</h2>
     <?php if ($members === []): ?>
-        <p>まだ誰もいません。<?php echo $canManage ? '下で招待リンクを作って送ってください。' : ''; ?></p>
+        <p>参加者はまだいません。<?php echo $canManage ? '下のフォームから招待リンクを作成して送ってください。' : ''; ?></p>
     <?php else: ?>
         <ul class="groups-members">
             <?php foreach ($members as $m): ?>
                 <li>
                     <span class="groups-member-name"><?php echo groups_h($m['name'] !== '' ? $m['name'] : '（名前なし）'); ?><?php echo $m['line_user_id'] === $meId ? '（あなた）' : ''; ?></span>
                     <span class="groups-role groups-role-<?php echo groups_h($m['state']); ?>"><?php echo groups_h(GROUPS_ROLE_LABELS[$m['state']]); ?></span>
-                    <span class="note"><?php echo groups_h(groups_jst($m['created_at'])); ?> から</span>
+                    <span class="note"><?php echo groups_h(groups_jst($m['created_at'])); ?> に参加</span>
                     <?php if ($canManage && $m['line_user_id'] !== $meId && $m['state'] === 'leader' && $leaderCount <= 1): ?>
-                        <span class="note">最後の管理者なので、下げたり外したりできません。</span>
+                        <span class="note">最後の管理者のため、役割の変更や削除はできません。</span>
                     <?php elseif ($canManage && $m['line_user_id'] !== $meId): ?>
                         <form method="post" class="groups-inline">
                             <?php echo groups_form_fields('role'); ?>
                             <input type="hidden" name="target" value="<?php echo groups_h($m['line_user_id']); ?>">
                             <?php if ($m['state'] === 'leader'): ?>
-                                <button class="button-quiet" name="role" value="member">ボランティアにする</button>
+                                <button class="button-quiet" name="role" value="member">ボランティアに変更</button>
                             <?php else: ?>
-                                <button class="button-quiet" name="role" value="leader">管理者にする</button>
+                                <button class="button-quiet" name="role" value="leader">管理者に変更</button>
                             <?php endif; ?>
                         </form>
-                        <form method="post" class="groups-inline" data-confirm="<?php echo groups_h(($m['name'] !== '' ? $m['name'] : 'この人') . ' さんを外します。外す前に作ったリンクでは戻れなくなります。'); ?>">
+                        <form method="post" class="groups-inline" data-confirm="<?php echo groups_h(($m['name'] !== '' ? $m['name'] : 'この人') . ' さんを削除します。削除前に作成した招待リンクでは再参加できません。'); ?>">
                             <?php echo groups_form_fields('remove'); ?>
                             <input type="hidden" name="target" value="<?php echo groups_h($m['line_user_id']); ?>">
-                            <button class="button-quiet">外す</button>
+                            <button class="button-quiet">削除</button>
                         </form>
                     <?php endif; ?>
                 </li>
@@ -227,13 +227,13 @@ ob_start();
 <?php if ($canManage): ?>
     <section class="docs-section">
         <h2>招待リンク</h2>
-        <p>リンクを開いて LINE でログインした人が、確かめてから入ります。作るとリンクと QR コードが出るので、LINE で送るか、集まりで QR を見せてください（印刷もできます）。管理者の招待は 1 人だけに使えます。外した人は、外す前に作ったリンクでは戻れません。</p>
+        <p>招待を受けた人は、リンクを開いて LINE でログインし、内容を確認して参加します。作成したリンクは LINE で送るか、集会などで QR コードを見せてください（印刷も可能です）。管理者用のリンクで参加できるのは 1 人だけです。削除した人は、削除前に作成したリンクでは再参加できません。</p>
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('invite'); ?>
             <fieldset class="groups-choice">
-                <legend>入ってもらう役割</legend>
-                <label><input type="radio" name="role" value="member" checked> ボランティア（地図を使う）</label>
-                <label><input type="radio" name="role" value="leader"> 管理者（人の出入りと、名簿の取り込み・設定もする。1 人だけ）</label>
+                <legend>招待する役割</legend>
+                <label><input type="radio" name="role" value="member" checked> ボランティア（地図の利用）</label>
+                <label><input type="radio" name="role" value="leader"> 管理者（参加者の管理、名簿の取り込み・設定。1 人のみ）</label>
             </fieldset>
             <div class="groups-row">
                 <label class="field"><span>期限</span><select name="ttl">
@@ -241,18 +241,18 @@ ob_start();
                         <option value="<?php echo $hours; ?>"<?php echo $hours === GROUPS_INVITE_DEFAULT_TTL ? ' selected' : ''; ?>><?php echo groups_h($label); ?></option>
                     <?php endforeach; ?>
                 </select></label>
-                <label class="field"><span>使える人数（ボランティアのとき）</span><select name="uses">
+                <label class="field"><span>利用できる人数（ボランティアの場合）</span><select name="uses">
                     <?php foreach (GROUPS_INVITE_USES as $n): ?>
                         <option value="<?php echo $n; ?>"<?php echo $n === GROUPS_INVITE_DEFAULT_USES ? ' selected' : ''; ?>><?php echo $n; ?> 人</option>
                     <?php endforeach; ?>
                 </select></label>
             </div>
-            <button class="button" type="submit"<?php echo $group['status'] !== 'active' ? ' disabled' : ''; ?>>招待リンクを作る</button>
+            <button class="button" type="submit"<?php echo $group['status'] !== 'active' ? ' disabled' : ''; ?>>招待リンクを作成</button>
         </form>
         <?php if ($invites !== []): ?>
-            <h3>作ったリンク</h3>
+            <h3>作成済みのリンク</h3>
             <table class="groups-table">
-                <thead><tr><th>役割</th><th>使った人数</th><th>期限</th><th>状態</th><th>作った人</th><th></th></tr></thead>
+                <thead><tr><th>役割</th><th>利用人数</th><th>期限</th><th>状態</th><th>作成者</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($invites as $inv): ?>
                     <tr>
@@ -260,7 +260,7 @@ ob_start();
                         <td><?php echo (int)$inv['uses']; ?> / <?php echo (int)$inv['max_uses']; ?></td>
                         <td><?php echo groups_h(groups_jst($inv['expires_at'])); ?></td>
                         <td><?php echo groups_h(GROUPS_INVITE_STATE_LABELS[$inv['state']]); ?></td>
-                        <td><?php echo groups_h($names[$inv['created_by']] ?? (poster_boards_is_admin(['id' => $inv['created_by']]) ? 'サイト管理者' : '（いまはいない人）')); ?></td>
+                        <td><?php echo groups_h($names[$inv['created_by']] ?? (poster_boards_is_admin(['id' => $inv['created_by']]) ? 'サイト管理者' : '（退出した人）')); ?></td>
                         <td><?php if ($inv['state'] === 'active'): ?>
                             <form method="post" class="groups-inline"><?php echo groups_form_fields('revoke'); ?><input type="hidden" name="invite_id" value="<?php echo (int)$inv['id']; ?>"><button class="button-quiet">取り消す</button></form>
                         <?php endif; ?></td>
@@ -272,10 +272,10 @@ ob_start();
     </section>
 
     <section class="docs-section">
-        <h2>記録</h2>
-        <?php if ($events === []): ?><p>まだありません。</p><?php else: ?>
+        <h2>操作履歴</h2>
+        <?php if ($events === []): ?><p>履歴はまだありません。</p><?php else: ?>
             <table class="groups-table">
-                <thead><tr><th>日時</th><th>した人</th><th>したこと</th><th>相手・中身</th></tr></thead>
+                <thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象・内容</th></tr></thead>
                 <tbody>
                 <?php foreach ($events as $ev): ?>
                     <tr>
@@ -293,11 +293,11 @@ ob_start();
 
 <?php if (in_array($memberState, ['member', 'leader'], true) && $group['status'] === 'active'): ?>
     <section class="docs-section">
-        <h2>抜ける</h2>
-        <p class="note">抜けると、このグループの名簿と記録は使えなくなります。また入るには招待リンクが要ります。<?php echo $memberState === 'leader' ? '最後の管理者は抜けられません。' : ''; ?></p>
-        <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」から抜けます。">
+        <h2>グループからの退出</h2>
+        <p class="note">退出すると、このグループの名簿と記録を利用できなくなります。再び参加するには招待リンクが必要です。<?php echo $memberState === 'leader' ? '最後の管理者は退出できません。' : ''; ?></p>
+        <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」から退出します。">
             <?php echo groups_form_fields('leave'); ?>
-            <button class="button-quiet">このグループから抜ける</button>
+            <button class="button-quiet">このグループから退出</button>
         </form>
     </section>
 <?php endif; ?>
@@ -308,18 +308,18 @@ ob_start();
         <form method="post" class="groups-form">
             <?php echo groups_form_fields('rename'); ?>
             <label class="field"><span>グループの名前</span><input type="text" name="name" value="<?php echo groups_h($group['name']); ?>" maxlength="<?php echo GROUPS_NAME_MAX; ?>" required></label>
-            <button class="button-quiet" type="submit">名前を変える</button>
+            <button class="button-quiet" type="submit">名前を変更</button>
         </form>
-        <h3>グループを消す</h3>
+        <h3>グループの削除</h3>
         <?php if ($items !== []): ?>
             <p>このグループには <?php echo groups_h(implode('、', array_map(static fn(array $i): string => groups_item_noun($i) . '「' . $i['title'] . '」', $items))); ?> が残っています。
-                消すには、先にこれらを消してください（名簿は署名マップの名簿の管理者の画面で、ポスター貼りツールの記録は<a href="/boards/records.php">ポスター貼りツールの画面</a>で消します）。</p>
+                グループを削除するには、先にこれらを削除してください（名簿は署名マップの「名簿の管理」、ポスター貼りツールの記録は<a href="/boards/records.php">ポスター貼りツールの画面</a>で削除できます）。</p>
         <?php else: ?>
-            <p>入っている人の登録・招待リンク・記録を全部消します。<strong>元に戻せません。</strong></p>
-            <form method="post" class="groups-form" data-confirm="「<?php echo groups_h($group['name']); ?>」を消します。元に戻せません。">
+            <p>参加者の登録・招待リンク・記録をすべて削除します。<strong>元に戻せません。</strong></p>
+            <form method="post" class="groups-form" data-confirm="「<?php echo groups_h($group['name']); ?>」を削除します。元に戻せません。">
                 <?php echo groups_form_fields('delete'); ?>
-                <label class="groups-check"><input type="checkbox" name="confirm" value="1" required> <span>元に戻せないことを確かめました</span></label>
-                <button class="button-danger" type="submit">グループを消す</button>
+                <label class="groups-check"><input type="checkbox" name="confirm" value="1" required> <span>元に戻せないことを確認しました</span></label>
+                <button class="button-danger" type="submit">グループを削除</button>
             </form>
         <?php endif; ?>
     </section>
@@ -328,14 +328,14 @@ ob_start();
 <?php if ($isAdmin): ?>
     <section class="docs-section">
         <h2>サイト管理者</h2>
-        <p class="note">規約に反する使い方や権利侵害の申し出があったときに閉じます。閉じると管理者もボランティアも使えなくなります（消すこともできません）。</p>
+        <p class="note">規約に反する利用や権利侵害の申し出があった場合に閉鎖します。閉鎖中は、管理者もボランティアも利用できません（削除もできません）。</p>
         <?php if ($group['status'] === 'active'): ?>
-            <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」を閉じます。ボランティアは使えなくなり、使えるリンクは全部取り消します。記録は消えません。">
+            <form method="post" data-confirm="「<?php echo groups_h($group['name']); ?>」を閉鎖します。参加者は利用できなくなり、有効な招待リンクはすべて取り消されます。記録は削除されません。">
                 <?php echo groups_form_fields('close'); ?>
-                <p><button class="button-quiet">グループを閉じる</button> <span class="note">記録は消えません。開き直せます。</span></p>
+                <p><button class="button-quiet">グループを閉鎖</button> <span class="note">記録は削除されません。再開できます。</span></p>
             </form>
         <?php else: ?>
-            <form method="post"><?php echo groups_form_fields('reopen'); ?><p><button class="button">グループを開き直す</button></p></form>
+            <form method="post"><?php echo groups_form_fields('reopen'); ?><p><button class="button">グループを再開</button></p></form>
         <?php endif; ?>
     </section>
 <?php endif; ?>

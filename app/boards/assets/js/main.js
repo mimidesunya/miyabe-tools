@@ -184,7 +184,7 @@ function loadAll(skipFitBounds = false) {
 			  <div class="info-edit" style="margin-bottom:8px; display:${authState.loggedIn && adjustMode ? 'block' : 'none'};">
 				<input type="text" class="edit-desc" value="${Ui.escapeHtml(r.desc)}" placeholder="設置場所" style="width:100%; margin-bottom:4px; padding:4px; border:1px solid #ccc; border-radius:4px;">
 				<input type="text" class="edit-addr" value="${Ui.escapeHtml(r.address)}" placeholder="住所" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;">
-				<div class="edit-status" style="font-size:11px; color:#666; text-align:right; min-height:1.2em; margin-top:2px;">（書き換えると、そのまま保存されます）</div>
+				<div class="edit-status" style="font-size:11px; color:#666; text-align:right; min-height:1.2em; margin-top:2px;">（変更すると自動で保存されます）</div>
 			  </div>
 			  <div style="margin:6px 0 8px; font-size:13px;"><a href="https://www.google.com/maps/search/?api=1&query=${baseLat},${baseLng}" target="_blank" rel="noopener" style="color:#1a73e8; text-decoration:none; font-weight:600;">📍 Googleマップで開く</a></div>
 			  <div class="task-panel" data-code="${Ui.escapeHtml(r.code)}">
@@ -286,7 +286,7 @@ function loadAll(skipFitBounds = false) {
 							editStatus.style.color = '#34a853';
 							setTimeout(() => { 
 								if (editStatus) {
-									editStatus.textContent = '（書き換えると、そのまま保存されます）';
+									editStatus.textContent = '（変更すると自動で保存されます）';
 									editStatus.style.color = '#666';
 								}
 							}, 2000);
@@ -476,7 +476,7 @@ let recordErrorShown = false;
 function showRecordError(err) {
 	if (recordErrorShown) return;
 	recordErrorShown = true;
-	alert((err && err.message ? err.message : 'この記録を開けません。') + '\nポスター貼りツールの記録の一覧に戻ります。');
+	alert((err && err.message ? err.message : 'この記録を表示できません。') + '\n記録の一覧に戻ります。');
 	window.location.href = '/boards/records.php';
 }
 
@@ -506,7 +506,7 @@ function runSearch() {
 		return code.includes(q) || addr.includes(q) || desc.includes(q);
 	}).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
 	if (results.length === 0) {
-		alert('見つかりませんでした。');
+		alert('該当する掲示場がありません。');
 		return;
 	}
 	if (results.length === 1) {
@@ -572,12 +572,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 	if (offsetToggleEl) {
 		offsetToggleEl.addEventListener('click', () => {
 			if (!authState || !authState.loggedIn) {
-				alert('ログインすると位置を直せます。');
+				alert('位置を修正するにはログインしてください。');
 				return;
 			}
 			adjustMode = !adjustMode;
 			map.closePopup();
-			offsetToggleEl.textContent = adjustMode ? '位置を直すのをやめる' : '位置を直す';
+			offsetToggleEl.textContent = adjustMode ? '位置の修正を終了' : '位置を修正';
 			offsetToggleEl.classList.toggle('active', adjustMode);
 			codeToMarker.forEach((marker, code) => MapUtils.setupDragForMarker(marker, code, map, authState, adjustMode, slug));
 		});

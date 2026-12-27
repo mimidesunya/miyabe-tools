@@ -45,7 +45,7 @@ function set_board_coords(PDO $boardsPdo, string $code, float $lat, float $lon):
 function update_board_info(PDO $boardsPdo, string $code, string $desc, string $addr): array {
     if (mb_strlen($desc) > 200 || mb_strlen($addr) > 200) {
         http_response_code(400);
-        return ['error' => '長すぎます。短くしてください'];
+        return ['error' => '文字数の上限を超えています'];
     }
     try {
         $stmt = $boardsPdo->prepare('UPDATE boards SET place = :place, address = :addr WHERE code = :code');
@@ -188,7 +188,7 @@ if ($method === 'GET') {
     $code = isset($_GET['code']) ? trim((string)$_GET['code']) : '';
     if ($code === '') {
         http_response_code(400);
-        echo json_encode(['error' => '掲示場の番号がありません'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => '掲示場の番号が指定されていません'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $gate = boards_record_gate($_GET['r'] ?? null, $slug, false);
@@ -210,7 +210,7 @@ if ($method === 'POST') {
     $code = isset($data['board_code']) ? trim((string)$data['board_code']) : '';
     if ($code === '') {
         http_response_code(400);
-        echo json_encode(['error' => '掲示場の番号がありません'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => '掲示場の番号が指定されていません'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $pdo = poster_boards_open_tasks_pdo($slug, $gate['tasks_path'] ?? null);
@@ -219,7 +219,7 @@ if ($method === 'POST') {
         $uid = poster_boards_upsert_user($pdo, $user);
     } catch (Throwable $e) {
         http_response_code(500);
-        echo json_encode(['error' => 'ログインした人を記録できませんでした'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => '利用者情報を保存できませんでした'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -238,7 +238,7 @@ if ($method === 'POST') {
         $allowOffset = poster_boards_is_admin(poster_boards_current_user());
         if (!$allowOffset) {
             http_response_code(403);
-            echo json_encode(['error' => '位置を直せるのはサイト管理者だけです'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['error' => '位置を修正できるのはサイト管理者のみです'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -254,7 +254,7 @@ if ($method === 'POST') {
         $lon = isset($data['lon']) && is_numeric($data['lon']) ? (float)$data['lon'] : null;
         if ($lat === null || $lon === null) {
             http_response_code(400);
-            echo json_encode(['error' => '位置がありません'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['error' => '位置が指定されていません'], JSON_UNESCAPED_UNICODE);
             exit;
         }
         $boardsPdo = poster_boards_open_boards_pdo($slug);
@@ -263,11 +263,11 @@ if ($method === 'POST') {
     }
 
     http_response_code(400);
-    echo json_encode(['error' => 'この操作はできません'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => '対応していない操作です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 http_response_code(405);
-echo json_encode(['error' => 'この方法では受け付けていません'], JSON_UNESCAPED_UNICODE);
+echo json_encode(['error' => '対応していないリクエスト方式です'], JSON_UNESCAPED_UNICODE);
 exit;
 ?>

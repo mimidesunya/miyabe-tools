@@ -104,18 +104,18 @@ function un_render_search_form(string $q = '', string $kind = '', string $body =
                 <label><span class="visually-hidden">主題</span><select name="topic">{$topicOptions}</select></label>
             </div>
 HTML;
-    $placeholder = $doc !== '' ? 'この文書の中を探す' : '例: 部落、hate speech、Ainu';
+    $placeholder = $doc !== '' ? 'この文書内を検索' : '例: 部落、hate speech、Ainu';
     $qValue = un_h($q);
     return <<<HTML
-        <form class="un-search" action="/un/" method="get" role="search" aria-label="国連の人権文書を探す">
+        <form class="un-search" action="/un/" method="get" role="search" aria-label="国連の人権文書を検索">
             {$hidden}
             <div class="search-row">
-                <label class="visually-hidden" for="un-search-q">探す言葉</label>
+                <label class="visually-hidden" for="un-search-q">検索キーワード</label>
                 <input id="un-search-q" name="q" type="search" enterkeyhint="search" autocomplete="off" required value="{$qValue}" placeholder="{$placeholder}">
-                <button class="button" type="submit">探す</button>
+                <button class="button" type="submit">検索</button>
             </div>
 {$filters}
-            <p class="un-search-note">本文は英語です（政府の仮訳がある文書は日本語訳も探します）。部落・ヘイトスピーチ・アイヌ・在日コリアン・技能実習・慰安婦などの日本語は、英語の言い回しにも広げて探します。</p>
+            <p class="un-search-note">本文は英語です（政府の仮訳がある文書は日本語訳も検索します）。部落・ヘイトスピーチ・アイヌ・在日コリアン・技能実習・慰安婦などは、日本語で入力しても対応する英語の語句を検索します。</p>
         </form>
 HTML;
 }
@@ -159,7 +159,7 @@ if ($docId !== '') {
         $searchError = $error->getMessage();
     } catch (Throwable $error) {
         error_log('[un] ' . $error->getMessage());
-        $searchError = '検索は、いま使えません。しばらくしてから試してください。';
+        $searchError = '検索は現在利用できません。しばらくしてからもう一度お試しください。';
     }
 } elseif ($topicKey !== '' && !isset($topics[$topicKey])) {
     $notFound = true;
@@ -173,7 +173,7 @@ if ($documents === []) {
 if ($notFound) {
     http_response_code(404);
     $title = '見つかりません｜国連の人権文書｜自治体マップ';
-    $description = 'この文書は置いていません。';
+    $description = 'この文書は掲載していません。';
     $canonical = '/un/';
 } elseif ($document !== null && $lang === 'ja') {
     $title = $document['title_ja'] . '（政府の仮訳）｜国連の人権文書｜自治体マップ';
@@ -189,7 +189,7 @@ if ($notFound) {
     $canonical = un_doc_url((string)$document['id']);
 } elseif ($recommendation !== null) {
     $title = ((string)($recommendation['mandate'] ?? '') !== '' ? $recommendation['mandate'] : un_body_label((string)$recommendation['body'])) . 'の勧告（' . $recommendation['symbol'] . '）｜国連の人権文書｜自治体マップ';
-    $description = '国連の勧告の索引（UHRI）にある、日本に向けた段落。' . mb_substr((string)$recommendation['text'], 0, 80);
+    $description = '国連の勧告データベース（UHRI）に収録された、日本に対する勧告の段落。' . mb_substr((string)$recommendation['text'], 0, 80);
     $canonical = un_rec_url((string)$recommendation['id']);
 } elseif ($search !== null || $searchError !== '') {
     $title = '「' . $q . '」の検索｜国連の人権文書｜自治体マップ';
@@ -197,19 +197,19 @@ if ($notFound) {
     $canonical = '/un/';
 } elseif ($showRecs) {
     $title = '国連の勧告（日本）' . ($topicKey !== '' && isset($topics[$topicKey]) ? '：' . $topics[$topicKey] : '') . '｜国連の人権文書｜自治体マップ';
-    $description = '国連の勧告の索引（UHRI）から、日本に向けた勧告の段落を主題・委員会ごとに並べています。';
+    $description = '国連の勧告データベース（UHRI）から、日本に対する勧告の段落を主題別・委員会別に掲載しています。';
     $canonical = un_query_url(['recs' => '1', 'topic' => $topicKey, 'body' => $bodyKey]);
 } elseif ($topicKey !== '') {
     $title = $topics[$topicKey] . 'の国連文書（日本）｜自治体マップ';
-    $description = '国連の条約機関・UPR・特別報告者の文書のうち「' . $topics[$topicKey] . '」に触れているものを、言及の多い順に並べています。';
+    $description = '国連の条約機関・UPR・特別報告者の文書のうち「' . $topics[$topicKey] . '」に言及しているものを、言及の多い順に掲載しています。';
     $canonical = un_query_url(['topic' => $topicKey]);
 } elseif ($bodyKey !== '') {
     $title = $bodies[$bodyKey] . 'の日本に関する文書｜国連の人権文書｜自治体マップ';
-    $description = $bodies[$bodyKey] . 'が日本について出した文書（' . count(array_filter($documents, static fn($d) => $d['body'] === $bodyKey)) . '本）を年ごとに並べています。';
+    $description = $bodies[$bodyKey] . 'が公表した日本に関する文書（' . count(array_filter($documents, static fn($d) => $d['body'] === $bodyKey)) . '本）を年別に掲載しています。';
     $canonical = un_query_url(['body' => $bodyKey]);
 } else {
     $title = '国連の人権文書（日本）｜自治体マップ';
-    $description = '国連の条約機関・人権理事会・特別報告者が日本について出した文書と勧告を、部落・アイヌ・在日コリアン・ヘイトスピーチなどの主題で引けるようにしています。';
+    $description = '国連の条約機関・人権理事会・特別報告者が公表した日本に関する文書と勧告を、部落・アイヌ・在日コリアン・ヘイトスピーチなどの主題別に検索できます。';
     $canonical = '/un/';
 }
 ?><!doctype html>
@@ -233,7 +233,7 @@ if ($notFound) {
 <?php if ($notFound): ?>
     <nav class="un-trail" aria-label="現在地"><a href="/un/">国連の人権文書</a></nav>
     <h1>見つかりません</h1>
-    <p>この文書は置いていないか、場所が変わりました。<a href="/un/">国連の人権文書の入口</a>から探してください。</p>
+    <p>この文書は掲載していないか、アドレスが変更されました。<a href="/un/">国連の人権文書のトップ</a>から探してください。</p>
 
 <?php elseif ($document !== null): ?>
 <?php
@@ -285,13 +285,13 @@ if ($notFound) {
         <p class="un-chips"><?php foreach ($docTopics as $topic): ?><a href="<?php echo un_h(un_query_url(['topic' => $topic['key']])); ?>"><?php echo un_h($topic['label']); ?><span><?php echo $topic['mentions']; ?></span></a><?php endforeach; ?></p>
 <?php endif; ?>
 <?php if ($lang === 'ja'): ?>
-        <p class="note">この日本語訳は、<?php echo un_h((string)$translation['source_name']); ?>が公開している政府の仮訳です。正文は英語の原文で、訳には誤りや古い言い回しがあり得ます。<?php echo !empty($translation['paged']) ? 'PDF から文字を機械で取り出したもので、表や段組みが崩れていることがあります。' : '章ごとの頁を段落で区切って載せています。'; ?></p>
-        <p class="note un-credit"><?php echo un_h(un_translation_credit($translation)); ?>（<a href="<?php echo un_h((string)$translation['url']); ?>" rel="noopener nofollow">元の<?php echo !empty($translation['paged']) ? ' PDF' : '頁'; ?></a>・<a href="<?php echo un_h((string)$translation['page_url']); ?>" rel="noopener nofollow">載っている頁</a>）を加工して作成</p>
+        <p class="note">この日本語訳は、<?php echo un_h((string)$translation['source_name']); ?>が公開している政府の仮訳です。正文は英語の原文で、訳には誤りや古い表現が含まれる場合があります。<?php echo !empty($translation['paged']) ? 'テキストは PDF から自動で抽出したため、表や段組みが崩れている場合があります。' : '章ごとのページを段落で区切って掲載しています。'; ?></p>
+        <p class="note un-credit"><?php echo un_h(un_translation_credit($translation)); ?>（<a href="<?php echo un_h((string)$translation['url']); ?>" rel="noopener nofollow">元の<?php echo !empty($translation['paged']) ? ' PDF' : 'ページ'; ?></a>・<a href="<?php echo un_h((string)$translation['page_url']); ?>" rel="noopener nofollow">掲載ページ</a>）を加工して作成</p>
 <?php else: ?>
-        <p class="note"><?php echo un_h(UN_LANGUAGE_NOTE); ?><?php echo !empty($document['paged']) ? '文字は PDF から機械で取り出したもので、表や段組みが崩れていることがあります。' : 'Word などの文書なので、頁の代わりに段落で区切っています。'; ?></p>
+        <p class="note"><?php echo un_h(UN_LANGUAGE_NOTE); ?><?php echo !empty($document['paged']) ? 'テキストは PDF から自動で抽出したため、表や段組みが崩れている場合があります。' : 'Word などの文書のため、ページの代わりに段落で区切っています。'; ?></p>
 <?php endif; ?>
 <?php if ($ocrPages !== []): ?>
-        <p class="note"><?php echo count($ocrPages) === $count ? 'この文書は画像だけの PDF なので、' : count($ocrPages) . '頁は画像だけの頁なので、'; ?>文字は画像から機械で読み取ったもの（OCR）です。読み違いがあるので、名前や数字は元のファイルで確かめてください。</p>
+        <p class="note"><?php echo count($ocrPages) === $count ? 'この文書は画像のみの PDF のため、' : count($ocrPages) . 'ページは画像のみのため、'; ?>テキストは画像から自動で読み取っています（OCR）。誤りを含むため、名前や数字は元のファイルで確認してください。</p>
 <?php endif; ?>
 <?php if ($count > 0): ?>
 <?php echo un_render_search_form('', '', '', '', 'un:' . $document['id']); ?>
@@ -299,10 +299,10 @@ if ($notFound) {
     </header>
 
 <?php if ($count === 0): ?>
-    <p class="un-empty"><?php echo $translation !== null && $lang === 'en' ? 'この文書の英語の文字はありません（画像だけの PDF など）。国連のサイトで読むか、日本語訳を読んでください。' : 'この文書の文字はありません（画像だけの PDF など）。国連のサイトで読んでください。'; ?></p>
+    <p class="un-empty"><?php echo $translation !== null && $lang === 'en' ? 'この文書には英語のテキストがありません（画像のみの PDF など）。国連のサイトまたは日本語訳をご覧ください。' : 'この文書にはテキストがありません（画像のみの PDF など）。国連のサイトをご覧ください。'; ?></p>
 <?php else: ?>
 <?php if ($count > UN_PAGES_PER_VIEW): ?>
-    <nav class="un-pager" aria-label="頁の範囲">
+    <nav class="un-pager" aria-label="ページの範囲">
         <p><?php echo $start; ?>〜<?php echo $end; ?><?php echo un_h($word); ?>（全<?php echo $count; ?><?php echo un_h($word); ?>）</p>
 <?php for ($from = 1; $from <= $count; $from += UN_PAGES_PER_VIEW): ?>
         <a href="<?php echo un_h($docLink . '&page=' . $from); ?>"<?php echo $from === $start ? ' aria-current="page"' : ''; ?>><?php echo $from; ?>〜</a>
@@ -315,11 +315,11 @@ if ($notFound) {
             <div class="un-page-head">
                 <h2><?php echo $number; ?><?php echo un_h($word); ?><?php if (in_array($number, $ocrPages, true)): ?><span class="un-ocr-mark">OCR</span><?php endif; ?></h2>
 <?php if ($filePage !== ''): ?>
-                <a href="<?php echo un_h($filePage); ?>" rel="noopener nofollow">元の PDF のこの頁</a>
+                <a href="<?php echo un_h($filePage); ?>" rel="noopener nofollow">元の PDF の該当ページ</a>
 <?php endif; ?>
             </div>
 <?php if (trim($pages[$number - 1]) === ''): ?>
-            <p class="un-empty">文字がありません（図や画像だけの頁）。</p>
+            <p class="un-empty">テキストがありません（図や画像のみのページ）。</p>
 <?php else: ?>
             <div class="un-text" lang="<?php echo $lang; ?>"><?php echo un_h($pages[$number - 1]); ?></div>
 <?php endif; ?>
@@ -349,11 +349,11 @@ if ($notFound) {
     <header class="un-head">
         <p class="un-kind">国連の勧告（UHRI）</p>
         <h1><?php echo un_h((string)($recommendation['mandate'] ?? '') !== '' ? (string)$recommendation['mandate'] : un_body_label((string)$recommendation['body'])); ?>の勧告</h1>
-        <p class="note">国連の勧告の索引（UHRI）が、文書から段落ごとに切り出して主題を付けたものです。英語の原文です。</p>
+        <p class="note">国連の勧告データベース（UHRI）が、文書の段落ごとに主題を付けて収録したものです。英語の原文を掲載しています。</p>
     </header>
 <?php echo un_render_recommendation($recommendation, false); ?>
 <?php if ($source !== null): ?>
-    <p class="un-more">この段落のある文書: <a href="<?php echo un_h(un_doc_url((string)$source['id'])); ?>"><?php echo un_h((string)$source['title_ja']); ?>（<?php echo un_h((string)$source['symbol']); ?>）</a></p>
+    <p class="un-more">出典の文書: <a href="<?php echo un_h(un_doc_url((string)$source['id'])); ?>"><?php echo un_h((string)$source['title_ja']); ?>（<?php echo un_h((string)$source['symbol']); ?>）</a></p>
 <?php endif; ?>
     <p class="un-more"><a href="https://uhri.ohchr.org/" rel="noopener nofollow">UHRI（国連人権高等弁務官事務所）</a></p>
 
@@ -369,9 +369,9 @@ if ($notFound) {
     $total = (int)$search['total'];
     $expanded = (string)$search['query_expanded'];
 ?>
-    <p class="un-meta"><?php echo $total; ?>件<?php echo $expanded !== $q ? '（探した言葉: <span lang="en">' . un_h($expanded) . '</span>）' : ''; ?></p>
+    <p class="un-meta"><?php echo $total; ?>件<?php echo $expanded !== $q ? '（検索した語句: <span lang="en">' . un_h($expanded) . '</span>）' : ''; ?></p>
 <?php if ($search['items'] === []): ?>
-    <p class="un-empty">見つかりませんでした。本文は英語なので、英語の言葉でも試してください。</p>
+    <p class="un-empty">該当する文書はありませんでした。本文は英語のため、英語のキーワードもお試しください。</p>
 <?php endif; ?>
     <ol class="un-results">
 <?php foreach ($search['items'] as $item): ?>
@@ -398,7 +398,7 @@ if ($notFound) {
 <?php endforeach; ?>
     </ol>
 <?php if ($total > $page * UN_SEARCH_PER_VIEW || $page > 1): ?>
-    <nav class="un-pager" aria-label="検索の結果の頁">
+    <nav class="un-pager" aria-label="検索結果のページ">
 <?php if ($page > 1): ?>
         <a href="<?php echo un_h(un_query_url(['q' => $q, 'kind' => un_get('kind'), 'body' => $bodyKey, 'topic' => $topicKey, 'doc_in' => un_get('doc_in'), 'p' => (string)($page - 1)])); ?>">前の<?php echo UN_SEARCH_PER_VIEW; ?>件</a>
 <?php endif; ?>
@@ -419,7 +419,7 @@ if ($notFound) {
 ?>
     <nav class="un-trail" aria-label="現在地"><a href="/un/">国連の人権文書</a></nav>
     <h1>国連の勧告（日本）<?php echo $topicKey !== '' && isset($topics[$topicKey]) ? '：' . un_h($topics[$topicKey]) : ''; ?></h1>
-    <p class="un-lead">国連の勧告の索引（UHRI）から、日本に向けた勧告などの段落 <?php echo number_format(count(un_recommendations())); ?> を、日付の新しい順に並べています。UPR の段落には、勧告した国と日本の回答（受け入れた・留意した）が付いています。英語の原文です。</p>
+    <p class="un-lead">国連の勧告データベース（UHRI）から、日本に対する勧告などの段落 <?php echo number_format(count(un_recommendations())); ?> を、新しい順に掲載しています。UPR の段落には、勧告した国と日本の回答（受け入れ・留意）を付けています。英語の原文です。</p>
     <nav class="un-jump" aria-label="主題">
         <ul>
             <li><a href="<?php echo un_h(un_query_url(['recs' => '1', 'body' => $bodyKey])); ?>"<?php echo $topicKey === '' ? ' aria-current="page"' : ''; ?>>すべての主題</a></li>
@@ -462,8 +462,8 @@ if ($notFound) {
 ?>
     <nav class="un-trail" aria-label="現在地"><a href="/un/">国連の人権文書</a></nav>
     <h1><?php echo un_h($topics[$topicKey]); ?></h1>
-    <p class="un-lead">「<?php echo un_h($topics[$topicKey]); ?>」に触れている文書 <?php echo count($list); ?> 本を、言及の多い順に並べています。<?php if ($recCount > 0): ?><a href="<?php echo un_h(un_query_url(['recs' => '1', 'topic' => $topicKey])); ?>">この主題の勧告の段落（<?php echo $recCount; ?>）</a>もあります。<?php endif; ?></p>
-    <p class="note"><?php echo un_h(UN_TOPIC_NOTE); ?>数えている言い回し: <code lang="en"><?php echo un_h($pattern); ?></code></p>
+    <p class="un-lead">「<?php echo un_h($topics[$topicKey]); ?>」に言及している文書 <?php echo count($list); ?> 本を、言及の多い順に掲載しています。<?php if ($recCount > 0): ?><a href="<?php echo un_h(un_query_url(['recs' => '1', 'topic' => $topicKey])); ?>">この主題の勧告の段落（<?php echo $recCount; ?>）</a>もあります。<?php endif; ?></p>
+    <p class="note"><?php echo un_h(UN_TOPIC_NOTE); ?>集計対象の語句: <code lang="en"><?php echo un_h($pattern); ?></code></p>
     <ul class="un-list">
 <?php foreach ($list as $item): ?>
         <?php echo un_render_document_row($item, '言及 ' . (int)$item['topics'][$topicKey] . ' 回'); ?>
@@ -487,10 +487,10 @@ if ($notFound) {
 ?>
     <nav class="un-trail" aria-label="現在地"><a href="/un/">国連の人権文書</a></nav>
     <h1><?php echo un_h($bodies[$bodyKey]); ?></h1>
-    <p class="un-lead"><?php echo un_h($bodies[$bodyKey]); ?>の文書 <?php echo count($list); ?> 本を、年ごとに並べています。</p>
+    <p class="un-lead"><?php echo un_h($bodies[$bodyKey]); ?>の文書 <?php echo count($list); ?> 本を、年別に掲載しています。</p>
 <?php foreach ($byYear as $year => $items): ?>
     <section class="un-section">
-        <h2><?php echo $year > 0 ? $year . '年' : '年の分からないもの'; ?></h2>
+        <h2><?php echo $year > 0 ? $year . '年' : '年不明'; ?></h2>
         <ul class="un-list">
 <?php foreach ($items as $item): ?>
             <?php echo un_render_document_row($item); ?>
@@ -506,12 +506,12 @@ if ($notFound) {
     $withText = count(array_filter($documents, static fn(array $d): bool => (int)$d['chars'] > 0));
 ?>
     <h1>国連の人権文書（日本）</h1>
-    <p class="un-lead">国連の条約機関（人種差別撤廃委員会など）・人権理事会の普遍的定期的審査（UPR）・特別報告者が日本について出した文書と、委員会の一般的意見・一般的勧告、あわせて <?php echo number_format(count($documents)); ?> 本（文字のあるもの <?php echo number_format($withText); ?> 本）と、国連の勧告の段落 <?php echo number_format(count(un_recommendations())); ?> を置いています。</p>
+    <p class="un-lead">国連の条約機関（人種差別撤廃委員会など）・人権理事会の普遍的定期的審査（UPR）・特別報告者による日本に関する文書と、委員会の一般的意見・一般的勧告、合計 <?php echo number_format(count($documents)); ?> 本（テキストあり <?php echo number_format($withText); ?> 本）と、国連の勧告の段落 <?php echo number_format(count(un_recommendations())); ?> を掲載しています。</p>
     <p class="note"><?php echo un_h(UN_LANGUAGE_NOTE); ?></p>
 <?php echo un_render_search_form(); ?>
 
     <section class="un-section">
-        <h2>主題から</h2>
+        <h2>主題別</h2>
         <p class="note"><?php echo un_h(UN_TOPIC_NOTE); ?></p>
         <ul class="un-topic-list">
 <?php foreach (un_api_topic_catalog() as $topic): ?>
@@ -521,7 +521,7 @@ if ($notFound) {
     </section>
 
     <section class="un-section">
-        <h2>委員会などから</h2>
+        <h2>委員会など</h2>
         <ul class="un-topic-list">
 <?php foreach ($bodies as $key => $label): if (!isset($bodyCounts[$key])) { continue; } ?>
             <li><a href="<?php echo un_h(un_query_url(['body' => $key])); ?>"><?php echo un_h($label); ?></a><span><?php echo $bodyCounts[$key]; ?> 本</span></li>
@@ -531,18 +531,18 @@ if ($notFound) {
 
     <section class="un-section">
         <h2>国連の勧告（UHRI）</h2>
-        <p>国連の勧告の索引（UHRI）が文書から段落ごとに切り出した、日本に向けた勧告など <?php echo number_format(count(un_recommendations())); ?> 段落です。UPR の段落には、勧告した国と日本の回答が付いています。</p>
+        <p>国連の勧告データベース（UHRI）に収録されている、日本に対する勧告など <?php echo number_format(count(un_recommendations())); ?> 段落です。UPR の段落には、勧告した国と日本の回答を付けています。</p>
         <p><a class="button-quiet" href="<?php echo un_h(un_query_url(['recs' => '1'])); ?>">勧告の段落を見る</a></p>
     </section>
 
     <section class="un-section">
-        <h2>集め方と、載せていないもの</h2>
+        <h2>収集方法と掲載の対象</h2>
         <ul>
-            <li>条約機関の文書は国連人権高等弁務官事務所の条約機関データベース、UPR の文書は国連の文書システム（ODS）と UPR の頁、特別報告者の訪日報告は ODS から取りました。英語の版を取り、文字を取り出しています。</li>
-            <li>日本語訳（外務省の仮訳など）は載せていません。</li>
-            <li>画像だけの PDF（文字のないもの）は、題名と国連のサイトへのリンクだけです。</li>
-            <li>特別報告者が政府に送った書簡（通報）は、検索の場が機械での取得を断っているので集めていません。</li>
-            <li>AI（ChatGPT・Claude など）からは、MCP の道具 search_un_documents・list_un_documents・get_un_document で引けます（<a href="/api-guide/">AIで調べる</a>）。</li>
+            <li>条約機関の文書は国連人権高等弁務官事務所の条約機関データベース、UPR の文書は国連の文書システム（ODS）と UPR のページ、特別報告者の訪日報告は ODS から取得しました。英語版からテキストを抽出しています。</li>
+            <li>日本語訳は、内閣府とこども家庭庁が公開している政府の仮訳がある文書に限り掲載しています。外務省の仮訳は掲載していません。</li>
+            <li>画像のみの PDF（テキストのないもの）は、タイトルと国連のサイトへのリンクのみを掲載しています。</li>
+            <li>特別報告者が政府に送付した書簡（通報）は、検索サイトが自動取得を制限しているため収集していません。</li>
+            <li>AI（ChatGPT・Claude など）からは、MCP のツール search_un_documents・list_un_documents・get_un_document で検索できます（<a href="/api-guide/">AIで調べる</a>）。</li>
         </ul>
     </section>
 <?php endif; ?>

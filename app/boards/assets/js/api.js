@@ -51,7 +51,7 @@ export async function setStatus(slug, code, status, note) {
 		body: JSON.stringify({ action: 'set_status', slug, record: RECORD, board_code: code, status, note })
 	});
 	if (res.redirected) { window.location.href = res.url; return null; }
-	if (!res.ok) throw await failure(res, '状態を変えられませんでした');
+	if (!res.ok) throw await failure(res, '状態を変更できませんでした');
 	return await res.json();
 }
 
@@ -61,7 +61,7 @@ export async function postComment(slug, code, note) {
 		body: JSON.stringify({ action: 'comment', slug, record: RECORD, board_code: code, note })
 	});
 	if (res.redirected) { window.location.href = res.url; return null; }
-	if (!res.ok) throw await failure(res, 'コメントを残せませんでした');
+	if (!res.ok) throw await failure(res, 'コメントを保存できませんでした');
 	return await res.json();
 }
 

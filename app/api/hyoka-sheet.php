@@ -21,7 +21,7 @@ if ($id === '' || strlen($id) > 200 || $page < 0 || $page > 99999) {
 $sheet = miyabe_hyoka_display_sheet_page($id, $page);
 if ($sheet === null) {
     http_response_code(404);
-    echo '<p class="detail-note">この頁の控えが見つかりませんでした。</p>';
+    echo '<p class="detail-note">このページの保存データが見つかりませんでした。</p>';
     exit;
 }
 

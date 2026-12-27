@@ -27,7 +27,7 @@ if ($note !== null) {
     $canonical = '/notes/';
 } else {
     $pageTitle = '調査メモ｜自治体マップ';
-    $description = '自治体の会議録などの公開資料を調べて分かったことを、短くまとめています。どの話にも元の資料へのリンクを付けています。';
+    $description = '自治体の会議録などの公開資料を調査し、分かったことを短くまとめています。根拠となる資料へのリンクを付けています。';
     $canonical = '/notes/';
 }
 ?><!doctype html>
@@ -64,7 +64,7 @@ if ($note !== null) {
                     <span>（<?php echo notes_h(notes_format_date($note['updated'])); ?> 更新）</span>
                 <?php endif; ?>
                 <?php if ($note['draft']): ?>
-                    <span class="notes-draft">下書き（管理者にだけ見える）</span>
+                    <span class="notes-draft">下書き（サイト管理者のみ表示）</span>
                 <?php endif; ?>
             </p>
         </header>
@@ -77,11 +77,11 @@ if ($note !== null) {
             <h2>このメモについて</h2>
             <p>
                 議会の会議録や自治体が公開している資料をもとに書いています。
-                疑いや指摘は、だれがどこで言ったことかを書き添えています。
-                くわしくは、それぞれの元の資料を確かめてください。
+                疑いや指摘については、発言者や出典を明記しています。
+                詳細は、それぞれの資料をご確認ください。
             </p>
             <p>
-                誤りに気づいたときは<a href="/support/">お問い合わせ</a>からお知らせください。確かめて直します。
+                誤りがありましたら、<a href="/support/">お問い合わせ</a>からお知らせください。確認のうえ訂正します。
             </p>
         </section>
 <?php elseif ($slug !== ''): ?>
@@ -93,14 +93,14 @@ if ($note !== null) {
         <section class="docs-hero">
             <h1>調査メモ</h1>
             <p>
-                自治体の会議録などの公開資料を調べて分かったことを、ときどき短くまとめています。
-                どの話にも元の資料へのリンクを付けています。
+                自治体の会議録などの公開資料を調査し、分かったことを短くまとめています。
+                根拠となる資料へのリンクを付けています。
             </p>
         </section>
 
         <?php $notes = notes_all(); ?>
         <?php if ($notes === []): ?>
-            <p class="notes-empty">まだありません。</p>
+            <p class="notes-empty">公開中の調査メモはありません。</p>
         <?php else: ?>
             <ul class="notes-list">
                 <?php foreach ($notes as $item): ?>

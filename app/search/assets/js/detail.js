@@ -239,7 +239,7 @@
                 return;
             }
             body.removeAttribute('data-pending');
-            body.textContent = '読み込んでいます。';
+            body.textContent = '読み込み中です。';
             const params = new URLSearchParams({ id: detailId, record: details.getAttribute('data-record-id') || '' });
             fetch(`/api/hyoka-record.php?${params.toString()}`)
                 .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
@@ -249,7 +249,7 @@
                 })
                 .catch(() => {
                     body.setAttribute('data-pending', '');
-                    body.textContent = '読み込めませんでした。閉じてもう一度開いてください。';
+                    body.textContent = '読み込みに失敗しました。閉じてからもう一度開いてください。';
                 });
         });
     });
@@ -263,7 +263,7 @@
     }
     const body = section.querySelector('.hyoka-sheet-body');
     const load = (page) => {
-        body.textContent = '読み込んでいます。';
+        body.textContent = '読み込み中です。';
         const params = new URLSearchParams({ id: section.getAttribute('data-sheet-id') || '', page: String(page) });
         fetch(`/api/hyoka-sheet.php?${params.toString()}`)
             .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
@@ -272,7 +272,7 @@
                 body.innerHTML = html;
             })
             .catch(() => {
-                body.textContent = '読み込めませんでした。閉じてもう一度開いてください。';
+                body.textContent = '読み込みに失敗しました。閉じてからもう一度開いてください。';
                 body.setAttribute('data-pending', '');
             });
     };

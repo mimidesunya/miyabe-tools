@@ -109,7 +109,7 @@ file_put_contents($coveragePath, json_encode($deferredCoverage));
 $status = homepage_reiki_acquisition_status(10, 10, ['work_dir' => $tempWork]);
 $detail = (string)($status['detail'] ?? '');
 if (($status['state'] ?? '') !== 'coverage_incomplete'
-    || !str_contains($detail, 'アクセスが多すぎる')
+    || !str_contains($detail, 'アクセス過多として拒否された')
     || !str_contains($detail, '2026-11-11 15:00 以降')) {
     $failures[] = sprintf(
         "例規: 取りすぎの制限で止めた走査を「後で取り直す」と出していない\n  状態 %s / 説明 %s",
@@ -122,14 +122,14 @@ $maintenanceCoverage = $deferredCoverage;
 $maintenanceCoverage['rate_limit']['cause'] = 'maintenance';
 file_put_contents($coveragePath, json_encode($maintenanceCoverage));
 $detail = (string)(homepage_reiki_acquisition_status(10, 10, ['work_dir' => $tempWork])['detail'] ?? '');
-if (!str_contains($detail, 'メンテナンス中だった') || str_contains($detail, 'アクセスが多すぎる')
+if (!str_contains($detail, 'メンテナンス中のため') || str_contains($detail, 'アクセス過多として拒否された')
     || !str_contains($detail, '2026-11-11 15:00 以降')) {
     $failures[] = "例規: メンテナンスで止めた走査をそう出していない\n  説明 {$detail}";
 }
 // 止めたあとに歩き直しを始めたなら、もうその記録には従わない。
 file_put_contents($coveragePath, json_encode($deferredCoverage + ['walk_started_at' => '20261111_180000']));
 $status = homepage_reiki_acquisition_status(10, 10, ['work_dir' => $tempWork]);
-if (str_contains((string)($status['detail'] ?? ''), 'アクセスが多すぎる')) {
+if (str_contains((string)($status['detail'] ?? ''), 'アクセス過多として拒否された')) {
     $failures[] = '例規: 歩き直しの途中なのに、前の走査の取りすぎの制限を出している';
 }
 

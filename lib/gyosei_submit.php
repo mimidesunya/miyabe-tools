@@ -34,9 +34,9 @@ const GYOSEI_SUBMIT_NOTIFY_FROM = 'noreply@miya.be';
 const GYOSEI_SUBMIT_ID_PATTERN = '/^\d{8}-\d{6}-[0-9a-f]{6}$/';
 // 手に入れた経路（鍵は I:\行政文書 の case.json の route に寄せた言葉）。
 const GYOSEI_SUBMIT_ROUTES = [
-    '公開請求' => '情報公開請求で開示された',
-    'ウェブ' => 'ウェブで公開されていた',
-    '窓口' => '窓口などで受け取った',
+    '公開請求' => '情報公開請求による開示',
+    'ウェブ' => 'ウェブサイトで公開',
+    '窓口' => '窓口などで受領',
     'その他' => 'その他',
 ];
 // 文字の欄の上限（字数）。
@@ -62,7 +62,7 @@ function gyosei_inbox_dir(): string
 function gyosei_submit_mkdir(string $dir): void
 {
     if (!is_dir($dir) && !mkdir($dir, 02770, true) && !is_dir($dir)) {
-        throw new RuntimeException('置き場を作れません');
+        throw new RuntimeException('保存先を作成できません');
     }
     @chmod($dir, 02770);
 }
@@ -109,17 +109,17 @@ function gyosei_submit_token(string $secret, int $now): string
 function gyosei_submit_token_error(string $token, string $secret, int $now): ?string
 {
     if (preg_match('/^(\d{1,12})\.([0-9a-f]{32})$/', $token, $m) !== 1) {
-        return '画面が古くなっています。読み込み直してから送ってください。';
+        return 'ページの有効期限が切れています。再読み込みしてから送信してください。';
     }
     $issued = (int)$m[1];
     if (!hash_equals(gyosei_submit_token($secret, $issued), $token)) {
-        return '画面が古くなっています。読み込み直してから送ってください。';
+        return 'ページの有効期限が切れています。再読み込みしてから送信してください。';
     }
     if ($now - $issued < GYOSEI_SUBMIT_MIN_SECONDS) {
-        return '送るのが早すぎます。少し待ってから、もう一度送ってください。';
+        return '送信の間隔が短すぎます。少し待ってから、もう一度送信してください。';
     }
     if ($now - $issued > GYOSEI_SUBMIT_TOKEN_MAX_AGE) {
-        return '画面を開いてから時間がたちすぎました。読み込み直してから送ってください。';
+        return 'ページの有効期限が切れています。再読み込みしてから送信してください。';
     }
     return null;
 }
@@ -239,12 +239,12 @@ function gyosei_submit_clean_fields(array $post): array
     foreach (GYOSEI_SUBMIT_LIMITS as $key => $limit) {
         $fields[$key] = gyosei_submit_clean_text($post[$key] ?? '', $key === 'description');
         if (mb_strlen($fields[$key]) > $limit) {
-            $errors[] = gyosei_submit_field_label($key) . 'は' . $limit . '字までにしてください。';
+            $errors[] = gyosei_submit_field_label($key) . 'は' . $limit . '字以内で入力してください。';
         }
     }
     $fields['route'] = array_key_exists((string)($post['route'] ?? ''), GYOSEI_SUBMIT_ROUTES) ? (string)$post['route'] : '';
     if ($fields['contact'] !== '' && filter_var($fields['contact'], FILTER_VALIDATE_EMAIL) === false) {
-        $errors[] = '連絡先のメールの形が違います。書かなくても送れます。';
+        $errors[] = 'メールアドレスの形式が正しくありません。連絡先の入力は任意です。';
     }
     return [$errors, $fields];
 }
@@ -264,10 +264,10 @@ function gyosei_submit_validate(array $post, array $files): array
     $accepted = [];
     $total = 0;
     if ($files === []) {
-        $errors[] = 'ファイルを選んでください。';
+        $errors[] = 'ファイルを選択してください。';
     }
     if (count($files) > GYOSEI_SUBMIT_MAX_FILES) {
-        $errors[] = 'ファイルは 1 回に ' . GYOSEI_SUBMIT_MAX_FILES . ' 個までです。分けて送ってください。';
+        $errors[] = 'ファイルは 1 回に ' . GYOSEI_SUBMIT_MAX_FILES . ' 個までです。複数回に分けて送信してください。';
         $files = [];
     }
     foreach ($files as $file) {
@@ -278,12 +278,12 @@ function gyosei_submit_validate(array $post, array $files): array
             continue;
         }
         if ($file['error'] !== UPLOAD_ERR_OK || $file['tmp_name'] === '' || !is_file($file['tmp_name'])) {
-            $errors[] = $label . 'を受け取れませんでした。もう一度送ってください。';
+            $errors[] = $label . 'を受信できませんでした。もう一度送信してください。';
             continue;
         }
         $bytes = (int)filesize($file['tmp_name']);
         if ($bytes === 0) {
-            $errors[] = $label . 'は空です。';
+            $errors[] = $label . 'は空のファイルです。';
             continue;
         }
         $type = gyosei_submit_detect_type($file['tmp_name']);
@@ -295,7 +295,7 @@ function gyosei_submit_validate(array $post, array $files): array
         $accepted[] = ['tmp_name' => $file['tmp_name'], 'original_name' => $original, 'type' => $type, 'bytes' => $bytes];
     }
     if ($total > GYOSEI_SUBMIT_MAX_BYTES) {
-        $errors[] = 'ファイルの合計が 100MB を超えています。分けて送ってください。';
+        $errors[] = 'ファイルの合計が 100MB を超えています。複数回に分けて送信してください。';
     }
     return ['errors' => $errors, 'fields' => $fields, 'files' => $accepted];
 }
@@ -304,12 +304,12 @@ function gyosei_submit_field_label(string $key): string
 {
     return [
         'agency' => '機関',
-        'title' => '何の文書か',
-        'route' => '手に入れた経路',
-        'obtained_on' => '手に入れた日',
+        'title' => '文書の名称',
+        'route' => '入手経路',
+        'obtained_on' => '入手日',
         'description' => '説明',
-        'name' => '名前',
-        'contact' => '連絡先のメール',
+        'name' => '氏名',
+        'contact' => 'メールアドレス',
     ][$key] ?? $key;
 }
 
@@ -348,15 +348,15 @@ function gyosei_submit_limit_error(array $all, string $ipHash, int $bytes, int $
     $since = $now - 86400;
     $recent = array_filter($all, static fn(array $entry): bool => strtotime((string)($entry['received_at'] ?? '')) >= $since);
     if (count($recent) >= GYOSEI_SUBMIT_PER_DAY) {
-        return 'いまは受付が混んでいます。日をおいて送ってください。';
+        return '現在、受付が混み合っています。後日お試しください。';
     }
     $mine = array_filter($recent, static fn(array $entry): bool => ($entry['ip_hash'] ?? '') === $ipHash);
     if (count($mine) >= GYOSEI_SUBMIT_PER_IP_PER_DAY) {
-        return '1 日に送れる数を超えました。日をおいて送ってください。';
+        return '1 日の送信上限を超えました。後日お試しください。';
     }
     $stored = array_sum(array_map(static fn(array $entry): int => (int)($entry['total_bytes'] ?? 0), $all));
     if ($stored + $bytes > GYOSEI_SUBMIT_INBOX_QUOTA) {
-        return 'いまは受付の置き場がいっぱいです。日をおいて送ってください。';
+        return '現在、受付の容量が上限に達しています。後日お試しください。';
     }
     return null;
 }
@@ -451,7 +451,7 @@ function gyosei_submit_bytes_label(int $bytes): string
 /** 知らせのメール（sendmail -t に渡す形。改行は LF）。ファイルは付けない。 */
 function gyosei_submit_mail(array $submission): string
 {
-    $none = '（書いていない）';
+    $none = '（未記入）';
     $routeLabel = GYOSEI_SUBMIT_ROUTES[(string)$submission['route']] ?? $none;
     $lines = [
         '行政文書の受付に、新しい文書が届きました。まだ公開していません。',
@@ -460,10 +460,10 @@ function gyosei_submit_mail(array $submission): string
         '受け付けた日時: ' . $submission['received_at'],
         '機関: ' . ($submission['agency'] !== '' ? $submission['agency'] : $none),
         '何の文書か: ' . ($submission['title'] !== '' ? $submission['title'] : $none),
-        '手に入れた経路: ' . $routeLabel,
-        '手に入れた日: ' . ($submission['obtained_on'] !== '' ? $submission['obtained_on'] : '（書いていない）'),
-        '名前: ' . ($submission['name'] !== '' ? $submission['name'] : '（書いていない）'),
-        '連絡先: ' . ($submission['contact'] !== '' ? $submission['contact'] : '（書いていない）'),
+        '入手経路: ' . $routeLabel,
+        '入手日: ' . ($submission['obtained_on'] !== '' ? $submission['obtained_on'] : '（未記入）'),
+        '名前: ' . ($submission['name'] !== '' ? $submission['name'] : '（未記入）'),
+        '連絡先: ' . ($submission['contact'] !== '' ? $submission['contact'] : '（未記入）'),
         '',
         'ファイル（' . count($submission['files']) . ' 個・' . gyosei_submit_bytes_label((int)$submission['total_bytes']) . '）:',
     ];
@@ -472,7 +472,7 @@ function gyosei_submit_mail(array $submission): string
     }
     $lines[] = '';
     $lines[] = '説明:';
-    $lines[] = $submission['description'] !== '' ? $submission['description'] : '（書いていない）';
+    $lines[] = $submission['description'] !== '' ? $submission['description'] : '（未記入）';
     $lines[] = '';
     $lines[] = '確かめ方（手元の miyabe-tools で）:';
     $lines[] = '  python tools/gyosei/inbox.py pull';
@@ -482,7 +482,7 @@ function gyosei_submit_mail(array $submission): string
     $lines[] = '自治体マップ https://tools.miya.be/gyosei/';
 
     $about = trim($submission['agency'] . ' ' . mb_substr((string)$submission['title'], 0, 40));
-    $subject = '[行政文書の受付] ' . $submission['id'] . ' ' . ($about !== '' ? $about : '（書き添えなし）');
+    $subject = '[行政文書の受付] ' . $submission['id'] . ' ' . ($about !== '' ? $about : '（説明なし）');
     $headers = [
         'From: ' . gyosei_submit_mime_header('自治体マップ 行政文書の受付') . ' <' . GYOSEI_SUBMIT_NOTIFY_FROM . '>',
         'To: ' . GYOSEI_SUBMIT_NOTIFY_TO,
@@ -545,7 +545,7 @@ function gyosei_submit_handle(string $inbox, array $post, array $files, array $s
 
     $lock = fopen($inbox . DIRECTORY_SEPARATOR . '.lock', 'c');
     if ($lock === false) {
-        throw new RuntimeException('置き場を開けません');
+        throw new RuntimeException('保存先を開けません');
     }
     try {
         flock($lock, LOCK_EX);
@@ -579,16 +579,16 @@ function gyosei_submit_annotate_key(string $secret, string $id): string
 /** 書き添えの知らせのメール。 */
 function gyosei_submit_note_mail(array $submission, array $given, int $number, int $now): string
 {
-    $lines = ['行政文書の受付 ' . $submission['id'] . ' に、送った人が書き添えました（' . $number . ' 回目）。', ''];
+    $lines = ['行政文書の受付 ' . $submission['id'] . ' に、送信者から補足情報が届きました（' . $number . ' 回目）。', ''];
     foreach ($given as $key => $value) {
         $label = gyosei_submit_field_label((string)$key);
         $shown = $key === 'route' ? (GYOSEI_SUBMIT_ROUTES[$value] ?? $value) : $value;
         $lines[] = $label . ': ' . (str_contains($shown, "\n") ? "\n" . $shown : $shown);
     }
     $lines[] = '';
-    $lines[] = '受付の submission.json に足しました。手元では python tools/gyosei/inbox.py pull で取り直してください。';
+    $lines[] = '受付の submission.json に追加しました。手元では python tools/gyosei/inbox.py pull で再取得してください。';
     $about = trim((string)$submission['agency'] . ' ' . mb_substr((string)$submission['title'], 0, 40));
-    $subject = '[行政文書の受付] ' . $submission['id'] . ' 書き添え' . ($about !== '' ? ' ' . $about : '');
+    $subject = '[行政文書の受付] ' . $submission['id'] . ' 補足' . ($about !== '' ? ' ' . $about : '');
     $headers = [
         'From: ' . gyosei_submit_mime_header('自治体マップ 行政文書の受付') . ' <' . GYOSEI_SUBMIT_NOTIFY_FROM . '>',
         'To: ' . GYOSEI_SUBMIT_NOTIFY_TO,
@@ -621,7 +621,7 @@ function gyosei_submit_annotate(string $inbox, array $post, int $now): array
     $key = (string)($post['key'] ?? '');
     $path = $inbox . DIRECTORY_SEPARATOR . $id . DIRECTORY_SEPARATOR . 'submission.json';
     if (preg_match(GYOSEI_SUBMIT_ID_PATTERN, $id) !== 1 || !hash_equals(gyosei_submit_annotate_key($secret, $id), $key) || !is_file($path)) {
-        return ['errors' => ['書き添える先の受付が見つかりません。']];
+        return ['errors' => ['補足の対象となる受付が見つかりません。']];
     }
     [$errors, $fields] = gyosei_submit_clean_fields($post);
     if ($errors !== []) {
@@ -629,25 +629,25 @@ function gyosei_submit_annotate(string $inbox, array $post, int $now): array
     }
     $given = array_filter($fields, static fn(string $value): bool => $value !== '');
     if ($given === []) {
-        return ['errors' => ['書き添える欄が空です。']];
+        return ['errors' => ['補足の内容が入力されていません。']];
     }
 
     $lock = fopen($inbox . DIRECTORY_SEPARATOR . '.lock', 'c');
     if ($lock === false) {
-        throw new RuntimeException('置き場を開けません');
+        throw new RuntimeException('保存先を開けません');
     }
     try {
         flock($lock, LOCK_EX);
         $submission = json_decode((string)file_get_contents($path), true);
         if (!is_array($submission)) {
-            return ['errors' => ['書き添える先の受付が見つかりません。']];
+            return ['errors' => ['補足の対象となる受付が見つかりません。']];
         }
         if (strtotime((string)($submission['received_at'] ?? '')) < $now - GYOSEI_SUBMIT_NOTE_DAYS * 86400) {
-            return ['errors' => ['受け付けてから日がたったので、書き添えられません。受付番号を添えてサポートの窓口へ送ってください。']];
+            return ['errors' => ['受付から日数が経過したため、補足を追加できません。受付番号を添えてお問い合わせからご連絡ください。']];
         }
         $notes = (array)($submission['notes'] ?? []);
         if (count($notes) >= GYOSEI_SUBMIT_MAX_NOTES) {
-            return ['errors' => ['書き添えられる回数を超えました。受付番号を添えてサポートの窓口へ送ってください。']];
+            return ['errors' => ['補足の回数の上限を超えました。受付番号を添えてお問い合わせからご連絡ください。']];
         }
         foreach ($given as $field => $value) {
             $submission[$field] = $value;
@@ -705,7 +705,7 @@ function gyosei_post_fields(string $prefix, array $values = []): string
 {
     $v = static fn(string $key): string => gyosei_submit_h($values[$key] ?? '');
     $max = static fn(string $key): string => (string)GYOSEI_SUBMIT_LIMITS[$key];
-    $routes = '<option value="">分からない・書かない</option>';
+    $routes = '<option value="">不明・未記入</option>';
     foreach (GYOSEI_SUBMIT_ROUTES as $key => $label) {
         $routes .= '<option value="' . gyosei_submit_h($key) . '"' . (($values['route'] ?? '') === $key ? ' selected' : '') . '>' . gyosei_submit_h($label) . '</option>';
     }
@@ -713,13 +713,13 @@ function gyosei_post_fields(string $prefix, array $values = []): string
     $text = static fn(string $key, string $placeholder = '', string $type = 'text', string $extra = ''): string => '<input id="' . $prefix . '-' . $key . '" type="' . $type . '" name="' . $key . '" maxlength="' . $max($key) . '" value="' . $v($key) . '"' . ($placeholder !== '' ? ' placeholder="' . gyosei_submit_h($placeholder) . '"' : '') . $extra . '>';
     return '<div class="gyosei-post-fields">'
         . $field('agency', '機関', $text('agency', '例: 川崎市、法務省、○○県教育委員会'))
-        . $field('title', '何の文書か', $text('title', '例: 人権啓発事業の補助金の実績報告書'))
-        . $field('route', '手に入れた経路', '<select id="' . $prefix . '-route" name="route">' . $routes . '</select>')
-        . $field('obtained_on', '手に入れた日', $text('obtained_on', '例: 2026年10月'))
-        . $field('description', '説明', '<textarea id="' . $prefix . '-description" name="description" rows="4" maxlength="' . $max('description') . '" placeholder="請求した内容、黒塗りの部分、気をつけてほしいことなど">' . $v('description') . '</textarea>')
+        . $field('title', '文書の名称', $text('title', '例: 人権啓発事業の補助金の実績報告書'))
+        . $field('route', '入手経路', '<select id="' . $prefix . '-route" name="route">' . $routes . '</select>')
+        . $field('obtained_on', '入手日', $text('obtained_on', '例: 2026年10月'))
+        . $field('description', '説明', '<textarea id="' . $prefix . '-description" name="description" rows="4" maxlength="' . $max('description') . '" placeholder="請求の内容、黒塗りの箇所、取り扱いの注意点など">' . $v('description') . '</textarea>')
         . '<div class="gyosei-post-pair">'
-        . $field('name', '名前（公開しません）', $text('name', '', 'text', ' autocomplete="name"'))
-        . $field('contact', '連絡先のメール（公開しません）', $text('contact', '', 'email', ' autocomplete="email"'))
+        . $field('name', '氏名（公開しません）', $text('name', '', 'text', ' autocomplete="name"'))
+        . $field('contact', 'メールアドレス（公開しません）', $text('contact', '', 'email', ' autocomplete="email"'))
         . '</div></div>';
 }
 
@@ -733,7 +733,7 @@ function gyosei_post_render(string $token, array $options = []): string
     $prefix = (string)($options['prefix'] ?? 'gyosei-post');
     // 見出しを出さないときは heading に null を渡す（?? では null と「指定なし」を見分けられない）。
     $heading = array_key_exists('heading', $options) ? $options['heading'] : '行政文書のポスト';
-    $lead = (string)($options['lead'] ?? '情報公開請求で手に入れた文書などを、ここに入れるだけで送れます。名前は要りません。公開する前に、こちらで中身を確かめます。');
+    $lead = (string)($options['lead'] ?? '情報公開請求で入手した文書などをアップロードできます。氏名の入力は不要です。内容を確認したうえで公開します。');
     $named = $heading !== null || $lead !== '' ? ' aria-labelledby="' . $prefix . '-title"' : ' aria-label="行政文書のポスト"';
     $html = '<section class="gyosei-post"' . $named . ' data-max-bytes="' . GYOSEI_SUBMIT_MAX_BYTES . '" data-max-files="' . GYOSEI_SUBMIT_MAX_FILES . '">' . "\n";
     if ($heading !== null) {
@@ -748,30 +748,30 @@ function gyosei_post_render(string $token, array $options = []): string
         . '<label class="gyosei-post-drop" data-gyosei-post-drop>'
         . '<input class="gyosei-post-input" type="file" name="files[]" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-gyosei-post-input>'
         . '<svg class="gyosei-post-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h16v10H4z"/><path d="M8 13h8"/><path d="M12 3v7"/><path d="m9 7 3 3 3-3"/></svg>'
-        . '<span class="gyosei-post-main">ファイルをここに入れる</span>'
-        . '<span class="gyosei-post-sub" data-gyosei-post-hint>押して選んでから「送る」を押してください</span>'
+        . '<span class="gyosei-post-main">ファイルを選択</span>'
+        . '<span class="gyosei-post-sub" data-gyosei-post-hint>選択してから「送信」を押してください</span>'
         . '<span class="gyosei-post-limit">PDF・写真（JPEG・PNG）。1 回に ' . GYOSEI_SUBMIT_MAX_FILES . ' 個・100MB まで</span>'
         . '</label>' . "\n";
     if (!empty($options['with_fields'])) {
-        $html .= '<details class="gyosei-post-more"' . (!empty($options['open']) ? ' open' : '') . '><summary>分かることを書き添える（任意）</summary>'
+        $html .= '<details class="gyosei-post-more"' . (!empty($options['open']) ? ' open' : '') . '><summary>補足情報を入力する（任意）</summary>'
             . gyosei_post_fields($prefix . '-f', (array)($options['values'] ?? [])) . '</details>' . "\n";
     }
-    $html .= '<p class="gyosei-post-send"><button class="button" type="submit" data-gyosei-post-send>送る</button></p>' . "\n"
+    $html .= '<p class="gyosei-post-send"><button class="button" type="submit" data-gyosei-post-send>送信</button></p>' . "\n"
         . '<div class="gyosei-post-status" role="status" aria-live="polite" data-gyosei-post-status hidden><progress max="100" value="0" data-gyosei-post-progress></progress><p data-gyosei-post-message></p></div>' . "\n"
         . '</form>' . "\n"
         . '<div class="gyosei-post-done" data-gyosei-post-done hidden tabindex="-1">'
         . '<p class="gyosei-post-ok">受け付けました。受付番号 <strong data-gyosei-post-id></strong></p>'
-        . '<p class="note">中身を確かめてから公開します。分かることがあれば、書き添えてください（任意）。</p>'
+        . '<p class="note">内容を確認したうえで公開します。補足があれば入力してください（任意）。</p>'
         . '<form class="gyosei-post-note" method="post" action="/gyosei/submit/" data-gyosei-post-note>'
         . '<input type="hidden" name="action" value="annotate"><input type="hidden" name="id" value=""><input type="hidden" name="key" value="">'
         . gyosei_post_fields($prefix . '-n')
-        . '<p><button class="button-quiet" type="submit">書き添える</button></p>'
+        . '<p><button class="button-quiet" type="submit">補足を送信</button></p>'
         . '<p class="note" role="status" aria-live="polite" data-gyosei-post-note-message></p>'
         . '</form>'
-        . '<p><button class="button-quiet" type="button" data-gyosei-post-again>ほかの文書も送る</button></p>'
+        . '<p><button class="button-quiet" type="button" data-gyosei-post-again>別の文書を送る</button></p>'
         . '</div>' . "\n"
-        . '<p class="note gyosei-post-terms">送ると、公開してよい文書であること、こちらで中身を確かめてから公開するかを決めることに同意したものとします。'
-        . '<a href="/gyosei/submit/">くわしく</a>・<a href="/privacy/#gyosei-submit">預かる情報</a></p>' . "\n"
+        . '<p class="note gyosei-post-terms">送信すると、公開して差し支えない文書であること、および運営者が内容を確認して公開の可否を判断することに同意したものとみなします。'
+        . '<a href="/gyosei/submit/">詳細</a>・<a href="/privacy/#gyosei-submit">取得する情報</a></p>' . "\n"
         . '</section>';
     return $html;
 }

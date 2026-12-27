@@ -169,11 +169,11 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
         <dt>LINEユーザーID</dt>
         <dd><?php echo h($lineUserId); ?></dd>
         <?php if ($account): ?>
-          <dt>利用者の番号</dt>
+          <dt>利用者番号</dt>
           <dd><?php echo h((string)$account['id']); ?></dd>
           <dt>登録日時</dt>
           <dd><?php echo h($createdAt !== '' ? $createdAt : '-'); ?></dd>
-          <dt>最後に更新</dt>
+          <dt>最終更新</dt>
           <dd><?php echo h($updatedAt !== '' ? $updatedAt : '-'); ?></dd>
         <?php endif; ?>
       </dl>
@@ -191,7 +191,7 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
         <?php endif; ?>
       </div>
       <?php if (!$mapEnabled): ?>
-        <p class="muted">この自治体の掲示場は、まだ載せていません。<a href="/">トップ</a>から自治体を選んでください。</p>
+        <p class="muted">この自治体の掲示場は未掲載です。<a href="/">トップ</a>から自治体を選択してください。</p>
       <?php endif; ?>
       <p class="logout"><a href="/line/logout.php">ログアウト</a></p>
     </div>
@@ -199,20 +199,20 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
     <?php if ($isAdmin): ?>
     <div class="card admin">
       <h2>サイト管理者メニュー</h2>
-      <p class="muted">このアカウントはサイト管理者です。この欄はほかの人には出ません。</p>
+      <p class="muted">このアカウントはサイト管理者です。このメニューは他の人には表示されません。</p>
 
       <div class="admin-item">
-        <div class="admin-title">記録した人の一覧・掲示場の割り振り</div>
-        <p class="muted">人ごとに記録した数を見て、着手中の掲示場をまとめてほかの人に割り振れます。</p>
+        <div class="admin-title">記録者の一覧・掲示場の割り振り</div>
+        <p class="muted">記録者ごとの件数を確認し、着手中の掲示場をまとめて他の人に割り振れます。</p>
         <div class="actions">
           <?php if ($usersUrl !== ''): ?>
             <a class="btn primary" href="<?php echo h($usersUrl); ?>">
-              <?php echo h($municipalityName !== '' ? $municipalityName . 'の記録した人の一覧' : '記録した人の一覧'); ?>
+              <?php echo h($municipalityName !== '' ? $municipalityName . 'の記録者の一覧' : '記録者の一覧'); ?>
             </a>
           <?php endif; ?>
           <?php if (!empty($adminSwitcherItems)): ?>
-            <select aria-label="ほかの自治体の一覧を開く" onchange="if (this.value) { window.location.href = this.value; }">
-              <option value="">ほかの自治体の一覧…</option>
+            <select aria-label="他の自治体の一覧を開く" onchange="if (this.value) { window.location.href = this.value; }">
+              <option value="">他の自治体の一覧…</option>
               <?php foreach ($adminSwitcherItems as $item): ?>
                 <option value="<?php echo h($item['users_url']); ?>"<?php echo $item['slug'] === $slug ? ' selected' : ''; ?>>
                   <?php echo h($item['name']); ?>
@@ -224,18 +224,18 @@ $updatedAt = $account ? app_format_tokyo_datetime((string)($account['updated_at'
       </div>
 
       <div class="admin-item">
-        <div class="admin-title">掲示場の位置を直す</div>
-        <p class="muted">地図の上で掲示場の番号を引っぱると、位置を直して保存できます。サイト管理者だけができます。</p>
+        <div class="admin-title">掲示場の位置の修正</div>
+        <p class="muted">地図上で掲示場の番号をドラッグすると、位置を修正して保存できます。サイト管理者のみ利用できます。</p>
         <div class="actions">
           <?php if ($mapUrl !== '' && $mapEnabled): ?>
-            <a class="btn ghost" href="<?php echo h($mapUrl); ?>">地図を開いて直す</a>
+            <a class="btn ghost" href="<?php echo h($mapUrl); ?>">地図を開いて修正</a>
           <?php endif; ?>
         </div>
       </div>
 
       <div class="admin-item">
-        <div class="admin-title">掲示場を KML で書き出す</div>
-        <p class="muted">掲示場と、いまの状態を KML で書き出します（書き出しはだれでも使えます）。</p>
+        <div class="admin-title">掲示場の KML 出力</div>
+        <p class="muted">掲示場と現在の状態を KML で出力します（誰でも利用できます）。</p>
         <div class="actions">
           <?php if ($kmlUrl !== '' && $mapEnabled): ?>
             <a class="btn ghost" href="<?php echo h($kmlUrl); ?>">KMLをダウンロード</a>

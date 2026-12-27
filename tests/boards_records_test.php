@@ -114,17 +114,17 @@ $ctx = boards_record_resolve($pdo, $r1, $kawasaki, $member);
 check('メンバーは開ける（書く DB は記録の DB）', $ctx['role'] === 'member' && $ctx['tasks_path'] === boards_record_db_path($r1) && $ctx['can_manage'] === false);
 check('サイト管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['can_manage'] === true);
 check('ログインしていなければ 401', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, null), 401));
-check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, 'グループに入っている人だけ'));
+check('外の人は 403', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $outsider), 403, 'グループの参加者のみ'));
 check('形の違う ID は 404', refused(fn() => boards_record_resolve($pdo, '../etc', $kawasaki, $leader), 404));
 check('無い記録は 404', refused(fn() => boards_record_resolve($pdo, 'zzzzzzzzzz', $kawasaki, $leader), 404, '見つかりません'));
-check('URL の自治体を書き換えても開けない（3.7）', refused(fn() => boards_record_resolve($pdo, $r1, '13212-hino-shi', $leader), 404, '自治体が違います'));
+check('URL の自治体を書き換えても開けない（3.7）', refused(fn() => boards_record_resolve($pdo, $r1, '13212-hino-shi', $leader), 404, '自治体の指定が異なります'));
 check('名簿の ID を記録として開けない（道具が違う）', refused(fn() => boards_record_resolve($pdo, groups_items($pdo, (int)$g['id'], 'canvass')[0]['slug'], $kawasaki, $leader), 404));
 check('r の読み取り: 無ければ共有の記録（null）・形が違えば \'\'', boards_record_param(null) === null && boards_record_param('') === null && boards_record_param('abc') === '' && boards_record_param(['x']) === '' && boards_record_param($r1) === $r1);
 
 // 閉じたグループ
 groups_close($pdo, $g, $admin);
 $g = groups_find_by_id($pdo, (int)$g['id']);
-check('閉じたグループ: メンバーは開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $member), 403, '閉じています'));
+check('閉じたグループ: メンバーは開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $member), 403, '閉鎖中'));
 check('閉じたグループ: 管理者も開けない', refused(fn() => boards_record_resolve($pdo, $r1, $kawasaki, $leader), 403));
 check('閉じたグループ: サイト管理者は開ける', boards_record_resolve($pdo, $r1, $kawasaki, $admin)['role'] === 'admin');
 check('閉じたグループ: 管理者は記録を作れない', denied(fn() => boards_record_create($pdo, $g, $leader, $kawasaki, '', $choices)));

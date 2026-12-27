@@ -47,7 +47,7 @@ try {
     if ($method === 'POST') {
         if ($_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
             // post_max_size を超えると PHP は中身を捨てる。
-            $errors[] = 'ファイルが大きすぎます。1 回の合計は 100MB までです。分けて送ってください。';
+            $errors[] = 'ファイルが大きすぎます。1 回の合計は 100MB までです。複数回に分けて送信してください。';
             if ($wantsJson) {
                 submit_json(413, ['ok' => false, 'errors' => $errors]);
             }
@@ -83,14 +83,14 @@ try {
 } catch (Throwable $exception) {
     error_log('gyosei submit: ' . $exception->getMessage());
     if ($wantsJson) {
-        submit_json(503, ['ok' => false, 'errors' => ['いまは受け付けられません。時間をおいて、もう一度送ってください。']]);
+        submit_json(503, ['ok' => false, 'errors' => ['現在受け付けできません。時間をおいてもう一度お試しください。']]);
     }
     http_response_code(503);
     $broken = true;
 }
 
-$title = '行政文書を送る｜行政文書｜自治体マップ';
-$description = '情報公開請求で開示された文書など、手に入れた行政文書をファイルを入れるだけで送れます。名前は要りません。中身を確かめてから公開します。';
+$title = '行政文書の提供｜行政文書｜自治体マップ';
+$description = '情報公開請求で開示された文書など、お持ちの行政文書をファイルのアップロードだけで提供できます。氏名の入力は不要です。内容を確認したうえで公開します。';
 $filled = array_filter($fields, static fn(string $value): bool => $value !== '') !== [];
 ?><!doctype html>
 <html lang="ja">
@@ -118,30 +118,30 @@ $filled = array_filter($fields, static fn(string $value): bool => $value !== '')
         <p class="gyosei-summary">受付番号は <strong><?php echo gyosei_submit_h($doneId); ?></strong> です。</p>
     </header>
     <ul class="gyosei-notes">
-        <li>中身を確かめてから公開します。公開するかどうか、いつ公開するかは、お約束できません。</li>
-        <li>連絡先を書いた方には、こちらから問い合わせることがあります。</li>
-        <li>取り下げたいときや、書き添えたいことがあるときは、受付番号を添えて<a href="/support/">サポート</a>の窓口へ連絡してください。</li>
+        <li>内容を確認したうえで公開します。公開の可否や時期はお約束できません。</li>
+        <li>連絡先を入力した方には、内容について問い合わせる場合があります。</li>
+        <li>取り下げや補足の連絡は、受付番号を添えて<a href="/support/">お問い合わせ</a>からお寄せください。</li>
     </ul>
-    <p><a href="/gyosei/submit/">ほかの文書も送る</a>・<a href="/gyosei/">行政文書の一覧へ戻る</a></p>
+    <p><a href="/gyosei/submit/">別の文書を送る</a>・<a href="/gyosei/">行政文書の一覧へ戻る</a></p>
 <?php elseif ($broken): ?>
-    <h1>いまは受け付けられません</h1>
-    <p>受付の置き場に書けませんでした。時間をおいて、もう一度開いてください。</p>
+    <h1>現在受け付けできません</h1>
+    <p>受付の処理ができませんでした。時間をおいてもう一度お試しください。</p>
 <?php else: ?>
     <header class="gyosei-head">
-        <h1>行政文書を送る</h1>
-        <p class="gyosei-summary">情報公開請求で開示された文書や、役所から受け取った文書を送ってください。ファイルを入れるだけで送れます。名前は要りません。</p>
+        <h1>行政文書の提供</h1>
+        <p class="gyosei-summary">情報公開請求で開示された文書や、役所から受け取った文書をお寄せください。ファイルをアップロードするだけで、氏名の入力は不要です。</p>
     </header>
 
 <?php if ($errors !== []): ?>
     <div class="gyosei-form-errors" role="alert">
-        <p>送れませんでした。</p>
+        <p>送信できませんでした。</p>
         <ul>
 <?php foreach ($errors as $error): ?>
             <li><?php echo gyosei_submit_h($error); ?></li>
 <?php endforeach; ?>
         </ul>
 <?php if ($_POST !== []): ?>
-        <p>ファイルはもう一度選んでください。</p>
+        <p>ファイルをもう一度選択してください。</p>
 <?php endif; ?>
     </div>
 <?php endif; ?>
@@ -156,12 +156,12 @@ $filled = array_filter($fields, static fn(string $value): bool => $value !== '')
     ]); ?>
 
     <section class="gyosei-section">
-        <h2>送る前に</h2>
+        <h2>送信前の確認事項</h2>
         <ul class="gyosei-notes">
-            <li>届いた物は、公開する前にこちらで中身を確かめます。確かめるのは、個人の名前・住所・電話番号、黒塗りの漏れ、送った方が分かる書き込みが無いかです。公開するかどうかは、こちらで決めます。</li>
-            <li>請求書・決定通知・封筒など、あなたの名前や住所が書いてある紙は送らなくてかまいません。送るときは、名前と住所を消してください。</li>
-            <li>名前と連絡先は書かなくても送れます。書いたときも公開しません（<a href="/privacy/#gyosei-submit">プライバシーポリシー</a>）。</li>
-            <li>間違えて送ったときや取り下げたいときは、受付番号を添えて<a href="/support/">サポート</a>の窓口へ連絡してください。</li>
+            <li>公開前に運営者が内容を確認し、個人の氏名・住所・電話番号、黒塗りの漏れ、提供者を特定できる書き込みがないかを点検します。公開の可否は運営者が判断します。</li>
+            <li>請求書・決定通知・封筒など、ご自身の氏名や住所が記載された書類は送る必要はありません。送る場合は氏名と住所を消してください。</li>
+            <li>氏名と連絡先の入力は任意です。入力された場合も公開しません（<a href="/privacy/#gyosei-submit">プライバシーポリシー</a>）。</li>
+            <li>誤って送信した場合や取り下げる場合は、受付番号を添えて<a href="/support/">お問い合わせ</a>からご連絡ください。</li>
         </ul>
     </section>
 <?php endif; ?>

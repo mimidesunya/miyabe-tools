@@ -50,14 +50,14 @@ function poster_boards_list_notice(string $slug): ?array
     $notices = [
         '12212-sakura-shi' => [
             'label' => '2026年2月時点の暫定',
-            'text' => '2026年2月の衆院選のときの場所です（暫定）。2027年4月の市議選では、場所や番号が変わることがあります。地図の位置がずれている所もあります。',
+            'text' => '2026年2月の衆院選時点の場所です（暫定）。2027年4月の市議選では、場所や番号が変更される場合があります。地図の位置に誤差があるものも含みます。',
             'source' => '佐倉市選挙管理委員会「ポスター掲示場設置場所一覧表」（2026年2月8日の衆院選）',
             'source_url' => 'https://www.city.sakura.lg.jp/material/files/group/55/2026_2_27_syugiin.pdf',
         ],
         '13215-kunitachi-shi' => [
             'label' => '2025年7月時点の暫定',
-            'text' => '2025年7月の参院選のときの場所です（暫定）。2027年4月の市議選では、場所や番号が変わることがあります。地図の位置がずれている所もあります。',
-            'source' => 'チームみらいのボランティアの公開データ（AGPL-3.0）を直したもの',
+            'text' => '2025年7月の参院選時点の場所です（暫定）。2027年4月の市議選では、場所や番号が変更される場合があります。地図の位置に誤差があるものも含みます。',
+            'source' => 'チームみらいのボランティアの公開データ（AGPL-3.0）を修正したもの',
             'source_url' => 'https://github.com/mimidesunya/miyabe-tools/tree/main/dev/boards/data/kunitachi-shi',
         ],
     ];

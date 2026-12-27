@@ -86,7 +86,7 @@ $item = $result['items'][0];
 check('題名・出どころ・断り', $item['kind_label'] === '予算書' && $item['fiscal_year'] === 2025 && $item['ocr'] === true && $item['has_text'] === true
     && $item['missing_since'] === '2026-12-01' && $item['title_highlight'] === '一般会計[[[予算]]]書'
     && $item['url'] === '/zaisei/?doc=14130-kawasaki-shi:ab12cd34ef56' && $item['page_url'] === null);
-check('当たった頁と原本のその頁', $item['matches'][0] === ['page' => 120, 'page_label' => '120頁', 'excerpt' => '[[[隣保館]]] 工事費',
+check('当たった頁と原本のその頁', $item['matches'][0] === ['page' => 120, 'page_label' => '120ページ', 'excerpt' => '[[[隣保館]]] 工事費',
     'excerpt_has_hit' => true, 'url' => '/zaisei/?doc=14130-kawasaki-shi:ab12cd34ef56&page=120#p120',
     'source_page_url' => 'https://example.jp/yosan.pdf#page=120'] && $item['matches'][1]['excerpt_has_hit'] === false);
 check('文字の無い文書は理由を書く', $result['items'][1]['has_text'] === false && $result['items'][1]['matches'] === []

@@ -56,7 +56,7 @@ if ($docParam !== '') {
 $siteTitle = '自治体の予算・決算など｜自治体マップ';
 if ($status !== 200) {
     http_response_code($status);
-    $title = ($status === 404 ? '見つかりません' : 'いま読めません') . '｜' . $siteTitle;
+    $title = ($status === 404 ? '見つかりません' : '現在表示できません') . '｜' . $siteTitle;
     $description = 'この文書は表示できません。';
     $canonical = '/zaisei/';
 } elseif ($document !== null) {
@@ -66,7 +66,7 @@ if ($status !== 200) {
     $canonical = $document['url'];
 } else {
     $title = $siteTitle;
-    $description = '全国の自治体がサイトで公開している予算書・決算書・住民監査請求の結果・情報公開審査会の答申・政務活動費の文書を、言葉で探して、何頁に書いてあるかまでたどれます。';
+    $description = '全国の自治体がサイトで公開している予算書・決算書・住民監査請求の結果・情報公開審査会の答申・政務活動費の文書を全文検索できます。該当するページ番号も表示します。';
     $canonical = '/zaisei/';
 }
 ?><!doctype html>
@@ -88,8 +88,8 @@ if ($status !== 200) {
 
 <main id="main" class="zaisei-page">
 <?php if ($status !== 200): ?>
-    <h1><?php echo $status === 404 ? '見つかりません' : 'いま読めません'; ?></h1>
-    <p><?php echo $status === 404 ? 'この文書は置いていないか、入れ替わりました。' : '文書を読む仕組みが止まっています。しばらくしてから開き直してください。'; ?><a href="<?php echo zaisei_h(zaisei_search_page_url([])); ?>">予算・決算などの検索</a>から探せます。</p>
+    <h1><?php echo $status === 404 ? '見つかりません' : '現在表示できません'; ?></h1>
+    <p><?php echo $status === 404 ? 'この文書は掲載していないか、差し替えられました。' : '現在、文書を表示できません。しばらくしてからもう一度お試しください。'; ?><a href="<?php echo zaisei_h(zaisei_search_page_url([])); ?>">予算・決算などの検索</a>から探してください。</p>
 
 <?php elseif ($document !== null): ?>
     <nav class="zaisei-trail" aria-label="現在地">
@@ -105,50 +105,50 @@ if ($status !== 200) {
         <p class="zaisei-meta"><?php echo zaisei_h(implode('、', array_filter([
             implode(' ', array_unique(array_filter([$document['pref_name'], $document['municipality_name']]))),
             $document['kind_label'], $document['year_label'],
-            $document['file_type'] === 'pdf' && $document['pages'] > 0 ? number_format($document['pages']) . '頁' : strtoupper($document['file_type']),
+            $document['file_type'] === 'pdf' && $document['pages'] > 0 ? number_format($document['pages']) . 'ページ' : strtoupper($document['file_type']),
             $document['fetched_on'] !== null ? $document['fetched_on'] . ' に取得' : '',
         ]))); ?></p>
         <p class="zaisei-actions">
 <?php if ($document['source_url'] !== null): ?>
-            <a class="button" href="<?php echo zaisei_h($document['source_url']); ?>" target="_blank" rel="noopener nofollow">自治体のサイトで原本を見る</a>
+            <a class="button" href="<?php echo zaisei_h($document['source_url']); ?>" target="_blank" rel="noopener nofollow">原本を見る（自治体のサイト）</a>
 <?php endif; ?>
 <?php if ($document['page_url'] !== null): ?>
-            <a class="button-quiet" href="<?php echo zaisei_h($document['page_url']); ?>" target="_blank" rel="noopener nofollow">載っている頁</a>
+            <a class="button-quiet" href="<?php echo zaisei_h($document['page_url']); ?>" target="_blank" rel="noopener nofollow">掲載ページ</a>
 <?php endif; ?>
         </p>
 <?php if ($document['missing_since'] !== null): ?>
-        <p class="note">この文書は <?php echo zaisei_h($document['missing_since']); ?> に見たとき、自治体のサイトから外れていました。原本は開けないかもしれません。</p>
+        <p class="note"><?php echo zaisei_h($document['missing_since']); ?> の確認時点で、この文書は自治体のサイトに掲載されていませんでした。原本を開けない場合があります。</p>
 <?php endif; ?>
 <?php if ($document['has_text']): ?>
         <p class="note"><?php echo $document['ocr']
-            ? '画像の頁から機械で読み取った文字（OCR）です。読み違いがあるので、名前や数字は原本で確かめてください。'
-            : '原本から機械で取り出した文字です。表や段組みが崩れていることがあるので、数字は原本で確かめてください。'; ?></p>
+            ? 'テキストは画像から自動で読み取ったもの（OCR）で、誤りを含みます。名前や数字は原本で確認してください。'
+            : 'テキストは原本から自動で抽出しています。表や段組みが崩れている場合があるため、数字は原本で確認してください。'; ?></p>
 <?php endif; ?>
     </header>
 
 <?php if (!$document['has_text']): ?>
-    <p class="zaisei-empty"><?php echo zaisei_h($document['text_note'] ?? 'この文書の文字はありません。自治体のサイトの原本で見てください。'); ?></p>
+    <p class="zaisei-empty"><?php echo zaisei_h($document['text_note'] ?? 'この文書にはテキストがありません。自治体のサイトの原本をご覧ください。'); ?></p>
 <?php else: ?>
 <?php ob_start(); ?>
 <?php if ($lastPage > ZAISEI_PAGES_PER_VIEW): ?>
-    <nav class="zaisei-pager" aria-label="頁の移動">
+    <nav class="zaisei-pager" aria-label="ページの移動">
 <?php if ($start > 1): ?>
-        <a class="button-quiet" href="<?php echo zaisei_h($document['url'] . '&page=' . ($start - ZAISEI_PAGES_PER_VIEW)); ?>">前の <?php echo ZAISEI_PAGES_PER_VIEW; ?> <?php echo $unit === 'section' ? '区切り' : '頁'; ?></a>
+        <a class="button-quiet" href="<?php echo zaisei_h($document['url'] . '&page=' . ($start - ZAISEI_PAGES_PER_VIEW)); ?>">前の <?php echo ZAISEI_PAGES_PER_VIEW; ?> <?php echo $unit === 'section' ? '区切り' : 'ページ'; ?></a>
 <?php endif; ?>
-        <span><?php echo number_format($start); ?>〜<?php echo number_format(min($end, $lastPage)); ?> / 全 <?php echo number_format($lastPage); ?> <?php echo $unit === 'section' ? '区切り' : '頁'; ?></span>
+        <span><?php echo number_format($start); ?>〜<?php echo number_format(min($end, $lastPage)); ?> / 全 <?php echo number_format($lastPage); ?> <?php echo $unit === 'section' ? '区切り' : 'ページ'; ?></span>
 <?php if ($end < $lastPage): ?>
-        <a class="button-quiet" href="<?php echo zaisei_h($document['url'] . '&page=' . ($end + 1)); ?>">次の <?php echo ZAISEI_PAGES_PER_VIEW; ?> <?php echo $unit === 'section' ? '区切り' : '頁'; ?></a>
+        <a class="button-quiet" href="<?php echo zaisei_h($document['url'] . '&page=' . ($end + 1)); ?>">次の <?php echo ZAISEI_PAGES_PER_VIEW; ?> <?php echo $unit === 'section' ? '区切り' : 'ページ'; ?></a>
 <?php endif; ?>
         <form action="/zaisei/" method="get">
             <input type="hidden" name="doc" value="<?php echo zaisei_h($docParam); ?>">
-            <label>開く頁 <input type="number" name="page" min="1" max="<?php echo $lastPage; ?>" value="<?php echo min($target, $lastPage); ?>" inputmode="numeric"></label>
-            <button class="button-quiet" type="submit">開く</button>
+            <label>ページ番号 <input type="number" name="page" min="1" max="<?php echo $lastPage; ?>" value="<?php echo min($target, $lastPage); ?>" inputmode="numeric"></label>
+            <button class="button-quiet" type="submit">移動</button>
         </form>
     </nav>
 <?php endif; ?>
 <?php $pager = (string)ob_get_clean(); echo $pager; ?>
 <?php if ($pages === []): ?>
-    <p class="zaisei-empty">この範囲の頁には文字がありません（図や画像だけの頁）。</p>
+    <p class="zaisei-empty">この範囲にはテキストがありません（図や画像のみのページ）。</p>
 <?php else: ?>
     <ol class="zaisei-pages">
 <?php foreach ($pages as $number => $text): $sourcePage = zaisei_source_page_url($first[0], $number); ?>
@@ -156,7 +156,7 @@ if ($status !== 200) {
             <div class="zaisei-page-head">
                 <h2><?php echo zaisei_h(zaisei_page_label($unit, $number)); ?></h2>
 <?php if ($sourcePage !== null): ?>
-                <a href="<?php echo zaisei_h($sourcePage); ?>" target="_blank" rel="noopener nofollow">原本のこの頁</a>
+                <a href="<?php echo zaisei_h($sourcePage); ?>" target="_blank" rel="noopener nofollow">原本の該当ページ</a>
 <?php endif; ?>
             </div>
             <div class="zaisei-text"><?php echo zaisei_h($text); ?></div>
@@ -170,16 +170,16 @@ if ($status !== 200) {
 <?php else: ?>
     <header class="zaisei-head">
         <h1>自治体の予算・決算など</h1>
-        <p>全国の都道府県と市区町村がサイトで公開している次の文書を集めて、中の言葉で探せるようにしています。当たった頁の番号と、自治体のサイトの原本への行き先が出ます。</p>
+        <p>全国の都道府県と市区町村がサイトで公開している次の文書を収集し、全文検索できるようにしています。検索結果には、該当するページ番号と自治体のサイトにある原本へのリンクを表示します。</p>
     </header>
     <ul class="zaisei-kinds">
 <?php foreach ([
-    'yosan' => '当初予算・補正予算の予算書と説明書。どの事業にいくら付けたか。',
-    'kessan' => '決算書と説明書。実際にいくら使ったか。',
-    'jumin_kansa' => '市民が「お金の使い方がおかしい」と監査を求めた件と、監査委員の結論。',
-    'kansa' => '定期監査・外部監査・補助を受けた団体の監査など、住民監査請求のほかの監査の結果。',
-    'toshin' => '情報公開・個人情報保護の審査会の答申。黒塗りや非公開が正しかったか。',
-    'seimu' => '議員の政務活動費の収支報告書など。領収書の束は題名だけで、文字は検索に入れていません。',
+    'yosan' => '当初予算・補正予算の予算書と説明書。事業ごとの予算額が分かります。',
+    'kessan' => '決算書と説明書。実際の支出額が分かります。',
+    'jumin_kansa' => '公金の支出などに問題があるとして住民が監査を求めた案件と、監査委員の結論。',
+    'kansa' => '定期監査・外部監査・補助金を受けた団体の監査など、住民監査請求以外の監査の結果。',
+    'toshin' => '情報公開・個人情報保護の審査会の答申。黒塗りや非公開とした決定の当否を判断したもの。',
+    'seimu' => '議員の政務活動費の収支報告書など。領収書はタイトルのみを検索対象としています。',
 ] as $kind => $about): ?>
         <li>
             <a href="<?php echo zaisei_h(zaisei_search_page_url(['kind' => $kind])); ?>"><?php echo zaisei_h(ZAISEI_KINDS[$kind]); ?></a>
@@ -188,11 +188,11 @@ if ($status !== 200) {
 <?php endforeach; ?>
     </ul>
     <section class="zaisei-notes">
-        <h2>使う前に</h2>
+        <h2>ご利用にあたって</h2>
         <ul>
-            <li>まだ集めている途中です。見つからないことは、その自治体に文書が無いことを意味しません。</li>
-            <li>文字は機械で取り出したものです。画像の頁は機械で読み取っていて（OCR）、読み違いがあります。数字や名前は原本で確かめてください。</li>
-            <li>画像だけの文書は、文字にする作業が終わるまで題名だけで探せます。</li>
+            <li>収集を進めている途中のため、公開されている文書でも検索結果に表示されない場合があります。</li>
+            <li>テキストは自動で抽出しています。画像のページは OCR で読み取っており、誤りを含みます。数字や名前は原本で確認してください。</li>
+            <li>画像のみの文書は、テキスト化が完了するまでタイトルだけが検索対象になります。</li>
         </ul>
     </section>
 <?php endif; ?>

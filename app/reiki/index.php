@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPAR
     <?php
     // 検索エンジンに載る画面なので、説明と canonical を出す。
     $metaDescription = sprintf(
-        '%sの例規集（条例・規則）を全文検索できます。分野別の目次から条文をたどれます。',
+        '%sの例規集（条例・規則）を全文検索できます。分野別の目次からも条文を閲覧できます。',
         (string)($municipality['name'] ?? '')
     );
     echo site_render_page_meta($pageTitle, $metaDescription, '/reiki/?slug=' . rawurlencode($requestSlug));
@@ -34,7 +34,7 @@ require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPAR
         <button id="menu-toggle" type="button">検索・一覧</button>
     </div>
     <div class="header-tools">
-        <select class="municipality-switch" aria-label="ほかの自治体の例規集に切り替える" onchange="if (this.value) { window.location.href = this.value; }">
+        <select class="municipality-switch" aria-label="他の自治体の例規集に切り替える" onchange="if (this.value) { window.location.href = this.value; }">
             <?php foreach ($switcherItems as $item): ?>
                 <?php $switchMunicipality = municipality_entry((string)$item['slug']); ?>
                 <?php $switchUrl = (string)($switchMunicipality['reiki']['url'] ?? ''); ?>
@@ -58,11 +58,11 @@ elseif ($isLanding) $layoutClasses .= ' is-landing';
     <aside class="sidebar">
         <form class="search" method="get" action="/reiki/">
             <input type="hidden" name="slug" value="<?php echo h($requestSlug); ?>">
-            <input type="text" name="q" value="<?php echo h($q); ?>" placeholder="題名の言葉で探す" aria-label="題名の言葉で探す">
+            <input type="text" name="q" value="<?php echo h($q); ?>" placeholder="件名で検索" aria-label="件名で検索">
             
             <div class="filter-block" data-filter-group>
                 <div class="filter-title">
-                    <span>種別（複数選べます）</span>
+                    <span>種別（複数選択可）</span>
                     <span class="filter-count" data-selected-count>0件選択</span>
                 </div>
                 <div class="checkbox-grid" data-filter-options>
@@ -123,7 +123,7 @@ elseif ($isLanding) $layoutClasses .= ' is-landing';
                     <?php echo h($featureNotice); ?>
                 </div>
                 <div style="font-size:14px; color:#64748b;">
-                    自治体の切り替えには対応しています。データを置けば、この画面から検索して読めます。
+                    他の自治体の例規集は、上部のメニューから選択できます。
                 </div>
             </div>
         <?php elseif ($selectedRecord === null): ?>
@@ -132,7 +132,7 @@ elseif ($isLanding) $layoutClasses .= ' is-landing';
                     <?php echo h((string)$total); ?>件の例規<?php echo $isLanding ? 'があります' : 'が見つかりました'; ?>
                 </div>
                 <div style="font-size:14px; color:#64748b;">
-                    左の一覧で例規を選ぶと、ここに本文が出ます。
+                    左の一覧から例規を選択すると、本文を表示します。
                 </div>
             </div>
         <?php else: ?>

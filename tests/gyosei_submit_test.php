@@ -95,7 +95,7 @@ $post = ['agency' => '川崎市', 'title' => '補助金の実績報告書', 'rou
 $checked = gyosei_submit_validate($post, [upload($uploads, '報告書.pdf', $pdf)]);
 check('よい送信は通る', $checked['errors'] === [] && $checked['files'][0]['type'] === 'pdf' && $checked['files'][0]['original_name'] === '報告書.pdf');
 $checked = gyosei_submit_validate(['route' => '???'], []);
-check('要るのはファイルだけ（無ければそれだけを言う）', $checked['errors'] === ['ファイルを選んでください。'] && $checked['fields']['route'] === '');
+check('要るのはファイルだけ（無ければそれだけを言う）', $checked['errors'] === ['ファイルを選択してください。'] && $checked['fields']['route'] === '');
 $checked = gyosei_submit_validate([], [upload($uploads, 'scan.pdf', $pdf)]);
 check('ファイルだけで通る（ほかの欄は空・経路は分からない）', $checked['errors'] === [] && $checked['fields']['agency'] === '' && $checked['fields']['route'] === '');
 check('連絡先の形が違えば断る', gyosei_submit_validate(array_merge($post, ['contact' => 'a@']), [upload($uploads, 'a.pdf', $pdf)])['errors'] !== []);
@@ -151,10 +151,10 @@ $bareMail = (string)@file_get_contents($inbox . '/_outbox/' . $bareId . '.eml');
 [$bareHead, $bareBody] = array_pad(explode("\n\n", $bareMail, 2), 2, '');
 $bareText = (string)base64_decode(str_replace("\n", '', $bareBody), true);
 check('ファイルだけで受け付ける', preg_match(GYOSEI_SUBMIT_ID_PATTERN, $bareId) === 1 && ($bare['submission']['route'] ?? null) === '');
-check('ファイルだけの知らせは「書いていない」と書く', str_contains($bareText, '機関: （書いていない）') && str_contains($bareText, '手に入れた経路: （書いていない）') && !str_contains($bareHead, 'Reply-To'));
+check('ファイルだけの知らせは「未記入」と書く', str_contains($bareText, '機関: （未記入）') && str_contains($bareText, '入手経路: （未記入）') && !str_contains($bareHead, 'Reply-To'));
 preg_match('/^Subject: (.+(?:\n .+)*)/m', $bareHead, $subjectMatch);
 $subjectText = (string)iconv_mime_decode(str_replace("\n", '', $subjectMatch[1] ?? ''), 0, 'UTF-8');
-check('ファイルだけの知らせの件名', str_contains($subjectText, $bareId . ' （書き添えなし）'));
+check('ファイルだけの知らせの件名', str_contains($subjectText, $bareId . ' （説明なし）'));
 
 // 書き添え
 $key = gyosei_submit_annotate_key($secret, $bareId);
@@ -170,7 +170,7 @@ $noteMail = (string)@file_get_contents($inbox . '/_outbox/' . $bareId . '-note1.
 [$noteHead, $noteBody] = array_pad(explode("\n\n", $noteMail, 2), 2, '');
 $noteText = (string)base64_decode(str_replace("\n", '', $noteBody), true);
 check('書き添えの知らせを別に書く', $noteMail !== '' && is_file($inbox . '/' . $bareId . '/notify-note1.eml') && str_contains($noteHead, 'In-Reply-To: <gyosei-' . $bareId . '@tools.miya.be>')
-    && str_contains($noteHead, 'Reply-To: k@example.jp') && str_contains($noteText, '機関: 横浜市') && str_contains($noteText, '手に入れた経路: ウェブで公開されていた'));
+    && str_contains($noteHead, 'Reply-To: k@example.jp') && str_contains($noteText, '機関: 横浜市') && str_contains($noteText, '入手経路: ウェブサイトで公開'));
 for ($i = 2; $i <= GYOSEI_SUBMIT_MAX_NOTES; $i++) {
     gyosei_submit_annotate($inbox, ['id' => $bareId, 'key' => $key, 'title' => '件名' . $i], $now + 30 * $i);
 }

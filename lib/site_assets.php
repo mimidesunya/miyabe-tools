@@ -237,11 +237,11 @@ function site_render_header(string $current = ''): string
             . ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $item['icon'] . '</svg>'
             . '<span>' . $h($item['label']) . '</span></a>';
     }
-    return '<a class="skip-link" href="#main">本文へ進む</a>' . "\n"
+    return '<a class="skip-link" href="#main">本文へ移動</a>' . "\n"
         . '<header class="site-header">' . "\n"
         . '    <div class="site-header-inner">' . "\n"
         . '        ' . site_render_brand('/') . "\n"
-        . '        <nav class="site-nav" aria-label="サイト内の移動">' . $links . '</nav>' . "\n"
+        . '        <nav class="site-nav" aria-label="サイト内メニュー">' . $links . '</nav>' . "\n"
         // ログインはだれにでも同じリンクにする（頁ごとにセッションを開かず、控えにも載せられる）。ログイン中かは /login/ で出す。
         . '        <a class="site-login" href="/login/"' . ($current === 'login' ? ' aria-current="page"' : '') . '>'
         . '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"'
@@ -255,8 +255,8 @@ function site_render_footer(): string
 {
     return '<footer class="site-footer">' . "\n"
         . '    <div class="site-footer-inner">' . "\n"
-        . '        <p class="site-footer-about"><strong>自治体マップ</strong>は、全国の自治体が公開している議会の会議録・条例や規則・事業の評価を集めて、'
-        . 'まとめて検索できるようにしたサイトです。載せている文書には、元の自治体のページへのリンクを付けています。無料で、登録は要りません。</p>' . "\n"
+        . '        <p class="site-footer-about"><strong>自治体マップ</strong>は、全国の自治体が公開している議会の会議録、条例・規則、事業の評価を収集し、'
+        . 'まとめて検索できるようにしたサイトです。掲載している文書には、公開元の自治体のページへのリンクを付けています。無料・登録不要です。</p>' . "\n"
         . '        <nav class="site-footer-links" aria-label="このサイトについて">'
         . '<a href="/search/">検索</a>'
         . '<a href="/municipalities/">自治体一覧</a>'

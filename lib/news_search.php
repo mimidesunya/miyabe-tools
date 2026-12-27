@@ -25,10 +25,10 @@ function news_search_build_request(array $query, ?PDO $pdo = null): array
 {
     $q = japanese_search_normalize_query_text(news_api_param($query, 'q') ?? '');
     if ($q === '') {
-        throw new NewsApiError(400, 'invalid_request', 'q（検索語）を指定してください。新しい順に並べるだけなら /api/news.php を使ってください。');
+        throw new NewsApiError(400, 'invalid_request', 'q（検索語）を指定してください。新しい順の一覧だけが必要な場合は /api/news.php を利用してください。');
     }
     if (mb_strlen($q) > NEWS_SEARCH_MAX_QUERY_CHARS) {
-        throw new NewsApiError(400, 'invalid_request', 'q は ' . NEWS_SEARCH_MAX_QUERY_CHARS . ' 字までです。');
+        throw new NewsApiError(400, 'invalid_request', 'q は ' . NEWS_SEARCH_MAX_QUERY_CHARS . ' 文字以内で指定してください。');
     }
     $sort = news_api_param($query, 'sort') ?? 'date';
     if (!in_array($sort, ['date', 'relevance'], true)) {
@@ -41,7 +41,7 @@ function news_search_build_request(array $query, ?PDO $pdo = null): array
     $page = news_api_int($query, 'page', 1, 1, MIYABE_SEARCH_MAX_RESULT_WINDOW);
     $perPage = news_api_int($query, 'per_page', 10, 1, NEWS_SEARCH_MAX_PER_PAGE);
     if ($page * $perPage > MIYABE_SEARCH_MAX_RESULT_WINDOW) {
-        throw new NewsApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を足して絞ってください。');
+        throw new NewsApiError(400, 'invalid_request', 'page × per_page は ' . MIYABE_SEARCH_MAX_RESULT_WINDOW . ' までです。条件を追加して絞り込んでください。');
     }
     $since = news_api_date($query, 'since');
     $until = news_api_date($query, 'until');
@@ -291,7 +291,7 @@ function news_search_handle(): never
         news_api_respond(['status' => $error->statusCode, 'error' => $error->getMessage()] + $error->extra, $error->httpStatus);
     } catch (MiyabeOpenSearchException $error) {
         error_log('[api/news-search] ' . $error->getMessage());
-        news_api_respond(['status' => $error->errorCode, 'error' => 'お知らせの全文検索は、いま使えません。'], $error->httpStatus);
+        news_api_respond(['status' => $error->errorCode, 'error' => 'お知らせの全文検索は現在利用できません。'], $error->httpStatus);
     } catch (Throwable $error) {
         error_log('[api/news-search] ' . $error->getMessage());
         news_api_respond(['status' => 'error', 'error' => 'お知らせを検索できませんでした。'], 500);

@@ -57,7 +57,7 @@ try {
 } catch (MiyabeOpenSearchException $exception) {
     error_log('[search/detail] ' . $exception->getMessage());
     http_response_code($exception->httpStatus);
-    $error = '検索の仕組みにつながりませんでした。時間をおいてもう一度開いてください。';
+    $error = '検索システムに接続できませんでした。時間をおいてもう一度お試しください。';
 } catch (Throwable $exception) {
     error_log('[search/detail] ' . $exception->getMessage());
     http_response_code(500);
@@ -87,7 +87,7 @@ $sourceLink = $sourcePageLink !== '' ? $sourcePageLink : $sourceUrl;
 $pageNumber = $docType === 'hyoka' ? (int)($document['page'] ?? 0) : 0;
 // 事業のシートが何頁にもわたるとき（索引の page_end）、「21〜22頁」と出す。
 $pageEnd = $docType === 'hyoka' ? max($pageNumber, (int)($document['page_end'] ?? 0)) : 0;
-$pageLabel = $pageNumber > 0 ? ($pageEnd > $pageNumber ? $pageNumber . '〜' . $pageEnd . '頁' : $pageNumber . '頁') : '';
+$pageLabel = $pageNumber > 0 ? ($pageEnd > $pageNumber ? $pageNumber . '〜' . $pageEnd . 'ページ' : $pageNumber . 'ページ') : '';
 $hyokaKindLabels = [
     'project_evaluation' => '事務事業評価',
     'policy_evaluation' => '施策・政策評価',
@@ -106,7 +106,7 @@ $meta = array_values(array_filter([
     $yearLabel,
     search_detail_display_date($document ?? []),
     $docType === 'hyoka' ? ($hyokaKindLabels[(string)($document['kind'] ?? '')] ?? '') : '',
-    $docType === 'hyoka' ? ($pageNumber > 0 ? $pageLabel : '頁区切りなし（文書全体）') : '',
+    $docType === 'hyoka' ? ($pageNumber > 0 ? $pageLabel : 'ページ区切りなし（文書全体）') : '',
 ], static fn(string $value): bool => $value !== ''));
 
 $docTypeLabel = match ($docType) { 'reiki' => '例規', 'hyoka' => '事務事業評価', default => '会議録' };
@@ -144,7 +144,7 @@ $boot = [
     <?php if ($document !== null): ?>
         <?php echo site_render_page_meta(
             $title . '｜自治体マップ',
-            ($metaWithPlace !== [] ? implode('・', $metaWithPlace) . 'の' : '') . $docTypeLabel . '「' . $title . '」の' . $bodyLabel . 'を表示します。原典URLつき。',
+            ($metaWithPlace !== [] ? implode('・', $metaWithPlace) . 'の' : '') . $docTypeLabel . '「' . $title . '」の' . $bodyLabel . 'を掲載しています。原典へのリンク付き。',
             '/search/detail/?id=' . rawurlencode($id) . '&doc_type=' . rawurlencode($docType)
         ); ?>
     <?php else: ?>
@@ -159,7 +159,7 @@ $boot = [
 
     <main id="main" class="detail-layout">
         <?php /* 検索の結果から来た人は「戻る」で同じ結果に戻れる（detail.js）。直接来た人には検索の画面への入口になる。 */ ?>
-        <a class="detail-back" href="<?php echo search_detail_h($backUrl); ?>" data-detail-back>検索の結果に戻る</a>
+        <a class="detail-back" href="<?php echo search_detail_h($backUrl); ?>" data-detail-back>検索結果に戻る</a>
         <?php if ($error !== ''): ?>
             <div class="message is-error"><?php echo search_detail_h($error); ?></div>
         <?php else: ?>
@@ -182,24 +182,24 @@ $boot = [
                     </div>
                 <?php endif; ?>
                 <?php if ($docType === 'hyoka' && ($document['status'] ?? '') === 'gone'): ?>
-                    <p class="message">取得元の掲載ページで見つからない文書です。最後に取得した本文を表示しています。</p>
+                    <p class="message">この文書は公開元のページに掲載されていません。最後に取得した本文を表示しています。</p>
                 <?php endif; ?>
                 <?php if ($docType === 'reiki' && ($document['source_withdrawn_on'] ?? '') !== ''): ?>
                     <p class="message"><?php echo search_detail_h(reiki_withdrawn_notice((string)$document['source_withdrawn_on'])); ?></p>
                 <?php endif; ?>
                 <?php if ($docType === 'hyoka' && $pageNumber === 0): ?>
-                    <p>保存済み本文の頁区切りを確認できないため、文書全体を表示しています。</p>
+                    <p>保存済みの本文にページ区切りがないため、文書全体を表示しています。</p>
                 <?php endif; ?>
                 <?php if ($docType === 'hyoka' && $sourcePageUrl !== ''): ?>
-                    <p><a href="<?php echo search_detail_h($sourcePageUrl); ?>" target="_blank" rel="noopener noreferrer">文書を見つけた掲載ページ</a></p>
+                    <p><a href="<?php echo search_detail_h($sourcePageUrl); ?>" target="_blank" rel="noopener noreferrer">文書の掲載ページ</a></p>
                 <?php endif; ?>
                 <?php if ($hyokaRecords !== []): ?>
-                    <nav class="detail-toc" aria-label="この頁の中">
+                    <nav class="detail-toc" aria-label="このページの目次">
                         <a href="#hyoka-records">事業の一覧（<?php echo number_format(count($hyokaRecords)); ?>件）</a>
-                        <a href="#detail-text">本文（原典から取り出した文字）</a>
+                        <a href="#detail-text">本文（原典から抽出したテキスト）</a>
                     </nav>
                 <?php elseif ($docType === 'hyoka'): ?>
-                    <p class="detail-note">この文書はまだ事業ごとの欄に分けていないため、原典から取り出した文字をそのまま表示しています。表の読み順が崩れていることがあります。</p>
+                    <p class="detail-note">この文書は事業ごとのデータ化が済んでいないため、原典から抽出したテキストをそのまま表示しています。表の並びが崩れている場合があります。</p>
                 <?php endif; ?>
             </section>
 
@@ -208,11 +208,11 @@ $boot = [
                     <div class="hyoka-records-head">
                         <h2 id="hyoka-records-title">この文書の事業<span class="hyoka-records-total"><?php echo number_format(count($hyokaRecords)); ?>件</span></h2>
                         <?php if (array_filter($hyokaRecords, 'miyabe_hyoka_display_is_form') !== []): ?>
-                        <p class="hyoka-records-note">原典の表を、この自治体の様式に合わせた読み取りプログラムで書き写した記録です。プログラムは AI（OpenAI の Codex）が書き、検算と原典の見本で確かめました。書き写した文字が原典の升目にあることを機械で照合し、金額は合計と内訳を検算しています。人の確認はまだです。数字や言い回しは、各事業の「原典」の頁で確かめてください。</p>
+                        <p class="hyoka-records-note">原典の表を、この自治体の様式に対応したプログラムで転記したデータです。プログラムは AI（OpenAI の Codex）で作成し、検算と原典の見本による確認を行いました。転記した文字は原典の該当欄と自動照合し、金額は合計と内訳を検算しています。人による確認は行っていないため、数字や表現は各事業の「原典」のページで確認してください。</p>
                         <?php elseif (array_filter($hyokaRecords, 'miyabe_hyoka_display_is_ai') !== []): ?>
-                        <p class="hyoka-records-note">原典の表を AI（<?php echo search_detail_h(miyabe_hyoka_display_ai_model_label($hyokaRecords)); ?>）が書き写した記録です。書き写した文字が原典にあることは機械で照合し、合わない値は出していませんが、人の確認はまだです。欄名は原典のまま、欄の中の折り返しは詰めています。数字や言い回しは、各事業の「原典」の頁で確かめてください。</p>
+                        <p class="hyoka-records-note">原典の表を AI（<?php echo search_detail_h(miyabe_hyoka_display_ai_model_label($hyokaRecords)); ?>）が転記したデータです。転記した文字は原典と自動照合し、一致しない値は表示していませんが、人による確認は行っていません。項目名は原典のとおりで、欄内の改行は省いています。数字や表現は、各事業の「原典」のページで確認してください。</p>
                         <?php else: ?>
-                        <p class="hyoka-records-note">原典の表の欄から機械で書き写した記録です。人の確認はまだです。欄名は原典のまま、欄の中の折り返しは詰めています。数字や言い回しは、各事業の「原典」の頁で確かめてください。</p>
+                        <p class="hyoka-records-note">原典の表からプログラムで転記したデータです。人による確認は行っていません。項目名は原典のとおりで、欄内の改行は省いています。数字や表現は、各事業の「原典」のページで確認してください。</p>
                         <?php endif; ?>
                         <?php if (count($hyokaRecords) > 5): ?>
                             <label class="field hyoka-records-filter" for="hyoka-record-filter">
@@ -247,7 +247,7 @@ $boot = [
                                         <?php endif; ?>
                                     </summary>
                                     <?php if ($hyokaLazy): ?>
-                                        <div class="hyoka-record-body" data-pending>開くと読み込みます。</div>
+                                        <div class="hyoka-record-body" data-pending>読み込み中</div>
                                     <?php else: ?>
                                         <div class="hyoka-record-body"><?php echo miyabe_hyoka_display_record_body_html($record, $hyokaRecordSource); ?></div>
                                     <?php endif; ?>
@@ -260,20 +260,20 @@ $boot = [
 
             <?php if ($hyokaHasSheet): ?>
                 <details class="hyoka-sheet" id="hyoka-sheet" data-sheet-id="<?php echo search_detail_h($id); ?>">
-                    <summary>シートの全部（原典の表の形）</summary>
-                    <p class="detail-note">原典の PDF の表を、機械で読み取って同じ形に並べたものです。印や列の読み取りに誤りがあることがあります。大事な値は原典で確かめてください。</p>
+                    <summary>シート全体（原典の表の形式）</summary>
+                    <p class="detail-note">原典の PDF の表を自動で読み取り、同じ形式で表示しています。記号や列の読み取りに誤りを含む場合があります。重要な値は原典で確認してください。</p>
                     <div class="hyoka-sheet-body" data-pending></div>
                 </details>
             <?php endif; ?>
 
             <?php if ($docType === 'hyoka'): ?>
-                <h2 class="detail-section-title" id="detail-text">本文（原典から取り出した文字）</h2>
+                <h2 class="detail-section-title" id="detail-text">本文（原典から抽出したテキスト）</h2>
             <?php endif; ?>
 
-            <section class="detail-search" aria-label="この文書の中を探す">
+            <section class="detail-search" aria-label="この文書内を検索">
                 <label class="field" for="detail-search-input">
-                    <span>この文書の中を探す</span>
-                    <input id="detail-search-input" type="search" autocomplete="off" placeholder="この文書の中を探す">
+                    <span>この文書内を検索</span>
+                    <input id="detail-search-input" type="search" autocomplete="off" placeholder="この文書内を検索">
                 </label>
                 <div class="detail-search-actions">
                     <button id="detail-prev" type="button">前</button>

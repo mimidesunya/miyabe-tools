@@ -11,6 +11,7 @@
 - [gyosei.md](gyosei.md) — 行政文書（`/gyosei/`）。情報公開請求で得た文書を I:\行政文書 から選んで、PDF を画像にして作り直し、頁ごとの文字と一緒に置く。台帳 `tools/gyosei/publish.json`、本番への送り方、残り（検索・受付）
 - [gikai-live.md](gikai-live.md) — 議会中継の録音と書き起こし。JFIT の生中継から部屋ごとに音声だけを録る常駐の容器 `gikai-live`、録っている途中から gpt-transcribe で書き起こし gpt-6-luna で要約する `gikai-live-transcribe`（区間の切り方・費用・歯止め）、置き場の形、管理者だけが聞ける `/gikai-live/recordings/`
 - [mcp.md](mcp.md) — MCP 連携。`/mcp` エンドポイント、ツール定義、設定項目
+- [writing-style.md](writing-style.md) — 画面・調査メモ・入札の分析の日本語の書き方。使わない和語と言い換え、英作文の型、翻訳調、変えないもの（引用・タイトル・数字）、調査メモの見出し
 - [notes.md](notes.md) — 調査メモ（`/notes/`）。会議録などを調べて分かったことを短くまとめる記事。記事の置き場 `lib/notes/`、頭の欄、下書き、書き方の決まり（事実と指摘を分ける・実名は公人だけ）、公開の手順
 - [nyusatsu.md](nyusatsu.md) — 入札の分析（`/nyusatsu/`）。自治体ごとの入札結果の分析。頁の元 `lib/nyusatsu/` はリポジトリの外の台本で作る、判定の値、必ずそろえる項目、確率の意味
 - [alerts.md](alerts.md) — 議会中継の新着通知（`/alerts/`）。自治体を選んで購読し、議会中継の要約がそろった日の夕方にプッシュ通知を 1 つ送る（メール・位置は使わない）。中身の無いプッシュと VAPID の署名、送ってよい窓口、預かる情報、購読の状態、API、cron、iPhone の手順、公職選挙法

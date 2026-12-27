@@ -215,7 +215,7 @@ function gyosei_date_heading(array $case): string
     if (in_array($route, ['公開請求', '公開申出', '司法行政文書開示申出', '事務文書開示請求'], true)) {
         return '請求した日';
     }
-    return $route === 'ウェブ' ? '保存した日' : '手に入れた日';
+    return $route === 'ウェブ' ? '保存した日' : '入手した日';
 }
 
 /** @return array<string,mixed>|null */

@@ -35,7 +35,7 @@ function qr_login_json(array $data, int $status = 200): never
 // ---- パソコン: QR コードを出す ----
 if ($isPost && $action === 'start') {
     if (!qr_login_check_csrf($_POST['csrf'] ?? null)) {
-        qr_login_json(['error' => 'ページを読み込み直してください。'], 400);
+        qr_login_json(['error' => 'ページを再読み込みしてください。'], 400);
     }
     try {
         $token = qr_login_start(qr_login_open(), (string)($_SERVER['HTTP_USER_AGENT'] ?? ''), $now);
@@ -44,11 +44,11 @@ if ($isPost && $action === 'start') {
         $token = null;
     }
     if ($token === null) {
-        qr_login_json(['error' => 'QR コードを出せませんでした。少したってから出し直してください。'], 503);
+        qr_login_json(['error' => 'QR コードを表示できませんでした。しばらくしてから再表示してください。'], 503);
     }
     $_SESSION['qr_login_token'] = $token;
     $url = site_base_url() . '/login/qr.php?t=' . $token;
-    qr_login_json(['svg' => qr_svg($url, 'スマホで読み取るログインの QR コード'), 'expires_in' => QR_LOGIN_TTL]);
+    qr_login_json(['svg' => qr_svg($url, 'ログイン用の QR コード'), 'expires_in' => QR_LOGIN_TTL]);
 }
 
 // ---- パソコン: スマホで押されたかを見る ----
@@ -80,8 +80,8 @@ if (!$isPost && $action === 'poll') {
 // ---- スマホ: 確認の画面と、押した結果 ----
 $token = (string)($isPost ? ($_POST['t'] ?? '') : ($_GET['t'] ?? ''));
 $user = poster_boards_current_user();
-$title = 'この QR コードは使えません';
-$body = '<p>出してから 10 分を過ぎたか、もう使われています。パソコンの画面で「QR コードを出し直す」を押して、もう一度読み取ってください。</p>';
+$title = 'この QR コードは無効です';
+$body = '<p>表示から 10 分が経過したか、すでに使用されています。パソコンの画面で「QR コードを再表示」を押して、もう一度読み取ってください。</p>';
 $code = 404;
 
 try {
@@ -91,8 +91,8 @@ try {
     error_log('qr login page failed: ' . $e->getMessage());
     $pdo = null;
     $status = null;
-    $title = 'うまくいきませんでした';
-    $body = '<p>少したってから、もう一度 QR コードを読み取ってください。</p>';
+    $title = '処理できませんでした';
+    $body = '<p>しばらくしてから、もう一度 QR コードを読み取ってください。</p>';
     $code = 500;
 }
 
@@ -107,30 +107,30 @@ if ($pdo !== null && $status !== null && $user) {
     $name = trim((string)($user['name'] ?? '')) !== '' ? (string)$user['name'] : '名前未設定';
     if ($isPost && !qr_login_check_csrf($_POST['csrf'] ?? null)) {
         $title = 'もう一度読み取ってください';
-        $body = '<p>画面が古くなっていました。パソコンの QR コードを、もう一度読み取ってください。</p>';
+        $body = '<p>画面の有効期限が切れました。パソコンの QR コードを、もう一度読み取ってください。</p>';
         $code = 400;
     } elseif ($isPost && $action === 'approve' && qr_login_approve($pdo, $token, $user, $now)) {
         $title = 'パソコンでログインしました';
-        $body = '<p>パソコンの画面を見てください。数秒で、ログインした画面に変わります。</p>'
-            . '<p>このスマホも、ログインしたまま使えます。</p>';
+        $body = '<p>数秒後に、パソコンの画面がログイン後の画面に切り替わります。</p>'
+            . '<p>このスマホのログインも継続します。</p>';
         $code = 200;
     } elseif ($isPost && $action === 'deny' && qr_login_deny($pdo, $token, $now)) {
-        $title = 'やめました';
-        $body = '<p>パソコンではログインしません。</p>';
+        $title = 'キャンセルしました';
+        $body = '<p>パソコンでのログインを中止しました。</p>';
         $code = 200;
     } elseif (!$isPost && $status['state'] === 'pending') {
         $shown = (new DateTimeImmutable('@' . $status['created_at']))->setTimezone(new DateTimeZone('Asia/Tokyo'))->format('G:i');
         $title = 'パソコンでログインしますか？';
         $body = '<p><strong>' . $h($name) . '</strong> さん（LINE でログイン中）として、次のパソコンでログインします。</p>'
             . '<dl class="qr-approve-device"><dt>パソコン</dt><dd>' . $h($status['device']) . '</dd>'
-            . '<dt>QR コードを出した時刻</dt><dd>' . $h($shown) . '</dd></dl>'
-            . '<p class="docs-note qr-approve-warn">目の前のパソコンに出ている QR コードのときだけ、押してください。'
-            . '人から送られてきた QR コードやリンクなら、押さないでください。押すと、その人があなたの名前で、名簿やグループを見られるようになります。</p>'
+            . '<dt>QR コードの表示時刻</dt><dd>' . $h($shown) . '</dd></dl>'
+            . '<p class="docs-note qr-approve-warn">目の前のパソコンに表示されている QR コードの場合のみ、「パソコンでログインする」を押してください。'
+            . '他人から送られてきた QR コードやリンクの場合は、押さないでください。相手があなたになりすまして、名簿やグループを閲覧できるようになります。</p>'
             . '<form method="post" class="qr-approve-form">'
             . '<input type="hidden" name="t" value="' . $h($token) . '">'
             . '<input type="hidden" name="csrf" value="' . $h(qr_login_csrf()) . '">'
             . '<button type="submit" name="action" value="approve" class="button">パソコンでログインする</button>'
-            . '<button type="submit" name="action" value="deny" class="button-quiet">やめる</button>'
+            . '<button type="submit" name="action" value="deny" class="button-quiet">キャンセル</button>'
             . '</form>';
         $code = 200;
     }

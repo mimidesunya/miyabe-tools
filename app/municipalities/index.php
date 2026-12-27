@@ -47,9 +47,9 @@ function municipalities_source_cell(array $entry): string
     $host = (string)(parse_url($url, PHP_URL_HOST) ?: '');
     $note = '';
     if ($status === 'review_required') {
-        $note = '<span class="source-note" title="入口は見つかったが、中身の確認が済んでいない">要確認</span>';
+        $note = '<span class="source-note" title="掲載ページは見つかったが、内容は未確認">要確認</span>';
     } elseif ($status === 'excluded') {
-        $note = '<span class="source-note">集めない</span>';
+        $note = '<span class="source-note">収集対象外</span>';
     }
     return '<a class="source-link" href="' . municipalities_h($url) . '" rel="noopener nofollow"'
         . ' target="_blank" title="' . municipalities_h($url) . '">'
@@ -64,11 +64,11 @@ function municipalities_hyoka_note(?array $row): string
         return '';
     }
     $href = '/search/?' . http_build_query(['doc_type' => 'hyoka', 'slug' => (string)($row['slug'] ?? '')]);
-    $note = '<a class="source-note" href="' . municipalities_h($href) . '" title="こちらで取り込み、検索できる文書">検索 '
+    $note = '<a class="source-note" href="' . municipalities_h($href) . '" title="当サイトで取り込み済みの検索可能な文書">検索 '
         . number_format($indexed) . '本</a>';
     $records = (int)($row['records'] ?? 0);
     if ($records > 0) {
-        $note .= '<span class="source-note" title="原典の表の欄から書き写した事業の記録">事業 ' . number_format($records) . '件</span>';
+        $note .= '<span class="source-note" title="原典の表から転記した事業データ">事業 ' . number_format($records) . '件</span>';
     }
     return $note;
 }
@@ -121,7 +121,7 @@ $generatedAt = app_now_tokyo('Y-m-d');
     <title>自治体一覧｜自治体マップ</title>
     <?php echo site_render_page_meta(
         '自治体一覧｜自治体マップ',
-        '全国1,700超の自治体について、会議録・例規集・事務事業評価を自治体自身がどこで公開しているかを、地方別・都道府県別の表にまとめています。自治体コード順。原典サイトへ直接たどれます。',
+        '全国1,700超の自治体の会議録・例規集・事務事業評価の公開先を、地方別・都道府県別の表にまとめています。自治体コード順。公開元のサイトへのリンク付き。',
         '/municipalities/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -135,10 +135,10 @@ $generatedAt = app_now_tokyo('Y-m-d');
         <section class="page-head">
             <h1>自治体一覧</h1>
             <p>
-                会議録・例規集・事務事業評価を、<strong>自治体自身がどこで公開しているか</strong>の一覧です。
-                リンクの先はこのサイトの検索ではなく、自治体のサイトです。
-                このサイトに載っている内容を確かめたいときは、元の資料を直接見てください。
-                言葉で探すときは<a href="/search/">検索</a>、どこまで集まっているかは<a href="/status/">収集状況</a>にあります。
+                各自治体の会議録・例規集・事務事業評価の<strong>公開先</strong>の一覧です。
+                リンク先は各自治体のサイトです。
+                当サイトの掲載内容を確認する際は、原典をご覧ください。
+                キーワードで探す場合は<a href="/search/">検索</a>、収集の進捗は<a href="/status/">収集状況</a>をご利用ください。
             </p>
             <div class="page-meta">
                 <span>自治体 <?php echo number_format($counts['total']); ?></span>
@@ -149,8 +149,8 @@ $generatedAt = app_now_tokyo('Y-m-d');
             </div>
         </section>
 
-        <nav class="region-index" aria-label="地方から探す">
-            <span class="region-index-label">地方から探す</span>
+        <nav class="region-index" aria-label="地方別">
+            <span class="region-index-label">地方別</span>
             <?php foreach ($regionNames as $regionKey => $regionLabel): ?>
                 <?php if (!isset($tree[$regionKey])) { continue; } ?>
                 <a href="#region-<?php echo municipalities_h($regionKey); ?>"><?php echo municipalities_h($regionLabel); ?></a>
@@ -158,11 +158,11 @@ $generatedAt = app_now_tokyo('Y-m-d');
         </nav>
 
         <p class="list-note">
-            「未特定」は、いまの調べ方では公開先を見つけられなかった、という意味です。
-            公開していないと決まったわけではありません。事務事業評価の「要確認」は、
-            入口は見つかったものの、中身をまだ確かめていないものです。
-            事務事業評価の「検索 N本」はこちらで取り込んで検索できる文書の数、「事業 N件」は事業ごとの欄に分けた記録の数です。
-            いまの集まり具合は<a href="/status/">収集状況</a>にあります。
+            「未特定」は、当サイトの調査で公開先を確認できていないことを示します。
+            公開されている可能性もあります。事務事業評価の「要確認」は、
+            掲載ページは見つかったものの、内容を確認していないものです。
+            事務事業評価の「検索 N本」は検索可能な文書の数、「事業 N件」は事業ごとにデータ化した件数です。
+            最新の収集状況は<a href="/status/">収集状況</a>をご覧ください。
         </p>
 
         <main id="main">

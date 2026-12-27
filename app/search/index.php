@@ -190,7 +190,7 @@ $boot = [
     <title>全国自治体 横断検索｜自治体マップ</title>
     <?php echo site_render_page_meta(
         '全国自治体 横断検索｜自治体マップ',
-        '全国の自治体の議会会議録・例規集（条例・規則）・事務事業評価・お知らせ・予算書・決算書・住民監査請求・政務活動費と、情報公開請求などで手に入れた行政文書を全文検索できます。都道府県・自治体などで絞り込み、原典URLまでたどれます。無料・登録不要。',
+        '全国の自治体の議会会議録・例規集（条例・規則）・事務事業評価・お知らせ・予算書・決算書・住民監査請求・政務活動費と、情報公開請求などで入手した行政文書を全文検索できます。都道府県・自治体などで絞り込め、検索結果には原典へのリンクを付けています。無料・登録不要。',
         '/search/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -206,7 +206,7 @@ $boot = [
 
     <?php /* 上の箱: 資料の種類と言葉。スマホでも、ここと結果が先に見えるようにする。絞り込みは下の別の箱。 */ ?>
     <form id="search-form" class="search-box" role="search" aria-label="自治体の文書を検索">
-        <div class="doc-tabs" role="group" aria-label="探す資料">
+        <div class="doc-tabs" role="group" aria-label="検索する資料">
             <button type="button" class="doc-tab" data-doc="minutes" data-doc-type="minutes">
                 <span class="doc-tab-main">議会の<wbr>発言</span>
                 <span class="doc-tab-sub">会議録</span>
@@ -234,8 +234,8 @@ $boot = [
         </div>
         <div class="search-box-body">
             <div class="search-row">
-                <label class="visually-hidden" for="search-query">調べたい言葉</label>
-                <input id="search-query" name="q" type="search" enterkeyhint="search" value="<?php echo search_h((string)$boot['query']); ?>" autocomplete="off" placeholder="調べたい言葉を入れる">
+                <label class="visually-hidden" for="search-query">検索キーワード</label>
+                <input id="search-query" name="q" type="search" enterkeyhint="search" value="<?php echo search_h((string)$boot['query']); ?>" autocomplete="off" placeholder="キーワードを入力">
                 <button class="button" type="submit">検索</button>
             </div>
             <div class="search-row-sub">
@@ -263,7 +263,7 @@ $boot = [
             </label>
             <div class="field">
                 <label class="field-label" for="search-municipality-filter">自治体</label>
-                <input id="search-municipality-filter" class="municipality-filter-input" type="search" placeholder="名前を入れて候補を減らす" autocomplete="off" form="search-form">
+                <input id="search-municipality-filter" class="municipality-filter-input" type="search" placeholder="自治体名で絞り込む" autocomplete="off" form="search-form">
                 <select id="search-slug" name="slug" form="search-form" aria-label="自治体を選ぶ">
                     <option value="">読み込み中</option>
                 </select>
@@ -271,7 +271,7 @@ $boot = [
             </div>
             <div id="search-date-fields" class="date-fields"<?php echo $usesFiscalYear ? ' hidden' : ''; ?>>
                 <div class="field date-field">
-                    <span>いつから</span>
+                    <span>開始</span>
                     <div class="date-filter-control">
                         <select id="search-start-year" name="start_year" aria-label="開始の年" form="search-form">
                             <option value="">指定なし</option>
@@ -281,16 +281,16 @@ $boot = [
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <label class="calendar-picker" for="search-start-date" title="日にちまで指定する">
+                        <label class="calendar-picker" for="search-start-date" title="日付を指定する">
                             <span class="calendar-icon" aria-hidden="true"></span>
-                            <span class="sr-only">開始の日を指定する</span>
+                            <span class="sr-only">開始日を指定する</span>
                             <input id="search-start-date" name="start_date" type="date" min="0001-01-01" max="9999-12-31" value="<?php echo search_h((string)$boot['startDate']); ?>" form="search-form">
                         </label>
                     </div>
                     <div id="search-start-date-status" class="date-detail-status" aria-live="polite"></div>
                 </div>
                 <div class="field date-field">
-                    <span>いつまで</span>
+                    <span>終了</span>
                     <div class="date-filter-control">
                         <select id="search-end-year" name="end_year" aria-label="終了の年" form="search-form">
                             <option value="">指定なし</option>
@@ -300,9 +300,9 @@ $boot = [
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <label class="calendar-picker" for="search-end-date" title="日にちまで指定する">
+                        <label class="calendar-picker" for="search-end-date" title="日付を指定する">
                             <span class="calendar-icon" aria-hidden="true"></span>
-                            <span class="sr-only">終了の日を指定する</span>
+                            <span class="sr-only">終了日を指定する</span>
                             <input id="search-end-date" name="end_date" type="date" min="0001-01-01" max="9999-12-31" value="<?php echo search_h((string)$boot['endDate']); ?>" form="search-form">
                         </label>
                     </div>
@@ -325,35 +325,35 @@ $boot = [
                 </label>
             </div>
             <label class="field" for="search-sort">
-                <span>並べ方</span>
+                <span>並び順</span>
                 <select id="search-sort" name="sort" form="search-form">
                     <option value="date">新しい順</option>
-                    <option value="relevance">言葉がよく合う順</option>
+                    <option value="relevance">関連度順</option>
                 </select>
             </label>
             <div class="filter-actions">
                 <button class="button" type="submit" form="search-form">この条件で検索</button>
-                <button class="text-button" type="button" data-filter-reset>絞り込みをやめる</button>
+                <button class="text-button" type="button" data-filter-reset>絞り込みを解除</button>
             </div>
 
             <section class="facet-panel">
-                <h2>多い都道府県</h2>
-                <p class="note">押すと、その都道府県に絞ります。</p>
+                <h2>件数の多い都道府県</h2>
+                <p class="note">選択した都道府県で絞り込みます。</p>
                 <div id="facet-list" class="facet-list"></div>
             </section>
         </aside>
 
-        <section class="workspace" aria-label="検索の結果">
+        <section class="workspace" aria-label="検索結果">
             <div id="search-stats" class="result-summary" aria-live="polite"></div>
             <div id="message-area" class="message-area"></div>
 
             <?php /* 該当した自治体を地図に出す。どこの話なのかは一覧を読んでも掴めない */ ?>
             <section class="hit-map-panel" id="hit-map-panel" hidden>
                 <div class="hit-map-head">
-                    <h2 id="hit-map-title">見つかった自治体の地図</h2>
+                    <h2 id="hit-map-title">検索結果の地図</h2>
                     <span class="hit-map-summary" id="hit-map-summary"></span>
                     <button class="hit-map-toggle" type="button" id="hit-map-toggle"
-                            aria-expanded="true" aria-controls="hit-map">たたむ</button>
+                            aria-expanded="true" aria-controls="hit-map">閉じる</button>
                 </div>
                 <div class="hit-map" id="hit-map"></div>
                 <p class="hit-map-note" id="hit-map-note"></p>
@@ -376,19 +376,19 @@ $boot = [
         </div>
         <div class="help-modal-body">
             <dl class="query-help-list">
-                <dt>言葉を 2 つ以上</dt>
-                <dd><code>盛土 メガソーラー</code><span>空白で区切ると、全部の言葉が出てくる文書を探します。</span></dd>
-                <dt>言い回しどおり</dt>
-                <dd><code>"同和団体" 温泉</code><span><code>"</code>で囲んだ中は、ひとまとまりの言い回しとして探します。ほかの言葉とも組み合わせられます。</span></dd>
-                <dt>どちらか</dt>
-                <dd><code>盛土 OR 土砂</code><span>どちらかが出てくる文書を探します。</span></dd>
-                <dt>外す</dt>
-                <dd><code>メガソーラー NOT 促進</code><span>後ろの言葉が出てくる文書を外します。</span></dd>
+                <dt>複数のキーワード</dt>
+                <dd><code>盛土 メガソーラー</code><span>スペースで区切ると、すべてを含む文書を検索します。</span></dd>
+                <dt>完全一致</dt>
+                <dd><code>"同和団体" 温泉</code><span><code>"</code>で囲んだ語句と完全に一致する文書を検索します。他のキーワードと組み合わせることもできます。</span></dd>
+                <dt>いずれかを含む</dt>
+                <dd><code>盛土 OR 土砂</code><span>いずれかのキーワードを含む文書を検索します。</span></dd>
+                <dt>除外</dt>
+                <dd><code>メガソーラー NOT 促進</code><span>NOT の後のキーワードを含む文書を除外します。</span></dd>
                 <dt>組み合わせ</dt>
-                <dd><code>(盛土 OR メガソーラー) 条例</code><span>括弧で条件をまとめられます。括弧が無いと、OR は左右の言葉のまとまり全体を分けます（<code>条例 盛土 OR 土砂</code> は「条例と盛土」か「土砂」）。</span></dd>
+                <dd><code>(盛土 OR メガソーラー) 条例</code><span>括弧で条件をまとめられます。括弧がない場合、OR は左右の語句全体を区切ります（<code>条例 盛土 OR 土砂</code> は「条例と盛土」または「土砂」）。</span></dd>
             </dl>
-            <p>全角で書いても同じです。記号（括弧・| など）は検索の対象になりません。OR・NOT という言葉そのものを探したいときは、<code>"</code>で囲んでください。</p>
-            <p>1 文字の言葉は、ほかの字と続いて書かれた箇所を取りこぼします。2 文字以上で探してください。自治体を選べば、言葉を入れなくても新しい順の一覧が出ます。</p>
+            <p>全角で入力しても同じ結果になります。記号（括弧・| など）は検索対象外です。OR・NOT という文字列自体を検索する場合は、<code>"</code>で囲んでください。</p>
+            <p>1 文字のキーワードでは該当箇所が漏れることがあるため、2 文字以上で検索してください。自治体を選択すると、キーワードなしでも新しい順に一覧表示します。</p>
         </div>
     </section>
 </div>

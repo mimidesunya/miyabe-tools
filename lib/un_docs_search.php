@@ -108,11 +108,11 @@ function un_search_build_request(array $query): array
 {
     $q = trim((string)(un_api_param($query, 'q') ?? ''));
     if (mb_strlen($q) > UN_SEARCH_MAX_QUERY_CHARS) {
-        throw new UnApiError(400, 'invalid_request', 'q は ' . UN_SEARCH_MAX_QUERY_CHARS . ' 字までです。');
+        throw new UnApiError(400, 'invalid_request', 'q は ' . UN_SEARCH_MAX_QUERY_CHARS . ' 文字以内で指定してください。');
     }
     $kind = un_api_choice($query, 'kind', ['document', 'recommendation'], '文書か勧告か');
     $committee = un_api_body($query);
-    $source = un_api_choice($query, 'source', array_keys(un_sources()), '出どころ');
+    $source = un_api_choice($query, 'source', array_keys(un_sources()), '出典');
     $topic = un_api_choice($query, 'topic', array_keys(un_topics()), '主題');
     $type = un_api_param($query, 'type');
     $docId = un_api_param($query, 'doc');
@@ -123,9 +123,9 @@ function un_search_build_request(array $query): array
         }
     }
     if ($q === '' && $committee === null && $source === null && $topic === null && $type === null && $docId === null) {
-        throw new UnApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語なしで並べるときは body・topic・source・type で絞ってください。文書を並べるだけなら /api/un-documents.php も使えます。');
+        throw new UnApiError(400, 'invalid_request', 'q（検索語）を指定してください。検索語を省略する場合は body・topic・source・type で絞り込んでください。文書の一覧だけが必要な場合は /api/un-documents.php も利用できます。');
     }
-    $sort = un_api_choice($query, 'sort', ['relevance', 'date'], '並び') ?? ($q === '' ? 'date' : 'relevance');
+    $sort = un_api_choice($query, 'sort', ['relevance', 'date'], '並び順') ?? ($q === '' ? 'date' : 'relevance');
     $yearFrom = un_api_year($query, 'year_from');
     $yearTo = un_api_year($query, 'year_to');
     if ($yearFrom !== null && $yearTo !== null && $yearFrom > $yearTo) {
@@ -329,7 +329,7 @@ function un_search_handle(): never
         un_api_respond(['status' => $error->statusCode, 'error' => $error->getMessage()], $error->httpStatus);
     } catch (MiyabeOpenSearchException $error) {
         error_log('[api/un-search] ' . $error->getMessage());
-        un_api_respond(['status' => $error->errorCode, 'error' => '国連の文書の全文検索は、いま使えません。'], $error->httpStatus);
+        un_api_respond(['status' => $error->errorCode, 'error' => '国連の文書の全文検索は現在利用できません。'], $error->httpStatus);
     } catch (Throwable $error) {
         error_log('[api/un-search] ' . $error->getMessage());
         un_api_respond(['status' => 'error', 'error' => '国連の文書を検索できませんでした。'], 500);

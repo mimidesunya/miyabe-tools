@@ -37,7 +37,7 @@ function alerts_pdo(): PDO
 {
     $dir = alerts_dir();
     if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
-        throw new RuntimeException('通知の置き場を作れません。');
+        throw new RuntimeException('通知の保存先を作成できません。');
     }
     $pdo = new PDO('sqlite:' . $dir . '/alerts.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdo->exec('PRAGMA busy_timeout = 5000');
@@ -106,14 +106,14 @@ function alerts_subscribe(PDO $pdo, string $endpoint, string $municipality, arra
         throw new AlertsInvalid('このブラウザの通知の宛先を受け付けられません。');
     }
     if (!isset($municipalities[$municipality])) {
-        throw new AlertsInvalid('通知を選べない自治体です。');
+        throw new AlertsInvalid('通知に対応していない自治体です。');
     }
     $now = alerts_now()->format(DATE_ATOM);
     $exists = $pdo->prepare('SELECT 1 FROM subscriptions WHERE endpoint = ?');
     $exists->execute([$endpoint]);
     if ($exists->fetchColumn() === false
         && (int)$pdo->query('SELECT COUNT(*) FROM subscriptions')->fetchColumn() >= ALERTS_SUBSCRIPTION_LIMIT) {
-        throw new AlertsInvalid('いまは新しく受け付けられません。');
+        throw new AlertsInvalid('現在、新規の登録を受け付けていません。');
     }
     // 自治体を変えたときは、その日にもう送ったかを忘れる（新しい自治体の分を送れるように）。
     $pdo->prepare('INSERT INTO subscriptions (endpoint, municipality, created_at, updated_at, last_sent_on)
@@ -272,7 +272,7 @@ function alerts_vapid_keys(): array
     }
     $dir = alerts_dir();
     if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
-        throw new RuntimeException('通知の置き場を作れません。');
+        throw new RuntimeException('通知の保存先を作成できません。');
     }
     $options = ['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC];
     // 手元の Windows の PHP は openssl の設定ファイルの場所を知らないので、PHP に付いている物を渡す（本番の Linux では要らない）。

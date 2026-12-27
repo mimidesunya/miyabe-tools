@@ -260,14 +260,14 @@
             var on = state.statusOn[k];
             list.appendChild(el('button', {
                 type: 'button', class: 'legend-item' + (on ? '' : ' off'), 'aria-pressed': String(on),
-                title: statuses[k].hint + '（押すと地図に出す・隠す）',
+                title: statuses[k].hint + '（表示・非表示を切り替え）',
                 onclick: function () { state.statusOn[k] = !state.statusOn[k]; drawMarkers(); },
             }, [swatch(k), el('span', { class: 'lg-label', text: statuses[k].label }), el('span', { class: 'lg-count', text: String(counts[k] || 0) })]));
         });
         box.appendChild(list);
         var hidden = Object.keys(statuses).filter(function (k) { return !state.statusOn[k]; });
         if (hidden.length) {
-            box.appendChild(el('button', { type: 'button', class: 'linklike', text: '全部の訪問結果を出す', onclick: function () {
+            box.appendChild(el('button', { type: 'button', class: 'linklike', text: 'すべての訪問結果を表示', onclick: function () {
                 Object.keys(statuses).forEach(function (k) { state.statusOn[k] = true; });
                 drawMarkers();
             } }));
@@ -359,7 +359,7 @@
             ])]));
         });
         var box = el('div', {}, [ul]);
-        if (list.length > 100) box.appendChild(el('p', { class: 'hint', text: '多いので先頭の 100 軒だけ出しています。検索する言葉を増やして絞り込んでください。' }));
+        if (list.length > 100) box.appendChild(el('p', { class: 'hint', text: '件数が多いため、先頭の 100 軒のみ表示しています。キーワードを追加して絞り込んでください。' }));
         return box;
     }
 
@@ -375,7 +375,7 @@
             function run() {
                 out.textContent = '';
                 var f = fold(input.value);
-                if (f === '') { out.appendChild(el('p', { class: 'hint', text: '名前・ふりがな・住所の一部を入れてください。' })); return; }
+                if (f === '') { out.appendChild(el('p', { class: 'hint', text: '名前・ふりがな・住所の一部を入力してください。' })); return; }
                 var hits = state.households.filter(function (h) {
                     if (fold(h.a).indexOf(f) >= 0) return true;
                     return h.p.some(function (p) { return fold(p.n).indexOf(f) >= 0 || fold(p.k).indexOf(f) >= 0; });
@@ -393,7 +393,7 @@
     function openList(title, list) {
         showPanel({ mode: 'list' }, function (panel) {
             panel.appendChild(panelHead(title + '（' + list.length + ' 軒）'));
-            if (title === '位置が未設定の家') panel.appendChild(el('p', { class: 'hint', text: '住所から位置が見つからなかった家です。開いて「位置を修正」で地図上の位置を選んでください。' }));
+            if (title === '位置が未設定の家') panel.appendChild(el('p', { class: 'hint', text: '住所から位置を特定できなかった家です。「位置を修正」で地図上の位置を指定してください。' }));
             panel.appendChild(resultList(list, { label: title, open: function () { openList(title, list.filter(function (h) { return state.byId[h.id] && state.byId[h.id].lat === null; })); } }));
         });
     }
@@ -428,8 +428,8 @@
         panel.appendChild(panelHead(h.a, state.view.back));
 
         var notes = el('div', { class: 'house-notes' }, [
-            h.g === 'approx' ? el('p', { class: 'geo-note', text: '位置はおおよそです（番地までは分かりませんでした）。' }) : null,
-            h.lat === null ? el('p', { class: 'geo-note', text: '位置が未設定です。「位置を修正」で地図上の位置を選んでください。' }) : null,
+            h.g === 'approx' ? el('p', { class: 'geo-note', text: '位置はおおよそです（番地まで特定できませんでした）。' }) : null,
+            h.lat === null ? el('p', { class: 'geo-note', text: '位置が未設定です。「位置を修正」で地図上の位置を指定してください。' }) : null,
             h.ad ? el('p', { class: 'muted', text: detail && detail.added_by
                 ? detail.added_by + ' さんが地図から追加した家（' + localTime(detail.added_at) + '）'
                 : '地図から追加した家' }) : null,
@@ -449,7 +449,7 @@
             });
             panel.appendChild(people);
         } else {
-            panel.appendChild(el('p', { class: 'muted', text: '住んでいる人の名前は未登録です。分かったら「＋家を追加」で同じ住所と名前を入れると、この家に追加されます。' }));
+            panel.appendChild(el('p', { class: 'muted', text: '居住者の名前は未登録です。「＋家を追加」で同じ住所と名前を入力すると、この家に追加されます。' }));
         }
 
         // 訪問結果。メモを入れてから押すと、結果と一緒に履歴に残る。
@@ -473,7 +473,7 @@
         });
         panel.appendChild(el('section', { class: 'block' }, [
             el('h3', { text: '訪問結果' }),
-            el('label', { class: 'sub' }, ['メモ（任意。入れてから訪問結果を押すと、一緒に履歴に残ります）', note]),
+            el('label', { class: 'sub' }, ['メモ（任意。入力してから訪問結果を押すと、履歴に一緒に保存されます）', note]),
             buttons,
         ]));
 
@@ -481,7 +481,7 @@
         memo.value = detail ? (detail.memo || '') : (h.m || '');
         panel.appendChild(el('section', { class: 'block' }, [
             el('h3', { text: '💬 家のメモ' }),
-            el('p', { class: 'hint', text: 'この家を訪問する人がいつも見られるメモです。' }),
+            el('p', { class: 'hint', text: 'この家を訪問する人に常に表示されるメモです。' }),
             memo,
             el('button', { type: 'button', class: 'save', text: '保存', onclick: function () {
                 api('', { action: 'memo', id: h.id, memo: memo.value }).then(function (j) {
@@ -522,7 +522,7 @@
     function confirmDelete(tools, h) {
         tools.textContent = '';
         tools.classList.add('confirm');
-        tools.appendChild(el('p', { text: 'この家と、住んでいる人・履歴を削除します。元に戻せません。' }));
+        tools.appendChild(el('p', { text: 'この家と、居住者・履歴を削除します。元に戻せません。' }));
         tools.appendChild(el('button', { type: 'button', class: 'danger-solid', text: '削除する', onclick: function () {
             api('', { action: 'delete', id: h.id }).then(function () {
                 closePanel();
@@ -566,7 +566,7 @@
                 opts.onOk(state.pick.pin.getLatLng());
             } }));
         }
-        bar.appendChild(el('button', { type: 'button', text: 'やめる', onclick: function () {
+        bar.appendChild(el('button', { type: 'button', text: 'キャンセル', onclick: function () {
             stopPicking();
             if (opts.onCancel) opts.onCancel();
         } }));
@@ -599,10 +599,10 @@
 
     function startMove(h) {
         startPicking({
-            message: '地図をタップするか、ピンを引っぱって、正しい位置を選んでください。',
+            message: '地図をタップするか、ピンをドラッグして、正しい位置を指定してください。',
             start: h.lat !== null ? [h.lat, h.lon] : null,
             placeNow: true,
-            okLabel: 'この位置にする',
+            okLabel: 'この位置に決定',
             onOk: function (ll) {
                 api('', { action: 'move', id: h.id, lat: ll.lat, lon: ll.lng }).then(function (j) {
                     stopPicking();
@@ -632,15 +632,15 @@
 
             // ピンの位置の住所を調べて入れる（自分で書き換えたあとは上書きしない）。
             function lookUp(ll) {
-                pick.textContent = '📍 ピンを立てました（地図をタップすると選び直せます）';
+                pick.textContent = '📍 ピンを立てました（地図をタップすると変更できます）';
                 if (address.value !== '' && address.dataset.auto !== '1') return;
                 address.value = '';
-                address.placeholder = '住所を調べています…';
+                address.placeholder = '住所を検索中…';
                 api('action=reverse&lat=' + ll.lat + '&lon=' + ll.lng).then(function (j) {
                     if (address.value === '' && j.address) {
                         address.value = j.address;
                         address.dataset.auto = '1';
-                        addressHint.textContent = '町名まで入れました。番地と部屋番号を書き足してください。';
+                        addressHint.textContent = '町名まで入力しました。番地と部屋番号を追加してください。';
                     }
                 }).catch(function () {}).then(function () { address.placeholder = exampleAddress; });
             }
@@ -654,7 +654,7 @@
             pick.addEventListener('click', function () {
                 if (state.pick) return;
                 startPicking({
-                    message: '地図をタップすると、そこにピンが立ち、住所が入ります。',
+                    message: '地図をタップするとピンが立ち、住所が自動で入力されます。',
                     onTap: lookUp,
                     onCancel: resetPick,
                 });
@@ -666,7 +666,7 @@
             submit.addEventListener('click', function () {
                 var ll = pickedPosition();
                 if (address.value.trim() === '') {
-                    toast(ll ? '住所を調べています。少し待ってから押してください' : '住所を入れるか、地図をタップして位置を選んでください');
+                    toast(ll ? '住所を検索中です。しばらくしてからもう一度お試しください' : '住所を入力するか、地図をタップして位置を指定してください');
                     return;
                 }
                 var who = name.value.trim();
@@ -681,14 +681,14 @@
                         var h = state.byId[d.id];
                         if (!h) return;
                         if (!j.created) {
-                            toast(j.person_added ? 'この住所の家はすでにあるので、その家に「' + who + '」さんを追加しました' : 'この住所の家はすでに地図にあります');
+                            toast(j.person_added ? 'この住所の家は登録済みのため、「' + who + '」さんを追加しました' : 'この住所の家は登録済みです');
                         } else if (d.lat === null) {
                             openHouse(d.id);
-                            toast('家を追加しました。住所から位置が見つからなかったので、地図をタップして位置を選んでください');
+                            toast('家を追加しました。住所から位置を特定できなかったため、地図をタップして位置を指定してください');
                             startMove(h);
                             return;
                         } else {
-                            toast(d.geo_status === 'approx' ? '家を追加しました。位置はおおよそです。ずれていたら「位置を修正」で直してください' : '家を追加しました');
+                            toast(d.geo_status === 'approx' ? '家を追加しました。位置はおおよそです。ずれている場合は「位置を修正」で変更してください' : '家を追加しました');
                         }
                         openHouse(d.id, { fly: true });
                     });
@@ -700,7 +700,7 @@
             });
 
             panel.appendChild(panelHead('＋ 家を追加'));
-            panel.appendChild(el('p', { class: 'hint', text: '名簿にない家を地図に追加します。追加した人と日時は履歴に残ります。' }));
+            panel.appendChild(el('p', { class: 'hint', text: '名簿にない家を地図に追加します。追加した人と日時は履歴に保存されます。' }));
             panel.appendChild(el('div', { class: 'add-form' }, [
                 pick,
                 el('label', {}, ['住所', address]),
@@ -727,24 +727,24 @@
                 return el('section', { class: 'block' }, [el('h3', { text: title }), el('ul', { class: 'help-list' }, items.map(function (t) { return el('li', { text: t }); }))]);
             };
             panel.appendChild(el('section', { class: 'block' }, [el('h3', { text: '訪問結果' }), list]));
-            panel.appendChild(section('地図の印', [
-                '印の色と絵文字が訪問結果です。寄ると絵文字が出ます。',
-                '👤 は、最後に訪問結果を付けたのが自分の家です。💬 は、家のメモがある家です。',
-                '点線の印は、位置がおおよその家です（番地まで分からなかった）。',
-                '凡例の訪問結果を押すと、その家を地図に出したり隠したりできます。',
+            panel.appendChild(section('地図のアイコン', [
+                'アイコンの色と絵文字が訪問結果を表します。地図を拡大すると絵文字が表示されます。',
+                '👤 は自分が最後に訪問結果を記録した家、💬 は家のメモがある家です。',
+                '点線のアイコンは、位置がおおよその家です（番地まで特定できなかったもの）。',
+                '凡例の訪問結果を押すと、該当する家の表示・非表示を切り替えられます。',
             ]));
             panel.appendChild(section('記録する', [
-                '家の印を押すと、その家の欄が開きます。',
-                '訪問結果のボタンを押すと保存され、ほかの人の地図にも出ます（1 分ごとに更新）。',
-                'メモを入れてから訪問結果を押すと、結果と一緒に履歴に残ります。',
+                '家のアイコンを押すと、詳細が表示されます。',
+                '訪問結果のボタンを押すと保存され、他の人の地図にも反映されます（1 分ごとに更新）。',
+                'メモを入力してから訪問結果を押すと、結果とともに履歴に保存されます。',
             ]));
             panel.appendChild(section('家を追加する', [
                 '「＋家を追加」を押し、「📍 地図をタップして位置を選ぶ」を押して、地図をタップします。',
-                '住所に町名まで入るので、番地と部屋番号を書き足して「追加する」を押します。',
-                '同じ住所の家がすでにあれば、新しい家は作らず、その家に名前を追加します。',
+                '町名までの住所が自動で入力されるので、番地と部屋番号を追加して「追加する」を押します。',
+                '同じ住所の家が登録済みの場合は、その家に名前を追加します。',
             ]));
             panel.appendChild(section('位置を修正する', [
-                '家の欄の「位置を修正」を押し、地図をタップするか、ピンを引っぱって「この位置にする」を押します。',
+                '家の詳細の「位置を修正」を押し、地図をタップするか、ピンをドラッグして「この位置に決定」を押します。',
             ]));
         });
     }
@@ -754,7 +754,7 @@
     var watchId = null;
     $('gps').addEventListener('click', function () {
         var button = this;
-        if (!navigator.geolocation) { toast('この端末では現在地を使えません'); return; }
+        if (!navigator.geolocation) { toast('この端末では現在地を利用できません'); return; }
         if (watchId !== null) {
             navigator.geolocation.clearWatch(watchId);
             watchId = null;
@@ -801,7 +801,7 @@
             if (first) {
                 var pts = state.households.filter(function (h) { return h.lat !== null; }).map(function (h) { return [h.lat, h.lon]; });
                 if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 17, animate: false });
-                if (state.households.length === 0) toast(config.canManage ? 'まだ名簿に家がありません。メニューの「名簿の管理」から Excel を取り込んでください' : 'まだ名簿に家がありません');
+                if (state.households.length === 0) toast(config.canManage ? '名簿に家が登録されていません。メニューの「名簿の管理」から Excel を取り込んでください' : '名簿に家が登録されていません');
             }
             drawMarkers();
         }).catch(function (e) { toast(e.message); });

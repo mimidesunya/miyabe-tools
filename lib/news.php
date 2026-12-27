@@ -79,7 +79,7 @@ function news_render_items(array $payload): string
             . '</li>';
     }
     if ($html === '') {
-        return '<li class="news-empty">この 7 日のお知らせはありません。</li>';
+        return '<li class="news-empty">直近 7 日間のお知らせはありません。</li>';
     }
     return $html;
 }

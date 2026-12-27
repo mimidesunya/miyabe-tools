@@ -130,7 +130,7 @@ function gikai_live_public_latest(?string $root = null): array
                 'start' => $line['start'], 'at' => $line['at'], 'text' => $line['text'],
             ], array_slice($session['transcript'], -6)) ?: [
                 // 始まったばかりで書き起こしがまだ無い会議も、掲示板に出す
-                ['start' => 0, 'at' => (string)($session['started_at'] ?? ''), 'text' => '書き起こしを待っています（2〜3 分遅れで出ます）'],
+                ['start' => 0, 'at' => (string)($session['started_at'] ?? ''), 'text' => '書き起こしを準備中です（2〜3 分遅れで表示します）'],
             ],
         ];
     };
@@ -170,7 +170,7 @@ function gikai_live_public_ticker(array $latest): string
         $html .= '</span></a>';
     }
     return $html . '</div><p class="gikai-ticker-note"' . ($items === [] ? ' hidden' : '')
-        . '>機械の書き起こしで、聞き違いを含みます。公式の会議録ではありません。</p>'
+        . '>自動の書き起こしのため誤りを含みます。公式の会議録ではありません。</p>'
         . '<button class="gikai-ticker-toggle" type="button" hidden>停止</button></div>';
 }
 
@@ -326,8 +326,8 @@ function gikai_live_public_time(array $item): string
 function gikai_live_public_notice(): string
 {
     return '<aside class="docs-caution" aria-label="書き起こしと要約について">'
-        . '<p>これは公式の会議録ではありません。AI による機械の書き起こしと要約で、誤りを含みます。'
-        . '正確な内容は、議会の会議録・<a href="https://kawasaki-city.stream.jfit.co.jp/">川崎市議会の録画中継</a>で確かめてください。</p></aside>';
+        . '<p>これは公式の会議録ではありません。AI が自動で作成した書き起こしと要約で、誤りを含みます。'
+        . '正確な内容は、議会の会議録・<a href="https://kawasaki-city.stream.jfit.co.jp/">川崎市議会の録画中継</a>で確認してください。</p></aside>';
 }
 
 /** 議会中継の新着通知（/alerts/）への案内の枠。トップページと議会中継の頁で同じ物を出す（見た目は site.css の .alerts-invite）。 */
@@ -335,7 +335,7 @@ function gikai_live_public_alerts_invite(): string
 {
     return '<aside class="alerts-invite" aria-labelledby="alerts-invite-title"><div>'
         . '<p id="alerts-invite-title" class="alerts-invite-title">議会中継の新着を通知で受け取る</p>'
-        . '<p>要約がそろった日の夕方に、スマホやパソコンへ通知を 1 つ送ります。登録やログインは要りません。</p>'
+        . '<p>要約が完成した日の夕方に、スマホやパソコンへ通知を 1 件お送りします。登録やログインは不要です。</p>'
         . '</div><a class="button" href="/alerts/">通知を受け取る</a></aside>';
 }
 
@@ -343,5 +343,5 @@ function gikai_live_public_progress(array $session): string
 {
     $minutes = (int)floor($session['until'] / 60);
     return ($session['live'] ? '中継中・' : '書き起こしと要約は作成途中です。')
-        . '録音の' . $minutes . '分までの書き起こし。あとで書き直されます。';
+        . '録音の' . $minutes . '分までの書き起こしです。今後更新されます。';
 }

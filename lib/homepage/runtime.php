@@ -316,7 +316,7 @@ function homepage_gijiroku_availability_note(array $feature, int $storedCount, i
         $indexable = max(0, (int)($kinds['indexable'] ?? 0));
         if ($total > 0 && $indexable > $indexedCount) {
             return sprintf(
-                '集めた%d件のうち本文は%d件で、いま検索できるのは%d件です。残りは、これから検索できるようになります。',
+                '収集済み%d件のうち本文は%d件で、現在検索できるのは%d件です。残りは順次、検索に反映されます。',
                 $total,
                 $indexable,
                 $indexedCount
@@ -324,7 +324,7 @@ function homepage_gijiroku_availability_note(array $feature, int $storedCount, i
         }
         if ($total > $indexable && $indexable > 0) {
             return sprintf(
-                '集めた%d件のうち、本文の%d件を検索できます（%s）。',
+                '収集済み%d件のうち、本文%d件を検索できます（%s）。',
                 $total,
                 $indexable,
                 HOMEPAGE_MINUTES_INDEX_EXCLUSION_REASON
@@ -358,7 +358,7 @@ function homepage_gijiroku_body_missing_status(array $feature): array
         return [
             'state' => 'body_not_published',
             'label' => '会議録なし（会議録以外の文書のみ）',
-            'detail' => sprintf('集めた%d件はどれも会議録ではない文書（議会だより・日程表・名簿など）なので、検索できる会議録はありません。', $total),
+            'detail' => sprintf('収集した%d件はすべて会議録以外の文書（議会だより・日程表・名簿など）のため、検索できる会議録はありません。', $total),
             'source_coverage' => null,
         ];
     }
@@ -366,8 +366,8 @@ function homepage_gijiroku_body_missing_status(array $feature): array
         'state' => 'body_not_published',
         'label' => '本文なし（目次のみ公開）',
         'detail' => $tocCount >= $total
-            ? sprintf('元のサイトが公開しているのは目次だけなので、検索できる本文はありません。集めた目次は%d件です。', $tocCount)
-            : sprintf('集めた%d件から本文を取り出せませんでした。検索できる本文はありません。', $total),
+            ? sprintf('公開元が目次しか公開していないため、検索できる本文はありません。収集した目次は%d件です。', $tocCount)
+            : sprintf('収集した%d件から本文を抽出できなかったため、検索できる本文はありません。', $total),
         'source_coverage' => null,
     ];
 }
@@ -549,7 +549,7 @@ function homepage_gijiroku_acquisition_status(
     ?array $display
 ): array {
     if (!$hasData) {
-        return ['state' => 'unacquired', 'label' => 'まだ集めていない', 'detail' => '', 'source_coverage' => null];
+        return ['state' => 'unacquired', 'label' => '未収集', 'detail' => '', 'source_coverage' => null];
     }
 
     $systemType = strtolower(trim($systemType));
@@ -576,8 +576,8 @@ function homepage_gijiroku_acquisition_status(
         if ($hasError) {
             return [
                 'state' => 'partial_error',
-                'label' => '一部だけ検索できる（エラーで中断）',
-                'detail' => '検索できるデータはありますが、集める途中でエラーになりました。全部集めたかどうかは分かりません。',
+                'label' => '一部検索可能（エラーで中断）',
+                'detail' => '一部のデータは検索できますが、収集中にエラーが発生しました。全件を収集できているかどうかは未確認です。',
                 'source_coverage' => null,
             ];
         }
@@ -590,9 +590,9 @@ function homepage_gijiroku_acquisition_status(
         $note = homepage_gijiroku_availability_note($feature, $storedCount, $indexedCount);
         return [
             'state' => 'coverage_unknown',
-            'label' => '検索できる（全部そろったかは不明）',
+            'label' => '検索可能（全件収集は未確認）',
             'detail' => trim(
-                '検索できますが、元のサイトの一覧を最後までたどった記録がないので、全部集めたかどうかは分かりません。'
+                '検索できますが、公開元の一覧をすべて確認した記録がないため、全件を収集できているかどうかは未確認です。'
                 . ($note !== '' ? ' ' . $note : '')
             ),
             'source_coverage' => null,
@@ -641,18 +641,18 @@ function homepage_gijiroku_acquisition_status(
     ) {
         $limit = is_array($sourceCoverage) ? (int)($sourceCoverage['limit'] ?? 0) : 0;
         if ($isRunning || $sourceState === 'partial_planned') {
-            $detail = 'いまある分は検索できます。残りを集めている途中か、次の回を待っています。';
+            $detail = '収集済みの分は検索できます。残りは収集中、または次回の収集待ちです。';
         } elseif ($sourceState === 'complete' && !$validationMatchesDiscovery) {
-            $detail = '元のサイトの一覧は最後までたどりました。見つかった会議録を集めて、中身を確かめている途中です。';
+            $detail = '公開元の一覧の確認は完了しました。会議録の収集と内容の確認を進めています。';
         } else {
-            $detail = '1回に集める件数の上限で止まったので、まだ一部だけです。残りは次の回に集めます。';
+            $detail = '1回あたりの収集上限に達したため、一部のみ収集済みです。残りは次回収集します。';
         }
         if ($limit > 0 && $sourceState === 'partial_limit') {
             $detail .= sprintf(' 前回の上限は%d件でした。', $limit);
         }
         return [
             'state' => 'partial_planned',
-            'label' => '一部だけ検索できる（残りを集める途中）',
+            'label' => '一部検索可能（残りを収集中）',
             'detail' => $detail,
             'source_coverage' => $sourceCoverage,
         ];
@@ -661,8 +661,8 @@ function homepage_gijiroku_acquisition_status(
     if ($sourceState === 'partial_error' || $progressIncomplete) {
         return [
             'state' => 'partial_error',
-            'label' => '一部だけ検索できる（エラーで中断）',
-            'detail' => '元のサイトの一部から集められず、まだ全部はそろっていません。直すか、集め直す必要があります。',
+            'label' => '一部検索可能（エラーで中断）',
+            'detail' => '公開元の一部を収集できておらず、全件はそろっていません。修正または再収集が必要です。',
             'source_coverage' => $sourceCoverage,
         ];
     }
@@ -673,10 +673,10 @@ function homepage_gijiroku_acquisition_status(
             && homepage_progress_count_is_complete((int)$progress['current'], (int)$progress['total']);
         return [
             'state' => $wasComplete ? 'update_error' : 'partial_error',
-            'label' => $wasComplete ? '検索できる（新しい分の確認でエラー）' : '一部だけ検索できる（エラーで中断）',
+            'label' => $wasComplete ? '検索可能（更新の確認中にエラー）' : '一部検索可能（エラーで中断）',
             'detail' => $wasComplete
-                ? '前回までに集めた分は検索できますが、新しい分がないかを確かめる途中でエラーになりました。'
-                : '集める途中でエラーになりました。集めた分だけ検索できます。',
+                ? '前回までの収集分は検索できますが、更新の確認中にエラーが発生しました。'
+                : '収集中にエラーが発生しました。収集済みの分は検索できます。',
             'source_coverage' => $sourceCoverage,
         ];
     }
@@ -732,9 +732,9 @@ function homepage_gijiroku_acquisition_status(
             $expectedCount = $indexableCount > 0 ? $indexableCount : $acquiredCount;
             return [
                 'state' => 'index_pending',
-                'label' => '集め終えた（検索の準備中）',
+                'label' => '収集済み（検索準備中）',
                 'detail' => sprintf(
-                    '元のサイトの一覧から%d件を集めました。いま検索できるのは%d/%d件で、残りはこれから検索できるようになります。',
+                    '公開元の一覧から%d件を収集しました。現在検索できるのは%d/%d件で、残りは順次、検索に反映されます。',
                     $acquiredCount,
                     $indexedCount,
                     $expectedCount
@@ -745,9 +745,9 @@ function homepage_gijiroku_acquisition_status(
         $note = homepage_gijiroku_availability_note($feature, $acquiredCount, $indexedCount);
         return [
             'state' => 'complete',
-            'label' => '全部集めた（検索できる）',
+            'label' => '全件収集済み（検索可能）',
             'detail' => trim(
-                '元のサイトの一覧を最後までたどり、見つかった会議録をすべて集めました。'
+                '公開元の一覧にある会議録をすべて収集しました。'
                 . ($note !== '' ? ' ' . $note : '')
             ),
             'source_coverage' => $sourceCoverage,
@@ -774,9 +774,9 @@ function homepage_gijiroku_acquisition_status(
     $note = homepage_gijiroku_availability_note($feature, (int)($progress['current'] ?? 0), $indexedCount);
     return [
         'state' => 'coverage_unknown',
-        'label' => '検索できる（全部そろったかは不明）',
+        'label' => '検索可能（全件収集は未確認）',
         'detail' => trim(
-            '検索できますが、元のサイトの一覧を最後までたどった記録がないので、全部集めたかどうかは分かりません。'
+            '検索できますが、公開元の一覧をすべて確認した記録がないため、全件を収集できているかどうかは未確認です。'
             . ($note !== '' ? ' ' . $note : '')
         ),
         'source_coverage' => $sourceCoverage,
@@ -793,9 +793,9 @@ function homepage_indexed_shortfall_status(int $storedCount, int $indexedCount):
     if ($storedCount > 0 && $indexedCount <= 0) {
         return [
             'state' => 'index_pending',
-            'label' => '集めた（検索の準備中）',
+            'label' => '収集済み（検索準備中）',
             'detail' => sprintf(
-                '%d件を集めましたが、まだ検索できません。検索できるようになるのを待っています。',
+                '%d件を収集済みですが、検索にはまだ反映されていません。',
                 $storedCount
             ),
             'source_coverage' => null,
@@ -814,17 +814,17 @@ function homepage_search_availability_note(int $storedCount, int $indexedCount, 
         return '';
     }
     return sprintf(
-        '集めた%d件のうち%d件を検索できます%s。',
+        '収集済み%d件のうち%d件を検索できます%s。',
         $storedCount,
         $indexedCount,
         $reason !== '' ? '（' . $reason . '）' : ''
     );
 }
 
-const HOMEPAGE_MINUTES_INDEX_EXCLUSION_REASON = '目次など本文でないものは検索に出ません';
+const HOMEPAGE_MINUTES_INDEX_EXCLUSION_REASON = '目次など本文以外の文書は検索対象外';
 // 差の中身は 2 つある。本文として整形できなかったものと、目録の作り替えで名前が変わったあとの古い写し
 // （京都市は 1,436 件のうち 279 件がこちらで、今の例規は全部検索に出ている）。
-const HOMEPAGE_REIKI_INDEX_EXCLUSION_REASON = '本文を取り出せなかった資料と、古い写しは検索に出ません';
+const HOMEPAGE_REIKI_INDEX_EXCLUSION_REASON = '本文を抽出できなかった資料と旧版は検索対象外';
 
 // 例規集は取得元の走査記録を持たない。取得した生ファイルのうち本文として
 // 整形できたものだけが検索に載るため、件数差はそれで説明がつく
@@ -868,9 +868,9 @@ function homepage_reiki_acquisition_status(
     if ($hasError) {
         return [
             'state' => 'last_run_failed',
-            'label' => '検索できる（最近の回は集められず）',
-            'detail' => '検索できるのは前回までに集めた分です。'
-                . 'いちばん最近の回は、エラーで集められませんでした。',
+            'label' => '検索可能（直近の収集に失敗）',
+            'detail' => '検索できるのは前回までの収集分です。'
+                . '直近の収集はエラーのため完了していません。',
             'source_coverage' => null,
         ];
     }
@@ -896,26 +896,26 @@ function homepage_reiki_acquisition_status(
             $rateLimit = is_array($coverage['rate_limit'] ?? null) ? $coverage['rate_limit'] : [];
             $rateLimitDeferred = ($rateLimit['deferred'] ?? null) === true;
             if ($shareExceeded && $missingAtSource > 0) {
-                $detail = '目録に載っている本文のうち ' . $missingAtSource
-                    . ' 件が、元のサイトから消えています。元のサイトが作り替えられたのかもしれません。';
+                $detail = '公開元の一覧にある本文のうち ' . $missingAtSource
+                    . ' 件が公開元から削除されています。サイトの改修による可能性があります。';
             } elseif ($rateLimitDeferred && !$rewalking) {
                 $retryAtText = trim((string)($rateLimit['retry_at_text'] ?? ''));
                 $why = ($rateLimit['cause'] ?? '') === 'maintenance'
-                    ? '元のサイトがメンテナンス中だった'
-                    : '元のサイトから「アクセスが多すぎる」と断られた（HTTP 429）';
-                $detail = $why . 'ので、新しい分の確認を途中でやめました。'
-                    . ($retryAtText !== '' ? '残りは ' . substr($retryAtText, 0, 16) . ' 以降に' : '残りは後で')
-                    . '集め直します。検索できるのは、前回までに集めた分と今回集めた分です。';
+                    ? '公開元のサイトがメンテナンス中の'
+                    : '公開元のサイトからアクセス過多として拒否された（HTTP 429）';
+                $detail = $why . 'ため、更新の確認を中断しました。'
+                    . ($retryAtText !== '' ? '残りは ' . substr($retryAtText, 0, 16) . ' 以降に' : '残りは後日')
+                    . '再収集します。検索できるのは、前回までと今回の収集分です。';
             } elseif ($rewalking) {
-                $detail = '元のサイトを確かめ直している途中です。';
+                $detail = '公開元のサイトを再確認しています。';
             } elseif ($unresolved > 0) {
-                $detail = '元のサイトが一度に出せる件数に限りがあるので、集めきれていない期間が ' . $unresolved . ' 件あります。';
+                $detail = '公開元のサイトの表示件数に上限があるため、全件を収集できていない期間が ' . $unresolved . ' 件あります。';
             } else {
-                $detail = '元のサイトにある分を全部集めた記録がありません。';
+                $detail = '公開元の全件を収集した記録がありません。';
             }
             return [
                 'state' => 'coverage_incomplete',
-                'label' => '検索できる（一部まだ集めていない）',
+                'label' => '検索可能（一部未収集）',
                 'detail' => $detail,
                 'source_coverage' => $coverage,
             ];
@@ -933,8 +933,8 @@ function homepage_reiki_acquisition_status(
     );
     if ($missingAtSource > 0) {
         $availabilityNote = trim(
-            $availabilityNote . ' 目録に載っている ' . $missingAtSource
-            . ' 件は、元のサイトが本文を公開していません。'
+            $availabilityNote . ' 公開元の一覧にある ' . $missingAtSource
+            . ' 件は、本文が公開されていません。'
         );
     }
     return [
@@ -2261,8 +2261,8 @@ function homepage_feature_registry_state(string $featureKey, string $municipalit
         return [
             'registered' => true,
             'state' => 'excluded',
-            'label' => '集めない',
-            'detail' => $detail !== '' ? $detail : '方針として、自動では集めていません。',
+            'label' => '収集対象外',
+            'detail' => $detail !== '' ? $detail : '運用方針により、自動収集の対象外としています。',
             'system_type' => $systemType,
         ];
     }
@@ -2270,8 +2270,8 @@ function homepage_feature_registry_state(string $featureKey, string $municipalit
         return [
             'registered' => true,
             'state' => 'source_unresolved',
-            'label' => '公開場所が分からない',
-            'detail' => $detail !== '' ? $detail : 'どこで公開しているか、まだ分かっていません。',
+            'label' => '公開場所が不明',
+            'detail' => $detail !== '' ? $detail : '公開場所が特定できていません。',
             'system_type' => $systemType,
         ];
     }
@@ -2279,8 +2279,8 @@ function homepage_feature_registry_state(string $featureKey, string $municipalit
         return [
             'registered' => true,
             'state' => 'review_required',
-            'label' => '集めてよいか確認中',
-            'detail' => $detail !== '' ? $detail : '自動で集めてよいかを確かめています。',
+            'label' => '収集の可否を確認中',
+            'detail' => $detail !== '' ? $detail : '自動収集の可否を確認しています。',
             'system_type' => $systemType,
         ];
     }
@@ -2292,8 +2292,8 @@ function homepage_feature_registry_state(string $featureKey, string $municipalit
             'state' => 'unsupported',
             'label' => '未対応の形式',
             'detail' => $systemType !== ''
-                ? $systemType . ' 形式のサイトから集める仕組みが、まだありません。'
-                : '元のサイトがどの形式か、まだ分かっていません。',
+                ? $systemType . ' 形式のサイトに対応していません。'
+                : '公開元のサイトの形式が不明です。',
             'system_type' => $systemType,
         ];
     }
@@ -2301,8 +2301,8 @@ function homepage_feature_registry_state(string $featureKey, string $municipalit
     return [
         'registered' => true,
         'state' => 'unacquired',
-        'label' => 'まだ集めていない',
-        'detail' => '公開場所と集め方は分かっていますが、まだ集めていません。',
+        'label' => '未収集',
+        'detail' => '公開場所と収集方法は確認済みで、これから収集します。',
         'system_type' => $systemType,
     ];
 }
@@ -2474,7 +2474,7 @@ function homepage_feature_summaries(
             // 旧フィールド。既存の利用箇所を壊さないため残す。
             'available_count' => $searchable,
             'text' => sprintf(
-                '%s %s: 全国 %d / 公開場所が分かった %d / 検索できる %d',
+                '%s %s: 全国 %d / 公開場所を特定 %d / 検索可能 %d',
                 (string)($featureIcons[$featureKey] ?? ''),
                 (string)($featureLabels[$featureKey] ?? $featureKey),
                 count($municipalities),
@@ -3202,9 +3202,9 @@ function homepage_collect_visible_features(
         );
         if ($isPlannedTarget && !$hasData && $display === null) {
             $display = [
-                'label' => '集める予定',
+                'label' => '収集予定',
                 'class' => 'task-info',
-                'detail' => '集める順番を待っています',
+                'detail' => '収集の順番待ちです',
                 'progress_current' => null,
                 'progress_total' => null,
             ];
@@ -3309,7 +3309,7 @@ function homepage_collect_visible_features(
         // 公開中のデータに加え、enabled の取得予定対象は未着手でも「未公開」として残す。
         // 会議録以外も、検索反映が追いついていない間は「利用可能」と言わない。
         if ($isEnabled && $acquisitionState !== '') {
-            $statusLabel = (string)($acquisition['label'] ?? '検索できる');
+            $statusLabel = (string)($acquisition['label'] ?? '検索可能');
             $statusClass = match ($acquisitionState) {
                 'complete' => 'status-ready',
                 'partial_error', 'update_error' => 'status-error',
@@ -3322,7 +3322,7 @@ function homepage_collect_visible_features(
             $mode = 'link';
             $readyVisibleCount += 1;
         } elseif ($isEnabled) {
-            $statusLabel = '検索できる';
+            $statusLabel = '検索可能';
             $statusClass = 'status-ready';
             $availabilityState = 'ready';
             $mode = 'link';
@@ -3349,11 +3349,11 @@ function homepage_collect_visible_features(
             // 走査は通ったが取得元に会議録が見当たらない場合がある。実装が
             // その形式に届いていないという話で、直せば取れる不具合ではない。
             if (homepage_task_display_found_nothing($display) || homepage_task_display_found_nothing($primaryDisplay)) {
-                $statusLabel = '未対応（会議録を見つけられず）';
+                $statusLabel = '未対応（会議録が見つからない）';
                 $statusClass = 'status-unsupported';
                 $availabilityState = 'not_found';
             } else {
-                $statusLabel = 'エラーで止まった';
+                $statusLabel = 'エラーで停止';
                 $statusClass = 'status-error';
                 $availabilityState = 'runtime_error';
             }
@@ -3374,7 +3374,7 @@ function homepage_collect_visible_features(
             $mode = 'disabled';
         } elseif ($hasRegistryState && (string)($registryState['state'] ?? '') !== '') {
             $availabilityState = (string)$registryState['state'];
-            $statusLabel = (string)($registryState['label'] ?? 'まだ集めていない');
+            $statusLabel = (string)($registryState['label'] ?? '未収集');
             $statusClass = match ($availabilityState) {
                 'excluded', 'review_required' => 'status-excluded',
                 'unsupported' => 'status-unsupported',
@@ -3393,7 +3393,7 @@ function homepage_collect_visible_features(
                     'progress_current' => null,
                     'progress_total' => null,
                 ];
-                $acquisition = ['state' => 'unacquired', 'label' => 'まだ集めていない', 'detail' => '', 'source_coverage' => null];
+                $acquisition = ['state' => 'unacquired', 'label' => '未収集', 'detail' => '', 'source_coverage' => null];
                 $acquisitionState = 'unacquired';
                 $acquisitionDetail = '';
                 $hasError = false;
@@ -3405,7 +3405,7 @@ function homepage_collect_visible_features(
             $availabilityState = 'unacquired';
             $mode = 'disabled';
         } else {
-            $statusLabel = 'まだ集めていない';
+            $statusLabel = '未収集';
             $statusClass = 'status-unacquired';
             $availabilityState = 'unacquired';
             $mode = 'disabled';
@@ -4649,7 +4649,7 @@ function homepage_task_status_summary(
         $stats[] = ['label' => '全体の巡回', 'value' => $fullCycle['value'], 'warning' => $fullCycle['overdue']];
         $unconfirmed = background_task_unconfirmed($taskKey);
         if ($unconfirmed !== null) {
-            $stats[] = ['label' => $unconfirmed['days'] . '日以上取れていない', 'value' => (string)$unconfirmed['count']];
+            $stats[] = ['label' => $unconfirmed['days'] . '日以上未取得', 'value' => (string)$unconfirmed['count']];
         }
     }
 

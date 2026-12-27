@@ -47,7 +47,7 @@ check('都道府県そのものは名前 1 つ', str_contains($html, '<span clas
 
 $prefHtml = news_render_items(['scope' => '01', 'items' => [$item]]);
 check('都道府県の一覧では付けない', str_contains($prefHtml, '<span class="news-place">札幌市</span>'));
-check('空なら空と書く', str_contains(news_render_items(['scope' => '13', 'items' => []]), 'この 7 日のお知らせはありません'));
+check('空なら空と書く', str_contains(news_render_items(['scope' => '13', 'items' => []]), '直近 7 日間のお知らせはありません'));
 check('更新の時刻', news_render_updated(['generated_at' => '2026-11-14 16:05:00']) === '11月14日 16:05 更新');
 check('時刻が無ければ空', news_render_updated([]) === '');
 

@@ -32,7 +32,7 @@ try {
     $pdo = groups_open();
 } catch (Throwable $e) {
     error_log('groups open failed: ' . $e->getMessage());
-    groups_render_message('招待', 'グループを開けませんでした。少しあとで、もう一度開いてください。', 500);
+    groups_render_message('招待', 'グループを読み込めませんでした。しばらくしてから、もう一度開いてください。', 500);
 }
 
 $entry = static function (array $group): string {
@@ -42,7 +42,7 @@ $entry = static function (array $group): string {
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!groups_check_csrf($_POST['csrf'] ?? null)) {
-        groups_render_message('招待', '画面を開き直してください（合言葉が合いません）。', 403, '<p><a href="/groups/join.php">開き直す</a></p>');
+        groups_render_message('招待', '画面の有効期限が切れました。ページを再読み込みしてください。', 403, '<p><a href="/groups/join.php">再読み込み</a></p>');
     }
     try {
         $result = groups_accept_invite($pdo, $token, $user);
@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     unset($_SESSION['groups_join_token']);
     $role = GROUPS_ROLE_LABELS[$result['outcome'] === 'already' ? $result['current'] : $result['invite']['role']];
     $message = match ($result['outcome']) {
-        'join' => '「' . $result['group']['name'] . '」に' . $role . 'として入りました。',
+        'join' => '「' . $result['group']['name'] . '」に' . $role . 'として参加しました。',
         'promote' => '「' . $result['group']['name'] . '」の管理者になりました。',
         default => 'すでに「' . $result['group']['name'] . '」の' . $role . 'です。',
     };
@@ -73,8 +73,8 @@ if ($check['outcome'] === 'already') {
 }
 $role = GROUPS_ROLE_LABELS[$check['invite']['role']];
 $question = $check['outcome'] === 'promote'
-    ? '「' . $group['name'] . '」の管理者になりますか（いまはボランティアです）。'
-    : '「' . $group['name'] . '」に' . $role . 'として入りますか。';
+    ? '「' . $group['name'] . '」の管理者になりますか（現在はボランティアです）。'
+    : '「' . $group['name'] . '」に' . $role . 'として参加しますか。';
 $name = groups_user_name($user);
 ob_start();
 ?>
@@ -84,21 +84,21 @@ ob_start();
 <section class="docs-section">
     <p class="groups-question"><?php echo groups_h($question); ?></p>
     <ul>
-        <li>入ると、このグループに入っている人の名前と、署名マップの名簿やポスター貼りツールの記録が見られるようになります。</li>
-        <li>あなたの LINE の表示名（<?php echo groups_h($name !== '' ? $name : '名前なし'); ?>）が、グループに入っている人に見えます。</li>
+        <li>参加すると、参加者の名前と、署名マップの名簿やポスター貼りツールの記録を閲覧できるようになります。</li>
+        <li>あなたの LINE の表示名（<?php echo groups_h($name !== '' ? $name : '名前なし'); ?>）が、グループの参加者に表示されます。</li>
         <?php if ($check['invite']['role'] === 'leader'): ?>
-            <li>管理者は、ボランティアを招いたり外したりでき、名簿の取り込みと設定もします。</li>
+            <li>管理者は、ボランティアの招待と削除、名簿の取り込みと設定を行えます。</li>
         <?php endif; ?>
-        <li>名簿は、グループの目的（訪問など）のためだけに使い、グループの外の人に渡さないでください。</li>
-        <li>あとから自分で抜けられます。</li>
+        <li>名簿は、グループの目的（訪問など）のためだけに利用し、グループ外の人に提供しないでください。</li>
+        <li>参加後、いつでも退出できます。</li>
     </ul>
-    <p>「入る」を押すと、<a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>に同意したことになります。</p>
+    <p>「参加する」を押すと、<a href="<?php echo groups_h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>に同意したことになります。</p>
     <form method="post" class="groups-actions">
         <input type="hidden" name="csrf" value="<?php echo groups_h(groups_csrf_token()); ?>">
-        <button class="button" type="submit">入る</button>
-        <a class="button-quiet" href="/login/">入らない</a>
+        <button class="button" type="submit">参加する</button>
+        <a class="button-quiet" href="/login/">参加しない</a>
     </form>
-    <p class="note">知らない人から届いたリンクなら、入らないでください。</p>
+    <p class="note">知らない人から届いたリンクの場合は、参加しないでください。</p>
 </section>
 <?php
 groups_render('グループへの招待', (string)ob_get_clean());

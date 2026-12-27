@@ -13,8 +13,8 @@ declare(strict_types=1);
 const UN_ID_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 const UN_REC_PATTERN = '/^rec-[0-9a-f]{12}$/';
 // 本文が英語なのを、画面の先頭で断る文。
-const UN_LANGUAGE_NOTE = '文書は国連のサイトにある英語の原文です（一部の NGO の文書は日本語）。日本語の見出し（委員会・文書の種類）はこのサイトで付けたものです。';
-const UN_TOPIC_NOTE = '主題は、英語の本文に決まった言い回し（部落なら buraku・dowa・descent-based など）が出てくるかを機械で数えたものです。言及の数が多いほど、その主題を詳しく扱っているとは限りません。';
+const UN_LANGUAGE_NOTE = '文書は国連のサイトで公開されている英語の原文です（一部の NGO の文書は日本語）。日本語の見出し（委員会・文書の種類）は当サイトで付けました。';
+const UN_TOPIC_NOTE = '主題は、英語の本文に含まれる特定の語句（部落の場合は buraku・dowa・descent-based など）の数を自動で集計して分類しています。言及の多さは、その主題を詳しく扱っていることを必ずしも意味しません。';
 
 function un_data_dir(): string
 {
@@ -198,7 +198,7 @@ function un_date_label(array $item): string
 /** 頁の呼び名。PDF は「頁」、頁の無い形（Word・章ごとの HTML など）は段落で区切った「区切り」。仮訳にも使う。 */
 function un_page_word(array $document): string
 {
-    return !empty($document['paged']) ? '頁' : '区切り';
+    return !empty($document['paged']) ? 'ページ' : '区切り';
 }
 
 /** 画像だけの頁を OCR で読んだ文字にした頁の番号（tools/un_docs/ocr_pdfs.py）。 @return list<int> */

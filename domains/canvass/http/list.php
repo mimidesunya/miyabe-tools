@@ -20,12 +20,12 @@ try {
 $error = '';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!canvass_check_csrf($_POST['csrf'] ?? null)) {
-        $error = '画面を開き直してください（合言葉が合いません）。';
+        $error = '画面の有効期限が切れました。ページを再読み込みしてください。';
     } else {
         try {
             $group = groups_find($groupsPdo, (string)($_POST['group'] ?? ''));
             if ($group === null) {
-                throw new GroupsDenied('グループを選んでください。');
+                throw new GroupsDenied('グループを選択してください。');
             }
             $slug = canvass_roster_create($groupsPdo, $group, $user, (string)($_POST['title'] ?? ''), (string)($_POST['prefix'] ?? ''), ($_POST['agree'] ?? '') === '1');
             header('Location: /canvass/admin.php?p=' . $slug, true, 303);
@@ -34,7 +34,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $error = $e->getMessage();
         } catch (Throwable $e) {
             error_log('canvass roster create failed: ' . $e->getMessage());
-            $error = '名簿を作れませんでした。もう一度試してください。';
+            $error = '名簿を作成できませんでした。もう一度お試しください。';
         }
     }
 }
@@ -67,16 +67,16 @@ $csrf = canvass_csrf_token();
     <h1>署名マップ</h1>
     <?php if ($error !== ''): ?><p class="error"><?php echo $h($error); ?></p><?php endif; ?>
     <section>
-        <h2>名簿を選ぶ</h2>
+        <h2>名簿の一覧</h2>
         <?php if ($rosters === []): ?>
-            <p>使える名簿はまだありません。<?php echo $manageable !== [] ? '下で名簿を作ってください。' : ($myGroups === []
-                ? '名簿を使うには、名簿のグループの管理者から招待リンクをもらって開くか、自分で<a href="/groups/">グループを作って</a>ください（作った人が管理者になり、名簿を作れます）。'
-                : '名簿はグループの管理者が作ります。'); ?></p>
+            <p>利用できる名簿はまだありません。<?php echo $manageable !== [] ? '下のフォームから名簿を作成してください。' : ($myGroups === []
+                ? '名簿を利用するには、グループの管理者から招待リンクを受け取るか、ご自身で<a href="/groups/">グループを作成</a>してください（作成した人が管理者になり、名簿を作成できます）。'
+                : '名簿はグループの管理者が作成します。'); ?></p>
         <?php else: ?>
             <ul class="people">
                 <?php foreach ($rosters as $r): ?>
                     <li><a href="/canvass/?p=<?php echo $h($r['slug']); ?>"><?php echo $h($r['title']); ?></a>
-                        <small><?php echo $h($r['group_name']); ?><?php echo $r['group_status'] === 'closed' ? '（閉じています）' : ''; ?></small>
+                        <small><?php echo $h($r['group_name']); ?><?php echo $r['group_status'] === 'closed' ? '（閉鎖中）' : ''; ?></small>
                         <?php if ($r['can_manage']): ?><a href="/canvass/admin.php?p=<?php echo $h($r['slug']); ?>">名簿の管理</a><?php endif; ?></li>
                 <?php endforeach; ?>
             </ul>
@@ -84,24 +84,24 @@ $csrf = canvass_csrf_token();
     </section>
     <?php if ($manageable !== []): ?>
         <section>
-            <h2>名簿を作る</h2>
-            <p>作ったら、「名簿の管理」で Excel を取り込みます。名簿はグループに入っている人全員が使えます。
+            <h2>名簿の作成</h2>
+            <p>作成後、「名簿の管理」で Excel を取り込みます。名簿はグループの参加者全員が利用できます。
                 名簿は 1 グループ <?php echo CANVASS_ROSTER_LIMIT; ?> つまで<?php echo $isAdmin ? '（サイト管理者は上限なし）' : ''; ?>、1 つの名簿に <?php echo number_format(CANVASS_PEOPLE_MAX); ?> 人までです。</p>
             <form method="post" class="settings">
                 <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
                 <?php if (count($manageable) === 1): ?>
                     <input type="hidden" name="group" value="<?php echo $h($manageable[0]['slug']); ?>">
-                    <p>グループ: <?php echo $h($manageable[0]['name']); ?>（いまの名簿 <?php echo (int)$manageable[0]['roster_count']; ?> つ）</p>
+                    <p>グループ: <?php echo $h($manageable[0]['name']); ?>（現在の名簿 <?php echo (int)$manageable[0]['roster_count']; ?> つ）</p>
                 <?php else: ?>
                     <label>グループ <select name="group" required>
-                        <?php foreach ($manageable as $g): ?><option value="<?php echo $h($g['slug']); ?>"><?php echo $h($g['name']); ?>（いまの名簿 <?php echo (int)$g['roster_count']; ?> つ）</option><?php endforeach; ?>
+                        <?php foreach ($manageable as $g): ?><option value="<?php echo $h($g['slug']); ?>"><?php echo $h($g['name']); ?>（現在の名簿 <?php echo (int)$g['roster_count']; ?> つ）</option><?php endforeach; ?>
                     </select></label>
                 <?php endif; ?>
                 <label>名簿の名前（例: 川崎市 直接請求の署名の訪問） <input name="title" maxlength="<?php echo CANVASS_TITLE_MAX; ?>" required></label>
-                <label>住所の前に付ける市区町村（名簿の住所に市区町村が無いとき。例: 神奈川県川崎市） <input name="prefix" maxlength="30"></label>
-                <p class="note">名簿に載せてよいのは、手に入れることと、訪問などの目的で使うことが法令で許されている名簿だけです。名簿はグループの目的のためだけに使い、ほかへ渡さないでください。</p>
-                <label class="check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo $h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>を読んで、同意します</span></label>
-                <button type="submit">名簿を作る</button>
+                <label>住所の前に付ける市区町村（名簿の住所に市区町村がない場合。例: 神奈川県川崎市） <input name="prefix" maxlength="30"></label>
+                <p class="note">利用できるのは、入手と訪問などの目的での利用が法令で認められている名簿に限ります。名簿はグループの目的のためだけに利用し、第三者に提供しないでください。</p>
+                <label class="check"><input type="checkbox" name="agree" value="1" required> <span><a href="<?php echo $h(GROUPS_TERMS_URL); ?>" target="_blank" rel="noopener">利用規約の「グループと名簿」</a>に同意します</span></label>
+                <button type="submit">名簿を作成</button>
             </form>
         </section>
     <?php endif; ?>
