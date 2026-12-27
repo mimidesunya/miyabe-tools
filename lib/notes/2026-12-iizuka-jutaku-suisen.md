@@ -19,7 +19,7 @@ summary: 福岡県飯塚市の同和対策事業で建設された市営住宅�
 | 2002年3月 | 国の同和対策の特別な事業が終了 |
 | 2018年9月 | 市が議会で、この住宅は20団地329戸、すぐに入居できる空き家は92戸と答弁。入居の手順（下の「市の説明」）を説明し、副市長は「早速、団体と協議してまいります」と述べる |
 | 2019年3月 | 市が、一般公募について「関係団体と協議を行いたい」と答弁 |
-| 2020年9月 | 市が、20団地329戸のうち入居は203戸、空き家は102戸、前年度に新しく入居した世帯は3件と答弁。一般公募は「引き続き関係団体と協議」 |
+| 2020年9月 | 市が、20団地329戸のうち入居は203戸、入居できる空き家は102戸、前年度に新しく入居した世帯は3件と答弁（残る24戸の説明はなし）。一般公募は「引き続き関係団体と協議」 |
 | 2023年12月 | 副市長が、入居について「部落解放同盟の協力を得ているというのが現状」と答弁 |
 | 2024年12月 | 住宅課長が、「部落解放同盟の了承がなければ公募ができない住宅はまだ残っています」と答弁。改める期限を示すのは「現時点では難しい」 |
 | 2026年2月 | 市が、この住宅について団体に文書を渡す（2026年8月の答弁による） |
@@ -67,7 +67,7 @@ summary: 福岡県飯塚市の同和対策事業で建設された市営住宅�
 
 - [決算特別委員会（2018年9月21日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3Aa3d9afd71cf2087e87ca8e3509437bc957543f89&doc_type=minutes) — 20団地329戸、入居の手順、「早速、団体と協議」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/10192.pdf)、11〜13頁）
 - [予算特別委員会（2019年3月14日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3A4474009cbe42c9f0819854db1a6c9037e8afd841&doc_type=minutes) — 一般公募は「関係団体と協議」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/7130.pdf)、8頁）
-- [決算特別委員会（2020年9月18日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3Acf54443848d668c87339c33abce7330827de0214&doc_type=minutes) — 入居203戸・空き家102戸、「引き続き関係団体と協議」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/8936.pdf)、33〜34頁）
+- [決算特別委員会（2020年9月18日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3Acf54443848d668c87339c33abce7330827de0214&doc_type=minutes) — 入居203戸・入居できる空き家102戸、「引き続き関係団体と協議」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/8936.pdf)、33〜34頁）
 - [本会議・一般質問（2023年12月6日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3A081ff97390e1c8fda89133f1564a21a9fbfd3b72&doc_type=minutes) — 優先入居の根拠、「部落解放同盟の協力を得ているというのが現状」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/9621.pdf)、28〜29頁）
 - [本会議・議案質疑（2024年12月9日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3A7bc5da035e12942ca94facefaf9edc0f5beb1036&doc_type=minutes) — 「了承がなければ公募ができない住宅はまだ残っています」（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/8181.pdf)、45〜46頁）
 - [予算特別委員会（2026年3月18日）](/search/detail/?id=minutes%3A40205-iizuka-shi%3A320b69cea32c5bb3aab079015df9c06bd9472b26&doc_type=minutes) — 19団地309戸、団体と協議中（[原典](https://www.city.iizuka.lg.jp/uploaded/attachment/17547.pdf)、34頁）
