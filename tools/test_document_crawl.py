@@ -155,6 +155,20 @@ class PageLinksTest(unittest.TestCase):
         self.assertEqual(links[0].heading, "評価結果")
         self.assertEqual(links[1].url, "https://other.example.jp/a.pdf")
 
+    def test_broken_href_does_not_drop_the_other_links(self) -> None:
+        """URL として読めない href（剣淵町の実物の形）があっても、ほかのリンクは返す。"""
+        html = (
+            '<a href="/a.pdf">決算書</a>'
+            '<a href="//令和２年度財政健全化指標（PDF：28KByte）">健全化指標</a>'
+            '<a href="http://[broken/b.pdf">壊れた宛先</a>'
+            '<a href="/c.pdf">予算書</a>'
+        )
+        links = dc.page_links("https://www.example.lg.jp/zaisei/", html)
+        self.assertEqual(
+            [link.url for link in links],
+            ["https://www.example.lg.jp/a.pdf", "https://www.example.lg.jp/c.pdf"],
+        )
+
     def test_without_base_the_page_url_is_used(self) -> None:
         links = dc.page_links("https://x.example.jp/a/b/page.html", '<a href="c.pdf">c</a>')
         self.assertEqual(links[0].url, "https://x.example.jp/a/b/c.pdf")

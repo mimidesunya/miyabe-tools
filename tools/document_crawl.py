@@ -161,8 +161,14 @@ def page_links(base_url: str, html: str) -> list[Link]:
         href = href.strip()
         if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
             continue
-        target = urljoin(base_url, href.replace("&amp;", "&")).split("#", 1)[0]
-        if urlsplit(target).scheme not in ("http", "https"):
+        try:
+            target = urljoin(base_url, href.replace("&amp;", "&")).split("#", 1)[0]
+            scheme = urlsplit(target).scheme
+        except ValueError:
+            # href に URL でない文字が入っている（剣淵町の //令和２年度…（PDF：28KByte））。
+            # この 1 本だけを飛ばす。例外のままだと、頁ごと、団体ごと取得が止まる。
+            continue
+        if scheme not in ("http", "https"):
             continue
         label = clean_label(text)
         key = f"{target}\t{label}"
