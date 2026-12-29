@@ -189,3 +189,16 @@ def test_collect_items_treats_procedure_dir_as_case_root(tmp_path: Path) -> None
         assert [item["name"] for item in bp.collect_items(case)[0]] == ["2025-01-10_開示文書_本体"]
     assert results[0] == results[1]
     assert len(results[0]) == 4
+
+
+def test_split_pages_accepts_marker_variants() -> None:
+    """区切りの空白が 2 つでも、紙の頁の番号や「続き」の印が付いていても、頁の文字がずれない。"""
+    markdown = (
+        "### -- Begin Page 1 --\n\n一頁\n\n### -- End (Printed Page 1) --\n\n"
+        "### -- Begin Page 2  --\n\n二頁\n\n### -- End  --\n\n"
+        "### -- Begin Page 3 (Continuation) --\n\n三頁\n\n### -- End (Printed Page 3) (Continuation) --\n\n"
+        "### -- Begin Page 4 -- (Continuation)\n\n四頁### -- End  (Continuation) --\n\n"
+        "### -- Begin Page 5 --\n\n五頁\n\n--- End  ---\n\n"
+        "### -- Begin Page 6 --\n\n六頁 -- End of file\n\n### -- End (Printed Page 6) -- (Continuation)\n"
+    )
+    assert bp.split_pages(markdown, 6) == ["一頁", "二頁", "三頁", "四頁", "五頁", "六頁 -- End of file"]

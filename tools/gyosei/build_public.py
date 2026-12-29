@@ -103,8 +103,10 @@ PUBLIC_CASE_FIELDS = (
     "requested_on", "title", "request_text", "decisions", "status", "source", "publish_procedural",
 )
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_([^_]+)(?:_(.*))?$")
-PAGE_RE = re.compile(r"^### -- Begin Page (\d+) --\s*$", re.M)
-END_RE = re.compile(r"^### -- End --\s*$", re.M)
+# mimi-ocr の文字起こしの頁の区切り。空白が 2 つの物や、「Begin Page 5 (Continuation) --」「End (Printed Page 1) --」のように
+# 印の付く物があるので、始まりは行の頭だけで見分ける。終わりの行は「--- End ---」の形や、本文の行の末尾に続いた物もある。
+PAGE_RE = re.compile(r"^### -- Begin Page (\d+)\b[^\n]*$", re.M)
+END_RE = re.compile(r"(?:#+ )?-{2,3} End\b[^\n]*-[ \t]*(?:\([^)\n]*\))?[ \t]*$", re.M)
 
 # 確かめが要る文書の目印。
 OWNER_NAMES = ("宮部", "示現舎")  # 自分の名前は出てよい。そばに住所らしい行があれば止める
