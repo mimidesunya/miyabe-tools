@@ -15,7 +15,7 @@ function api_guide_h(?string $value): string
     <title>AIから使う方法｜自治体マップ</title>
     <?php echo site_render_page_meta(
         'AIから使う方法｜自治体マップ',
-        '自治体マップをClaudeやChatGPTなどのAIから利用する方法を、契約プランや管理者設定による違いも含めて説明します。自治体マップへの登録やAPIキーは不要です。',
+        '自治体マップをChatGPTやClaudeなどのAIから利用する方法を、契約プランや管理者設定による違いも含めて説明します。自治体マップへの登録やAPIキーは不要です。',
         '/api-guide/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -43,23 +43,10 @@ function api_guide_h(?string $value): string
             <p>
                 MCPは、AIが外部のサービスを利用するための共通規格です。
                 接続すると、AIが会議録、条例・規則、事務事業評価などを検索し、文書の本文を読めるようになります。
-                対応状況や接続方法はAIによって異なります。
             </p>
-        </section>
-
-        <section class="docs-section">
-            <p class="kicker">おすすめ</p>
-            <h2>Claudeに接続する</h2>
-            <ol class="docs-steps">
-                <li>Claudeの<strong>「カスタマイズ」</strong>→<strong>「コネクタ」</strong>を開きます（<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">直接開く</a>）。</li>
-                <li><strong>「＋」</strong>→<strong>「カスタムコネクタを追加」</strong>へ進みます。</li>
-                <li>名前を「自治体マップ」、アドレスを <code>https://tools.miya.be/mcp</code> にして追加します。</li>
-                <li>新しい会話で<strong>「＋」</strong>→<strong>「コネクタ」</strong>を開き、「自治体マップ」を有効にします。</li>
-            </ol>
             <p>
-                認証は不要です（OAuthの入力欄は空のままにします）。無料版はカスタムコネクタを1つまで追加できます。
-                Team・Enterpriseでは、組織のオーナーが追加した後に、各メンバーが接続します。
-                <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noopener">Claude公式の説明</a>
+                ChatGPT、Claude、Grokなどから利用できます。普段お使いのAIを選んでください。
+                接続方法と検索できる資料の範囲は、AIによって異なります。
             </p>
         </section>
 
@@ -106,6 +93,21 @@ function api_guide_h(?string $value): string
                 <a href="https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta" target="_blank" rel="noopener">ChatGPTのMCPに関する公式説明</a>
                 ／
                 <a href="https://help.openai.com/en/articles/9442513" target="_blank" rel="noopener">GPTの提供終了に関する公式説明</a>
+            </p>
+        </section>
+
+        <section class="docs-section">
+            <h2>Claudeに接続する</h2>
+            <ol class="docs-steps">
+                <li>Claudeの<strong>「カスタマイズ」</strong>→<strong>「コネクタ」</strong>を開きます（<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">直接開く</a>）。</li>
+                <li><strong>「＋」</strong>→<strong>「カスタムコネクタを追加」</strong>へ進みます。</li>
+                <li>名前を「自治体マップ」、アドレスを <code>https://tools.miya.be/mcp</code> にして追加します。</li>
+                <li>新しい会話で<strong>「＋」</strong>→<strong>「コネクタ」</strong>を開き、「自治体マップ」を有効にします。</li>
+            </ol>
+            <p>
+                認証は不要です（OAuthの入力欄は空のままにします）。無料版はカスタムコネクタを1つまで追加できます。
+                Team・Enterpriseでは、組織のオーナーが追加した後に、各メンバーが接続します。
+                <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noopener">Claude公式の説明</a>
             </p>
         </section>
 
