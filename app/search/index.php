@@ -361,6 +361,12 @@ $boot = [
 
             <div id="results" class="results"></div>
             <div id="pager" class="pager"></div>
+
+            <section class="search-ai" aria-labelledby="search-ai-title">
+                <h2 id="search-ai-title">AIに質問して調べる</h2>
+                <p>お使いのAIを接続すると、質問に合わせてAIが本サイトの文書を検索し、内容をまとめて回答します。手順は<a href="/api-guide/">AIから使う方法</a>をご覧ください。</p>
+                <?php echo site_render_ai_choices(); ?>
+            </section>
         </section>
     </div>
 </main>

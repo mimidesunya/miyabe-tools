@@ -899,6 +899,87 @@ mark {
     word-break: normal;
 }
 
+/* AI ごとの入口（トップと「AIで調べる」。組み立ては site_render_ai_choices）。どの AI も同じ大きさで並べる */
+.ai-choices {
+    display: grid;
+    gap: 8px;
+    padding: 0 !important;
+    list-style: none;
+}
+
+.ai-choice {
+    display: grid;
+    gap: 0 12px;
+    align-content: center;
+    min-height: 56px;
+    padding: 8px 14px;
+    border: 2px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.5;
+    text-decoration: none;
+}
+
+.ai-choice:hover {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--ink);
+}
+
+.ai-choice strong {
+    color: var(--accent);
+}
+
+.ai-choice span {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
+@media (min-width: 600px) {
+    .ai-choice {
+        grid-template-columns: 5.5em minmax(0, 1fr);
+        align-items: baseline;
+    }
+}
+
+/* ページ内の行き先 */
+.docs-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+}
+
+.docs-jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+}
+
+.docs-examples {
+    padding: 0 !important;
+    gap: 0 !important;
+    list-style: none;
+}
+
+.docs-examples li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+/* 接続先のアドレスとコピーのボタン */
+.copy-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.copy-line pre {
+    display: flex;
+    align-items: center;
+}
+
 .docs-choice-grid {
     display: grid;
     gap: 12px;
@@ -937,6 +1018,16 @@ mark {
     align-items: center;
     font-weight: 700;
     cursor: pointer;
+}
+
+/* flex にすると開閉の目印が消えるので、検索のコツと同じ印を付ける */
+.docs-details > summary::before {
+    content: "＋";
+    margin-right: 6px;
+}
+
+.docs-details[open] > summary::before {
+    content: "－";
 }
 
 .docs-details-body {
@@ -1270,17 +1361,41 @@ mark {
     max-width: 46em;
 }
 
+/* 行き先は種類ごとに分ける。スマホは 2 列、PC は 1 段に並べる */
 .site-footer-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+}
+
+.site-footer-links p {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.site-footer-links ul {
+    padding: 0;
+    list-style: none;
 }
 
 .site-footer-links a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     min-height: 40px;
     color: var(--ink);
+}
+
+@media (min-width: 860px) {
+    .site-footer-links {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 24px;
+    }
+
+    .site-footer-links a {
+        min-height: 34px;
+    }
 }
 
 /* ---- 広告（assets/js/site-ads.js） ---- */

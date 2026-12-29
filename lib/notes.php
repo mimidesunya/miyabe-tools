@@ -84,10 +84,11 @@ function notes_parse(string $text): array
 
 /**
  * 1 本を読む。無い・名前がおかしい・下書きで出さないときは null。
+ * $withDrafts を false にすると、管理者かどうかを調べずに（セッションを開かずに）下書きを除く。
  *
  * @return array{slug: string, title: string, date: string, updated: string, place: string, municipality: string, summary: string, draft: bool, body: string}|null
  */
-function notes_load(string $slug): ?array
+function notes_load(string $slug, bool $withDrafts = true): ?array
 {
     if (preg_match(NOTES_SLUG_PATTERN, $slug) !== 1) {
         return null;
@@ -109,7 +110,7 @@ function notes_load(string $slug): ?array
         'draft' => in_array(strtolower((string)($meta['draft'] ?? '')), ['true', 'yes', '1'], true),
         'body' => $parsed['body'],
     ];
-    if ($note['draft'] && !notes_show_drafts()) {
+    if ($note['draft'] && (!$withDrafts || !notes_show_drafts())) {
         return null;
     }
     return $note;
@@ -120,11 +121,11 @@ function notes_load(string $slug): ?array
  *
  * @return list<array{slug: string, title: string, date: string, updated: string, place: string, municipality: string, summary: string, draft: bool, body: string}>
  */
-function notes_all(): array
+function notes_all(bool $withDrafts = true): array
 {
     $notes = [];
     foreach (glob(notes_dir() . DIRECTORY_SEPARATOR . '*.md') ?: [] as $file) {
-        $note = notes_load(basename($file, '.md'));
+        $note = notes_load(basename($file, '.md'), $withDrafts);
         if ($note !== null) {
             $notes[] = $note;
         }

@@ -28,20 +28,20 @@ function municipalities_asset_url(string $relativePath): string
 }
 
 /** 取得元のセル 1 つ分。URL が無い理由も短く見せる。 */
-function municipalities_source_cell(array $entry): string
+function municipalities_source_cell(array $entry, string $label): string
 {
     $url = trim((string)($entry['url'] ?? ''));
     $status = trim((string)($entry['crawl_status'] ?? ''));
     $reason = trim((string)($entry['exclusion_reason'] ?? ''));
     if ($url === '') {
-        $label = match ($reason) {
+        $none = match ($reason) {
             'not_published' => '公開なし',
             'video_only' => '映像のみ',
             'login_required' => '要ログイン',
             'source_url_unresolved', '' => '未特定',
             default => '未特定',
         };
-        return '<span class="source-none">' . municipalities_h($label) . '</span>';
+        return '<span class="source-none">' . municipalities_h($none) . '</span>';
     }
 
     $host = (string)(parse_url($url, PHP_URL_HOST) ?: '');
@@ -51,9 +51,20 @@ function municipalities_source_cell(array $entry): string
     } elseif ($status === 'excluded') {
         $note = '<span class="source-note">収集対象外</span>';
     }
-    return '<a class="source-link" href="' . municipalities_h($url) . '" rel="noopener nofollow"'
-        . ' target="_blank" title="' . municipalities_h($url) . '">'
-        . municipalities_h($host !== '' ? $host : $url) . '</a>' . $note;
+    // スマホではアドレスの代わりに資料の名前（data-label）を出す（municipalities.css）
+    return '<a class="source-link" data-label="' . municipalities_h($label) . '" href="' . municipalities_h($url) . '" rel="noopener nofollow"'
+        . ' target="_blank" title="' . municipalities_h($url) . '"><span>'
+        . municipalities_h($host !== '' ? $host : $url) . '</span></a>' . $note;
+}
+
+/** 自治体名。会議録か例規集の公開先が分かっている自治体は、当サイトの検索（その自治体の文書の一覧）へのリンクにする。 */
+function municipalities_name_cell(string $code, string $name, bool $hasMinutes, bool $hasReiki): string
+{
+    if (!$hasMinutes && !$hasReiki) {
+        return municipalities_h($name);
+    }
+    $href = '/search/?slug=' . rawurlencode($code) . ($hasMinutes ? '' : '&doc_type=reiki');
+    return '<a href="' . municipalities_h($href) . '">' . municipalities_h($name) . '</a>';
 }
 
 /** 事務事業評価をこちらで取り込んだ分。検索に載った本数と、事業ごとの欄に分けた件数。 */
@@ -135,10 +146,9 @@ $generatedAt = app_now_tokyo('Y-m-d');
         <section class="page-head">
             <h1>自治体一覧</h1>
             <p>
-                各自治体の会議録・例規集・事務事業評価の<strong>公開先</strong>の一覧です。
-                リンク先は各自治体のサイトです。
-                当サイトの掲載内容を確認する際は、原典をご覧ください。
-                キーワードで探す場合は<a href="/search/">検索</a>、収集の進捗は<a href="/status/">収集状況</a>をご利用ください。
+                自治体名を選択すると、その自治体の文書を当サイトで検索できます。
+                会議録・例規集・事務事業評価の欄は、各自治体の<strong>公開先</strong>へのリンクです。
+                収集の進捗は<a href="/status/">収集状況</a>をご覧ください。
             </p>
             <div class="page-meta">
                 <span>自治体 <?php echo number_format($counts['total']); ?></span>
@@ -149,7 +159,25 @@ $generatedAt = app_now_tokyo('Y-m-d');
             </div>
         </section>
 
-        <nav class="region-index" aria-label="地方別">
+        <?php // JavaScript が使えないときは表示しない（一覧と地方別のリンクはそのまま使える） ?>
+        <form class="list-filter" role="search" aria-label="自治体の絞り込み" data-list-filter hidden>
+            <label class="field" for="municipality-name">
+                <span>自治体名で絞り込む</span>
+                <input id="municipality-name" type="search" autocomplete="off" enterkeyhint="search" placeholder="例：川崎市" data-list-filter-name>
+            </label>
+            <label class="field" for="municipality-pref">
+                <span>都道府県</span>
+                <select id="municipality-pref" data-list-filter-pref>
+                    <option value="">全国</option>
+                    <?php foreach ($prefectureNames as $prefCode => $prefName): ?>
+                    <option value="<?php echo municipalities_h(str_pad((string)$prefCode, 2, '0', STR_PAD_LEFT)); ?>"><?php echo municipalities_h($prefName); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <p class="list-filter-status" aria-live="polite" data-list-filter-status></p>
+        </form>
+
+        <nav class="region-index" aria-label="地方別" data-list-regions>
             <span class="region-index-label">地方別</span>
             <?php foreach ($regionNames as $regionKey => $regionLabel): ?>
                 <?php if (!isset($tree[$regionKey])) { continue; } ?>
@@ -157,13 +185,16 @@ $generatedAt = app_now_tokyo('Y-m-d');
             <?php endforeach; ?>
         </nav>
 
-        <p class="list-note">
+        <details class="list-note">
+            <summary>一覧の表記について</summary>
+            <p>
             「未特定」は、当サイトの調査で公開先を確認できていないことを示します。
             公開されている可能性もあります。事務事業評価の「要確認」は、
             掲載ページは見つかったものの、内容を確認していないものです。
             事務事業評価の「検索 N本」は検索可能な文書の数、「事業 N件」は事業ごとにデータ化した件数です。
             最新の収集状況は<a href="/status/">収集状況</a>をご覧ください。
-        </p>
+            </p>
+        </details>
 
         <main id="main">
         <?php foreach ($regionNames as $regionKey => $regionLabel): ?>
@@ -173,7 +204,7 @@ $generatedAt = app_now_tokyo('Y-m-d');
                 <?php foreach ($tree[$regionKey] as $prefKey => $codesInPref): ?>
                     <?php // 「13」のような数字だけのキーは int になる。2 桁へ戻す。
                         $prefCode = str_pad((string)$prefKey, 2, '0', STR_PAD_LEFT); ?>
-                    <section class="prefecture" id="pref-<?php echo municipalities_h($prefCode); ?>">
+                    <section class="prefecture" id="pref-<?php echo municipalities_h($prefCode); ?>" data-pref="<?php echo municipalities_h($prefCode); ?>" data-pref-name="<?php echo municipalities_h($prefectureNames[$prefCode]); ?>">
                         <h3 class="prefecture-heading">
                             <?php echo municipalities_h($prefectureNames[$prefCode]); ?>
                             <span class="prefecture-count"><?php echo count($codesInPref); ?>件</span>
@@ -194,12 +225,17 @@ $generatedAt = app_now_tokyo('Y-m-d');
                             </thead>
                             <tbody>
                             <?php foreach ($codesInPref as $code): ?>
+                                <?php
+                                    $name = (string)($master[$code]['name'] ?? '');
+                                    $hasMinutes = trim((string)($sources['gijiroku'][$code]['url'] ?? '')) !== '';
+                                    $hasReiki = trim((string)($sources['reiki'][$code]['url'] ?? '')) !== '';
+                                ?>
                                 <tr>
                                     <td class="col-code"><?php echo municipalities_h($code); ?></td>
-                                    <th scope="row" class="col-name"><?php echo municipalities_h((string)($master[$code]['name'] ?? '')); ?></th>
-                                    <td><?php echo municipalities_source_cell($sources['gijiroku'][$code] ?? []); ?></td>
-                                    <td><?php echo municipalities_source_cell($sources['reiki'][$code] ?? []); ?></td>
-                                    <td><?php echo municipalities_source_cell($sources['hyoka'][$code] ?? []); ?><?php echo municipalities_hyoka_note($hyokaByCode[$code] ?? null); ?></td>
+                                    <th scope="row" class="col-name"><?php echo municipalities_name_cell($code, $name, $hasMinutes, $hasReiki); ?></th>
+                                    <td data-label="会議録"><?php echo municipalities_source_cell($sources['gijiroku'][$code] ?? [], '会議録'); ?></td>
+                                    <td data-label="例規集"><?php echo municipalities_source_cell($sources['reiki'][$code] ?? [], '例規集'); ?></td>
+                                    <td data-label="事務事業評価"><?php echo municipalities_source_cell($sources['hyoka'][$code] ?? [], '事務事業評価'); ?><?php echo municipalities_hyoka_note($hyokaByCode[$code] ?? null); ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             </tbody>
@@ -214,5 +250,6 @@ $generatedAt = app_now_tokyo('Y-m-d');
     </div>
 
 <?php echo site_render_footer(); ?>
+<script src="<?php echo municipalities_h(municipalities_asset_url('js/municipalities.js')); ?>" defer></script>
 </body>
 </html>

@@ -40,6 +40,8 @@
         reiki: { label: '例規集', shortLabel: '例', color: '#1a6e45' },
     };
     const detailedMarkerMinZoom = 7;
+    // 都道府県を選ばずに、地図の下へそのまま並べる自治体の数の上限
+    const LIST_LIMIT = 60;
 
     const prefectures = [
         ['01', '北海道', '北海道', 43.06417, 141.34694],
@@ -620,7 +622,7 @@
         return `<dl class="cov-gap">${rows.map(([label, count, hint]) => `
             <div title="${escapeHtml(hint)}">
                 <dt>${escapeHtml(label)}</dt>
-                <dd>${escapeHtml(String(count))}</dd>
+                <dd>${escapeHtml(count.toLocaleString('ja-JP'))}</dd>
             </div>`).join('')}</dl>`;
     }
 
@@ -644,14 +646,14 @@
             return;
         }
         const master = feats[0].master;
-        const head = `<div class="cov-total"><span>全国の自治体</span><strong>${escapeHtml(String(master))}</strong></div>`;
+        const head = `<div class="cov-total"><span>全国の自治体</span><strong>${escapeHtml(master.toLocaleString('ja-JP'))}</strong></div>`;
         const body = feats.map((f) => `
             <section class="cov-feat" data-doc="${f.key === 'reiki' ? 'reiki' : 'minutes'}">
                 <h3>${escapeHtml(f.label)}</h3>
                 <ol class="cov-flow">
-                    <li><span>公開場所を特定</span><b>${escapeHtml(String(f.resolved))}</b></li>
-                    <li><span>収集対象</span><b>${escapeHtml(String(f.target))}</b></li>
-                    <li class="is-goal"><span>検索可能</span><b>${escapeHtml(String(f.searchable))}</b></li>
+                    <li><span>公開場所を特定</span><b>${escapeHtml(f.resolved.toLocaleString('ja-JP'))}</b></li>
+                    <li><span>収集対象</span><b>${escapeHtml(f.target.toLocaleString('ja-JP'))}</b></li>
+                    <li class="is-goal"><span>検索可能</span><b>${escapeHtml(f.searchable.toLocaleString('ja-JP'))}</b></li>
                 </ol>
                 ${renderCoverageGap(f)}
             </section>`).join('');
@@ -786,7 +788,21 @@
         }
 
         const groups = groupByPrefecture(cards);
-        const sections = Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([code, prefCards]) => {
+        const entries = Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
+        // 全国の 1,600 件を並べると、スマホでは 10 万 px を超え、この下にたどり着けない。先に都道府県を選んでもらう。
+        if (state.prefecture === 'all' && cards.length > LIST_LIMIT) {
+            resultList.innerHTML = `
+                <p class="note">都道府県を選択すると、自治体の一覧が表示されます。</p>
+                <div class="pref-choices">
+                    ${entries.map(([code, prefCards]) => `<button type="button" data-pref-choice="${escapeHtml(code)}">${escapeHtml(prefectureByCode.get(code)?.name || prefCards[0]?.prefecture_label || 'その他')}<span>${prefCards.length.toLocaleString('ja-JP')}</span></button>`).join('')}
+                </div>
+            `.trim();
+            return;
+        }
+        const back = state.prefecture === 'all'
+            ? ''
+            : '<button type="button" class="button-quiet pref-back" data-pref-choice="all">都道府県の一覧に戻る</button>';
+        const sections = entries.map(([code, prefCards]) => {
             const prefecture = prefectureByCode.get(code);
             return `
                 <section class="pref-result">
@@ -797,7 +813,7 @@
                 </section>
             `.trim();
         });
-        resultList.innerHTML = sections.join('');
+        resultList.innerHTML = back + sections.join('');
         updateListSelection();
     }
 
@@ -1208,7 +1224,7 @@
                 return `<li>
                     <a href="${escapeHtml(href)}">
                         <span class="state-row-label">${escapeHtml(String(row?.label || row?.state || ''))}</span>
-                        <span class="state-row-count">${escapeHtml(String(count))}</span>
+                        <span class="state-row-count">${escapeHtml(count.toLocaleString('ja-JP'))}</span>
                     </a>
                     <span class="state-row-share" aria-hidden="true"><i style="width:${share}%"></i></span>
                     ${description ? `<p class="state-row-note">${escapeHtml(description)}</p>` : ''}
@@ -1216,7 +1232,7 @@
             }).join('');
             const heading = String(group?.label || '');
             return `<section class="state-group">
-                <h3>${escapeHtml(heading)}<span>${escapeHtml(String(total))}</span></h3>
+                <h3>${escapeHtml(heading)}<span>${escapeHtml(total.toLocaleString('ja-JP'))}</span></h3>
                 <ol class="state-list">${rows}</ol>
             </section>`;
         }).join('');
@@ -1313,6 +1329,18 @@
 
     if (resultList) {
         resultList.addEventListener('click', (event) => {
+            const choice = event.target.closest?.('[data-pref-choice]');
+            if (choice) {
+                state.prefecture = normalizePrefecture(choice.getAttribute('data-pref-choice'));
+                syncControls();
+                ensureSelection();
+                renderAll();
+                // 押した所の中身が入れ替わるので、一覧の頭を見える所に戻す
+                const title = document.getElementById('index-title');
+                title?.scrollIntoView({ block: 'start' });
+                title?.focus({ preventScroll: true });
+                return;
+            }
             const row = event.target.closest?.('[data-slug]');
             if (!row) return;
             selectCard(row.getAttribute('data-slug'), { pan: false, openPopup: false });

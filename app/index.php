@@ -7,6 +7,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATO
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'hyoka_display.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'gyosei_submit.php';
 require_once dirname(__DIR__) . '/lib/gikai_live_public.php';
+require_once dirname(__DIR__) . '/lib/notes.php';
 
 function home_h(?string $value): string
 {
@@ -23,6 +24,9 @@ foreach (miyabe_hyoka_display_status_by_slug() as $slug => $row) {
         $homeHyokaSlugs[] = (string)$slug;
     }
 }
+
+// 新しい調査メモ。下書きは除く（トップではログイン中かを調べない）。
+$homeNotes = array_slice(notes_all(false), 0, 3);
 
 // 行政文書のポスト（ファイルを入れるだけで送れる）。置き場に書けなければ出さない。
 $homePostToken = gyosei_post_token();
@@ -77,6 +81,7 @@ $homeExamples = [
 
 <main id="main" class="page home">
     <div class="home-top">
+    <div class="home-main">
     <section class="search-panel" aria-labelledby="home-title">
         <h1 id="home-title">全国の自治体の文書を検索</h1>
         <p class="lead">
@@ -138,6 +143,19 @@ $homeExamples = [
         <p class="search-coverage" data-home-coverage-line>検索できる自治体の数を読み込んでいます。</p>
     </section>
 
+    <?php // 横断検索と並ぶ、このサイトのもう一つの使い方なので、検索のすぐ下に置く。 ?>
+    <section class="home-ai" aria-labelledby="home-ai-title">
+        <div class="section-head">
+            <h2 id="home-ai-title">AIに質問して調べる</h2>
+        </div>
+        <p class="lead">
+            お使いのAIを接続すると、「川崎市議会での給食費の無償化に関する議論を調べて」のように質問するだけで、AIが本サイトの文書を検索して回答します。
+        </p>
+        <?php echo site_render_ai_choices(); ?>
+        <p class="note">本サイトへの登録は不要です。接続の手順や質問の例は、<a href="/api-guide/">AIから使う方法</a>をご覧ください。</p>
+    </section>
+    </div>
+
     <div class="home-side">
     <section class="town-picker" aria-labelledby="town-title">
         <div class="section-head">
@@ -157,6 +175,27 @@ $homeExamples = [
 <?php endif; ?>
     </div>
     </div>
+
+    <?php if ($homeNotes !== []): ?>
+    <section class="section home-notes" aria-labelledby="home-notes-title">
+        <div class="section-head">
+            <h2 id="home-notes-title">調査メモ</h2>
+            <p>会議録などの公開資料を調査し、分かったことをまとめています。</p>
+        </div>
+        <ul class="home-notes-list">
+            <?php foreach ($homeNotes as $homeNote): ?>
+            <li>
+                <p class="notes-meta">
+                    <?php if ($homeNote['place'] !== ''): ?><span><?php echo home_h($homeNote['place']); ?></span><?php endif; ?>
+                    <span><?php echo home_h(notes_format_date($homeNote['date'])); ?></span>
+                </p>
+                <a href="/notes/<?php echo home_h($homeNote['slug']); ?>/"><?php echo home_h($homeNote['title']); ?></a>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <a class="button-quiet" href="/notes/">調査メモの一覧を見る</a>
+    </section>
+    <?php endif; ?>
 
     <section class="section home-kawasaki" aria-labelledby="home-kawasaki-title">
         <div class="section-head">
@@ -299,7 +338,7 @@ $homeExamples = [
         </div>
 
         <div class="municipality-results">
-            <h3 id="index-title">地図に表示中の自治体</h3>
+            <h3 id="index-title" tabindex="-1">地図に表示中の自治体</h3>
             <div class="municipality-list" data-home-grid>
                 <div class="loading-panel">自治体のデータを読み込んでいます。</div>
             </div>
@@ -309,14 +348,9 @@ $homeExamples = [
         </p>
     </section>
 
-    <section class="section more-ways" aria-label="その他の調べ方">
+    <section class="section more-ways" aria-label="その他のページ">
         <div class="more-way">
-            <h2>AIに調べてもらう</h2>
-            <p>ChatGPT ではプラグイン、Claude などではコネクタを追加すると、「〇〇市議会での空き家に関する議論を調べて」のように質問できます。</p>
-            <a class="button-quiet" href="/api-guide/">接続方法を見る</a>
-        </div>
-        <div class="more-way">
-            <h2>原典を確認する</h2>
+            <h2>公開元を確認する</h2>
             <p>すべての文書に自治体のサイトへのリンクを付けています。自治体ごとの公開元は一覧にまとめています。</p>
             <a class="button-quiet" href="/municipalities/">自治体一覧を見る</a>
         </div>
@@ -325,11 +359,12 @@ $homeExamples = [
             <p>未収集の自治体や、検索に反映されていない文書もあります。最新の収集状況を自治体ごとに公開しています。</p>
             <a class="button-quiet" href="/status/">収集状況を見る</a>
         </div>
+        <div class="more-way">
+            <h2>選挙ポスター掲示場の地図</h2>
+            <p>選挙管理委員会が公表した掲示場の一覧を、自治体別の地図に表示しています。</p>
+            <a class="button-quiet" href="/boards/">掲示場の地図を開く</a>
+        </div>
     </section>
-
-    <p class="note home-boards-note">
-        選挙ポスター掲示場の地図は、文書検索とは別のページで提供しています。<a href="/boards/">選挙ポスター掲示場を開く</a>
-    </p>
 </main>
 
 <?php echo site_render_footer(); ?>

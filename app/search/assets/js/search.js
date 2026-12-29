@@ -749,9 +749,26 @@
         }).join('');
     }
 
+    /* PDF から取り出した会議録は、紙面の行の終わりごとに改行が入っている。文の途中の改行だけを詰める。
+       文末・見出し・箇条書き・発言者（○）の前の改行は残す。短い行は見出しのことが多いので詰めない。
+       空行は、抜粋が縦に長くなるだけなので取る */
+    function joinWrappedLines(value) {
+        const lines = String(value ?? '').split('\n');
+        const plainLength = (line) => Array.from(line.replace(/\[\[\[|\]\]\]/g, '').trim()).length;
+        return lines.reduce((joined, line, index) => {
+            if (index === 0) return line;
+            const before = lines[index - 1];
+            const wrapped = plainLength(before) >= 15
+                && !/[。．！？!?：:；;」』）)】〕…]\s*(?:\]\]\])?$/.test(before)
+                && line.trim() !== ''
+                && !/^(?:\[\[\[)?(?:[\s\u3000○◯〇◎●◆◇■□△▲▽▼・※＊*（(［【〔「『<＜]|[0-9０-９]+[\s.．、)）]|第[0-9０-９一二三四五六七八九十百]+[条章節款項号])/.test(line);
+            return joined + (wrapped ? '' : '\n') + line;
+        }, '').replace(/\n(?:[ \t\u3000]*\n)+/g, '\n');
+    }
+
     /* joinLines: 事務事業評価の抜粋は表の升目ごとに改行が入り、1 字ずつの行が縦に続くので詰める */
     function renderExcerpt(value, { joinLines = false } = {}) {
-        const text = joinLines ? String(value ?? '').replace(/\s*\n\s*/g, ' ') : value;
+        const text = joinLines ? String(value ?? '').replace(/\s*\n\s*/g, ' ') : joinWrappedLines(value);
         return escapeHtml(text)
             .replace(/\[\[\[/g, '<mark>')
             .replace(/\]\]\]/g, '</mark>')

@@ -7,7 +7,7 @@
 - 1 本: `/notes/<名前>/`（nginx が `/notes/index.php?slug=<名前>` へ書き換える。手元は `dev/preview/router.php` が同じことをする）
 - 記事: `lib/notes/<名前>.md`。名前は `YYYY-MM-<自治体>-<話>`（小文字の英数字とハイフン）
 - 部品: `lib/notes.php`（読み込み・Markdown の表示）、画面 `app/notes/index.php`、試験 `php tests/notes_test.php`
-- 入口: フッターの「調査メモ」と `sitemap.xml` の `/notes/`。上の 6 つの行き先には入れていない
+- 入口: トップページの「調査メモ」（公開中の新しい 3 本。管理者がログインしていても下書きは出さない）、フッターの「調査メモ」と `sitemap.xml` の `/notes/`。上の 6 つの行き先には入れていない
 
 ## 記事の書き方
 

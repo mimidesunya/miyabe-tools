@@ -77,6 +77,7 @@ check('下書きは開けない', notes_load('2026-03-c') === null);
 check('おかしな名前は読まない', notes_load('../2026-01-a') === null && notes_load('') === null);
 check('欄を返す', (notes_load('2026-02-b')['place'] ?? '') === '某市');
 putenv('MIYABE_NOTES_SHOW_DRAFTS=1');
+check('下書きを除いた一覧（トップページ用）は、管理者でも下書きを出さない', array_column(notes_all(false), 'title') === ['新しい', '古い']);
 check('手元では下書きも出す', count(notes_all()) === 3 && notes_load('2026-03-c')['draft'] === true);
 putenv('MIYABE_NOTES_SHOW_DRAFTS');
 array_map('unlink', glob($dir . '/*.md') ?: []);

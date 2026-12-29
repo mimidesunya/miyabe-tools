@@ -1,7 +1,8 @@
 /*
  * 自治体一覧と収集状況の画面。共通の部分は site.css。
  *
- * どちらも全国 1,700 自治体ぶんの表が中心。スマホでは表だけを横に動かし、文章は折り返す。
+ * どちらも全国 1,700 自治体ぶんの表が中心。自治体一覧は、スマホでは 1 自治体ずつ縦に積み、
+ * 公開先はアドレスの代わりに資料の名前のボタンにする。ほかの表は、スマホでは表だけを横に動かす。
  * 収集状況の段（cov-*）は site.css、組み立ては assets/js/home.js。
  */
 
@@ -15,6 +16,33 @@
 }
 
 /* ---- 自治体一覧 ---- */
+
+.list-filter {
+    display: grid;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 14px;
+    border-radius: var(--radius-small);
+    background: var(--ground);
+}
+
+.list-filter-status:empty {
+    display: none;
+}
+
+.list-filter-status {
+    font-weight: 700;
+}
+
+@media (min-width: 700px) {
+    .list-filter {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .list-filter-status {
+        grid-column: 1 / -1;
+    }
+}
 
 .region-index {
     display: flex;
@@ -50,12 +78,33 @@
 
 .list-note {
     margin-top: 18px;
-    padding: 12px 14px;
+    padding: 4px 14px;
     border-left: 5px solid var(--line-strong);
     border-radius: 0 var(--radius-small) var(--radius-small) 0;
     background: var(--ground);
     color: var(--ink-soft);
     font-size: 0.9375rem;
+}
+
+.list-note summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.list-note summary::before {
+    content: "＋";
+    margin-right: 6px;
+}
+
+.list-note[open] summary::before {
+    content: "－";
+}
+
+.list-note p {
+    padding-bottom: 10px;
 }
 
 .region {
@@ -152,6 +201,84 @@
 a.source-note {
     background: var(--hyoka-tint);
     color: var(--hyoka-deep);
+}
+
+/* スマホの自治体一覧: 列が画面の外に隠れないよう、名前の下に公開先のボタンを並べる */
+@media (max-width: 699px) {
+    .municipality-table:not(.hyoka-status-table) {
+        display: block;
+        min-width: 0;
+    }
+
+    .municipality-table:not(.hyoka-status-table) :is(caption, tbody) {
+        display: block;
+    }
+
+    .municipality-table:not(.hyoka-status-table) thead {
+        display: none;
+    }
+
+    .municipality-table:not(.hyoka-status-table) tbody tr:not([hidden]) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .municipality-table:not(.hyoka-status-table) :is(td, th) {
+        padding: 0;
+        border: 0;
+    }
+
+    .municipality-table:not(.hyoka-status-table) .col-name {
+        order: -1;
+        flex: 1 1 70%;
+        min-width: 0;
+        font-size: 1.0625rem;
+        white-space: normal;
+    }
+
+    .municipality-table:not(.hyoka-status-table) .col-name a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+    }
+
+    .municipality-table:not(.hyoka-status-table) .col-code {
+        order: -1;
+        width: auto;
+        font-size: 0.8125rem;
+    }
+
+    .municipality-table .source-link[data-label] {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 2px 12px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-small);
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .municipality-table .source-link[data-label]::before {
+        content: attr(data-label);
+    }
+
+    .municipality-table .source-link[data-label] > span {
+        display: none;
+    }
+
+    .municipality-table td[data-label]:has(> .source-none:first-child) {
+        font-size: 0.8125rem;
+        color: var(--muted);
+    }
+
+    .municipality-table td[data-label]:has(> .source-none:first-child)::before {
+        content: attr(data-label) " ";
+    }
 }
 
 /* ---- 収集状況 ---- */

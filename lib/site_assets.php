@@ -251,33 +251,89 @@ function site_render_header(string $current = ''): string
         . '</header>';
 }
 
+// 2026-12-29 に公開した ChatGPT のプラグインのページ
+const SITE_CHATGPT_PLUGIN_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6a87dc6e89ac8191893ae7d252ab7678';
+const SITE_CHATGPT_PLUGIN_NAME = '日本自治体会議録例規集横断調査';
+
+/**
+ * AI ごとの入口。特定の AI だけを勧めない（doc/mcp.md）ので、同じ大きさで並べる。
+ * ChatGPT は、手順の載っている /api-guide/ の中ではページ内へ、それ以外ではプラグインのページへ直接つなぐ。
+ */
+function site_render_ai_choices(bool $insideGuide = false): string
+{
+    $chatgpt = $insideGuide
+        ? 'href="#chatgpt"'
+        : 'href="' . SITE_CHATGPT_PLUGIN_URL . '" target="_blank" rel="noopener"';
+    $guide = $insideGuide ? '' : '/api-guide/';
+    return '<ul class="ai-choices">'
+        . '<li><a class="ai-choice" ' . $chatgpt . '>'
+        . '<strong>ChatGPT</strong><span>プラグイン「' . SITE_CHATGPT_PLUGIN_NAME . '」を追加する</span></a></li>'
+        . '<li><a class="ai-choice" href="' . $guide . '#claude">'
+        . '<strong>Claude</strong><span>カスタムコネクタとして追加する</span></a></li>'
+        . '<li><a class="ai-choice" href="' . $guide . '#grok">'
+        . '<strong>Grok</strong><span>コネクタとして追加する</span></a></li>'
+        . '</ul>';
+}
+
+/**
+ * フッターの行き先。上の移動（6 つ）に入れていないページは、ここから行く。
+ *
+ * @return array<string, array<string, string>>
+ */
+function site_footer_groups(): array
+{
+    return [
+        '文書を探す' => [
+            '/search/' => '検索',
+            '/municipalities/' => '自治体一覧',
+            '/gyosei/' => '行政文書',
+            '/zaisei/' => '予算・決算など',
+            '/un/' => '国連の人権文書',
+            '/status/' => '収集状況',
+        ],
+        '調査と分析' => [
+            '/notes/' => '調査メモ',
+            '/nyusatsu/' => '入札の分析',
+            '/gikai-live/' => '議会中継の要約',
+        ],
+        'AIで調べる' => [
+            SITE_CHATGPT_PLUGIN_URL => 'ChatGPTのプラグイン',
+            '/api-guide/' => 'AIから使う方法',
+        ],
+        '署名・選挙の地図' => [
+            '/canvass/' => '署名マップ',
+            '/boards/records.php' => 'ポスター貼りツール',
+            '/boards/' => 'ポスター掲示場の地図',
+        ],
+        'このサイトについて' => [
+            '/support/' => 'お問い合わせ',
+            '/terms/' => '利用規約',
+            '/privacy/' => 'プライバシー',
+        ],
+    ];
+}
+
 function site_render_footer(): string
 {
+    $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $groups = '';
+    foreach (site_footer_groups() as $title => $links) {
+        $items = '';
+        foreach ($links as $href => $label) {
+            $external = str_starts_with($href, 'https://') ? ' target="_blank" rel="noopener"' : '';
+            $items .= '<li><a href="' . $h($href) . '"' . $external . '>' . $h($label) . '</a></li>';
+        }
+        $groups .= '<div><p>' . $h($title) . '</p><ul>' . $items . '</ul></div>';
+    }
     return '<footer class="site-footer">' . "\n"
         . '    <div class="site-footer-inner">' . "\n"
+        . '        <nav class="site-footer-links" aria-label="サイト内のページ">' . $groups . '</nav>' . "\n"
         . '        <p class="site-footer-about"><strong>自治体マップ</strong>は、全国の自治体が公開している議会の会議録、条例・規則、事業の評価を収集し、'
         . 'まとめて検索できるようにしたサイトです。掲載している文書には、公開元の自治体のページへのリンクを付けています。無料・登録不要です。</p>' . "\n"
-        . '        <nav class="site-footer-links" aria-label="このサイトについて">'
-        . '<a href="/search/">検索</a>'
-        . '<a href="/municipalities/">自治体一覧</a>'
-        . '<a href="/api-guide/">AIで調べる</a>'
-        . '<a href="/status/">収集状況</a>'
-        . '<a href="/notes/">調査メモ</a>'
-        . '<a href="/nyusatsu/">入札の分析</a>'
-        . '<a href="/gikai-live/">議会中継の要約</a>'
-        . '<a href="/un/">国連の人権文書</a>'
-        . '<a href="/zaisei/">自治体の予算・決算など</a>'
-        . '<a href="/support/">お問い合わせ</a>'
-        . '<a href="/terms/">利用規約</a>'
-        . '<a href="/privacy/">プライバシー</a>'
-        . '</nav>' . "\n"
         . '        <p class="site-footer-owner">運営: <a href="https://tatsuhiko.miya.be/" target="_blank" rel="noopener">宮部たつひこ＠川崎市</a></p>' . "\n"
         . '    </div>' . "\n"
         . '</footer>';
 }
-
-// 2026-12-29 に公開した ChatGPT のプラグインのページ
-const SITE_CHATGPT_PLUGIN_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6a87dc6e89ac8191893ae7d252ab7678';
 
 // ChatGPTのプラグイン名がサイト名と異なるため、審査や利用者が同一サービスだと
 // 確認できるよう、規約・プライバシー・サポートの各ページで名称の対応を明示する。
@@ -296,7 +352,7 @@ function site_render_service_identity(): string
         . '                宮部龍彦（Tatsuhiko Miyabe）が運営しています。' . "\n"
         . '                三川ミミ（<a href="https://x.com/mimidesunya" target="_blank" rel="noopener">@mimidesunya</a>）・宮部たつひこの名前でも活動しており、いずれも同一人物です。' . "\n"
         . '                本サイトの検索機能をChatGPTから利用するためのプラグイン' . "\n"
-        . '                「<a href="' . SITE_CHATGPT_PLUGIN_URL . '" target="_blank" rel="noopener">日本自治体会議録例規集横断調査</a>」（開発者名の表示は「龍彦 宮部」）も、同じ運営者による同一のサービスです。' . "\n"
+        . '                「<a href="' . SITE_CHATGPT_PLUGIN_URL . '" target="_blank" rel="noopener">' . SITE_CHATGPT_PLUGIN_NAME . '</a>」（開発者名の表示は「龍彦 宮部」）も、同じ運営者による同一のサービスです。' . "\n"
         . '                プラグインは本サイトのMCPサーバー（<code>https://tools.miya.be/mcp</code>）に接続しており、' . "\n"
         . '                本ページの内容はプラグインの利用にもそのまま適用されます。' . "\n"
         . '            </p>' . "\n"

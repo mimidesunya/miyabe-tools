@@ -54,13 +54,32 @@
         padding-inline: 0;
     }
 
+    /* 名前を <wbr> の所で必ず折る。1 行のままだと「予算・決算」が枠いっぱいになる */
     .search-page .doc-tab-main {
+        font-size: 0.8125rem;
+        max-width: 3.6em;
+    }
+
+    .search-page .doc-tab[data-doc="news"] .doc-tab-main {
+        max-width: none;
         font-size: 0.75rem;
+        white-space: nowrap;
     }
 
     .search-page .doc-tab-sub {
         display: none;
     }
+}
+
+/* ---- 結果の下: 同じ文書を AI に調べてもらう案内 ---- */
+
+.search-ai {
+    display: grid;
+    gap: 10px;
+    margin-top: 32px;
+    padding: 16px;
+    border-radius: var(--radius-small);
+    background: var(--ground);
 }
 
 /* ---- 検索の箱の下の段 ---- */

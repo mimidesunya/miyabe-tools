@@ -1,7 +1,8 @@
 /*
  * トップページ。共通の部分は site.css。
  *
- * 上から「検索」「自分のまちから探す」「行政文書のポスト」「各地のお知らせ」「地図で見る」の順（PC では最初の 3 つのうち後ろ 2 つを右の列に）。
+ * 上から「検索」「AIに質問して調べる」「市区町村から探す」「行政文書のポスト」「調査メモ」…「各地のお知らせ」「地図で見る」の順
+ * （PC では「市区町村から探す」と「行政文書のポスト」を右の列に）。
  * 初めて来た人がまず言葉を入れて探せるよう、検索の箱を一番上に置く。
  * 検索の箱は、書類の見出しタブのように 3 種類の資料を切り替える（色は site.css の --minutes など）。
  */
@@ -19,6 +20,22 @@
         gap: 40px;
         align-items: start;
     }
+}
+
+.home-main {
+    display: grid;
+    gap: 36px;
+    align-content: start;
+    min-width: 0;
+}
+
+.home-ai {
+    display: grid;
+    gap: 12px;
+}
+
+.home-ai .section-head {
+    margin-bottom: 0;
 }
 
 /* 右の列（PC）: 「自分のまちから探す」と「行政文書のポスト」（app/gyosei/post.css）を縦に並べる */
@@ -271,6 +288,41 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
     min-height: 40px;
+}
+
+/* ---- 調査メモ（新しい 3 本） ---- */
+
+.home-notes-list {
+    display: grid;
+    gap: 0;
+    margin-bottom: 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.home-notes-list li {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.home-notes-list a {
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+@media (min-width: 860px) {
+    .home-notes-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+    }
+
+    .home-notes-list li {
+        padding: 0;
+        border-bottom: 0;
+    }
 }
 
 /* ---- 小さい入力（都道府県の選択など） ---- */
@@ -682,6 +734,43 @@
     gap: 18px;
 }
 
+/* 全国を表示中は、1,600 件を並べずに都道府県を選んでもらう */
+.pref-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+}
+
+.pref-choices button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    background: var(--paper);
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.pref-choices button:hover {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+}
+
+.pref-choices span {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.pref-back {
+    justify-self: start;
+}
+
 .pref-result h3 {
     padding: 4px 0;
     border-bottom: 1px solid var(--line-strong);
@@ -869,7 +958,7 @@
     }
 }
 
-/* ---- ほかの調べ方 ---- */
+/* ---- その他のページ ---- */
 
 .more-ways {
     display: grid;
@@ -904,10 +993,6 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 32px;
     }
-}
-
-.home-boards-note {
-    margin-top: 28px;
 }
 
 @media (min-width: 860px) {
