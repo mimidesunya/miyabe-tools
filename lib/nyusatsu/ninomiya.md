@@ -1,6 +1,7 @@
 ---
 title: 二宮町の入札の分析
 place: 二宮町
+pref: 神奈川県
 municipality: 14342-ninomiya-cho
 verdict: nashi
 date: 2026-12-26

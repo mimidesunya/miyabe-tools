@@ -1,6 +1,7 @@
 ---
 title: 鎌倉市の入札の分析
 place: 鎌倉市
+pref: 神奈川県
 municipality: 14204-kamakura-shi
 verdict: kininaru
 date: 2026-12-26

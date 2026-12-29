@@ -1,6 +1,7 @@
 ---
 title: 大和市の入札の分析
 place: 大和市
+pref: 神奈川県
 municipality: 14213-yamato-shi
 verdict: kininaru
 date: 2026-12-26

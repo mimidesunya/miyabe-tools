@@ -1,6 +1,7 @@
 ---
 title: 秦野市の入札の分析
 place: 秦野市
+pref: 神奈川県
 municipality: 14211-hadano-shi
 verdict: kininaru
 date: 2026-12-26

@@ -1,6 +1,7 @@
 ---
 title: 平塚市の入札の分析
 place: 平塚市
+pref: 神奈川県
 municipality: 14203-hiratsuka-shi
 verdict: nashi
 date: 2026-12-26

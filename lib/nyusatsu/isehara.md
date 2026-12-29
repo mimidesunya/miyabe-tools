@@ -1,6 +1,7 @@
 ---
 title: 伊勢原市の入札の分析
 place: 伊勢原市
+pref: 神奈川県
 municipality: 14214-isehara-shi
 verdict: nashi
 date: 2026-12-26

@@ -1,6 +1,7 @@
 ---
 title: 茅ヶ崎市の入札の分析
 place: 茅ヶ崎市
+pref: 神奈川県
 municipality: 14207-chigasaki-shi
 verdict: fushin
 date: 2026-12-26

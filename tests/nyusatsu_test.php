@@ -20,18 +20,22 @@ function check(string $label, bool $ok): void
 
 $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nyusatsu_test_' . getmypid();
 mkdir($dir);
-$write = static function (string $name, string $verdict, int $order, bool $draft = false) use ($dir): void {
-    file_put_contents($dir . DIRECTORY_SEPARATOR . $name . '.md', "---\ntitle: {$name}の入札の分析\nplace: {$name}\nverdict: {$verdict}\ncases: 1200\norder: {$order}\nsummary: まとめ\n" . ($draft ? "draft: true\n" : '') . "---\n本文\n");
+$write = static function (string $name, string $verdict, int $order, bool $draft = false, string $pref = '神奈川県') use ($dir): void {
+    file_put_contents($dir . DIRECTORY_SEPARATOR . $name . '.md', "---\ntitle: {$name}の入札の分析\nplace: {$name}\npref: {$pref}\nverdict: {$verdict}\ncases: 1200\norder: {$order}\nsummary: まとめ\n" . ($draft ? "draft: true\n" : '') . "---\n本文\n");
 };
 $write('b-shi', 'nashi', 2);
 $write('a-shi', 'nashi', 1);
 $write('c-shi', 'fushin', 3);
 $write('d-shi', 'kininaru', 4, true);
 $write('e-shi', 'okashii', 5);
+$write('f-shi', 'nashi', 1, false, '大分県');
+$write('g-shi', 'nashi', 1, false, '埼玉県');
 putenv('MIYABE_NYUSATSU_DIR=' . $dir);
 
 putenv('MIYABE_NOTES_SHOW_DRAFTS=0');
-$groups = nyusatsu_by_verdict();
+$prefs = nyusatsu_by_prefecture();
+check('都道府県は国のコードの順', array_keys($prefs) === ['埼玉県', '神奈川県', '大分県']);
+$groups = $prefs['神奈川県'];
 check('不審な点ありを先に、下書きだけの判定は出さない', array_keys($groups) === ['fushin', 'nashi']);
 check('同じ判定の中は自治体の順', array_column($groups['nashi'], 'slug') === ['a-shi', 'b-shi']);
 check('下書きは開けない', nyusatsu_load('d-shi') === null);
@@ -45,7 +49,13 @@ rmdir($dir);
 putenv('MIYABE_NYUSATSU_DIR');
 
 // 載せている頁
-$real = nyusatsu_by_verdict();
+$real = [];
+foreach (nyusatsu_by_prefecture() as $pref => $groups) {
+    check("{$pref}: 都道府県の名前が正しい", in_array($pref, municipality_prefecture_names(), true));
+    foreach ($groups as $verdict => $items) {
+        $real[$verdict] = array_merge($real[$verdict] ?? [], $items);
+    }
+}
 $slugs = [];
 foreach ($real as $verdict => $items) {
     foreach ($items as $item) {

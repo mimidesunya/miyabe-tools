@@ -8,6 +8,7 @@ declare(strict_types=1);
 // 決まりは doc/nyusatsu.md。
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'notes.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'municipalities.php';
 
 /** 判定。一覧はこの順に並べる。 */
 const NYUSATSU_VERDICTS = [
@@ -26,7 +27,7 @@ function nyusatsu_dir(): string
 /**
  * 1 自治体を読む。無い・名前がおかしい・判定の値がおかしい・下書きで出さないときは null。
  *
- * @return array{slug: string, title: string, place: string, municipality: string, verdict: string, date: string, period: string, cases: int, order: int, summary: string, chance: string, normal: string, draft: bool, body: string}|null
+ * @return array{slug: string, title: string, place: string, pref: string, municipality: string, verdict: string, date: string, period: string, cases: int, order: int, summary: string, chance: string, normal: string, draft: bool, body: string}|null
  */
 function nyusatsu_load(string $slug): ?array
 {
@@ -47,6 +48,7 @@ function nyusatsu_load(string $slug): ?array
         'slug' => $slug,
         'title' => (string)($meta['title'] ?? $slug),
         'place' => (string)($meta['place'] ?? ''),
+        'pref' => (string)($meta['pref'] ?? ''),
         'municipality' => (string)($meta['municipality'] ?? ''),
         'verdict' => $verdict,
         'date' => (string)($meta['date'] ?? ''),
@@ -66,22 +68,29 @@ function nyusatsu_load(string $slug): ?array
 }
 
 /**
- * 載せる自治体を判定ごとに分け、その中は自治体の順（order）で返す。空の判定は入れない。
+ * 載せる自治体を都道府県ごと・判定ごとに分ける。都道府県は国のコードの順、判定の中は自治体の順（order）。空の判定は入れない。
  *
- * @return array<string, list<array{slug: string, title: string, place: string, municipality: string, verdict: string, date: string, period: string, cases: int, order: int, summary: string, chance: string, normal: string, draft: bool, body: string}>>
+ * @return array<string, array<string, list<array{slug: string, title: string, place: string, pref: string, municipality: string, verdict: string, date: string, period: string, cases: int, order: int, summary: string, chance: string, normal: string, draft: bool, body: string}>>>
  */
-function nyusatsu_by_verdict(): array
+function nyusatsu_by_prefecture(): array
 {
-    $groups = array_fill_keys(array_keys(NYUSATSU_VERDICTS), []);
+    $prefs = [];
     foreach (glob(nyusatsu_dir() . DIRECTORY_SEPARATOR . '*.md') ?: [] as $file) {
         $item = nyusatsu_load(basename($file, '.md'));
         if ($item !== null) {
-            $groups[$item['verdict']][] = $item;
+            $prefs[$item['pref']] ??= array_fill_keys(array_keys(NYUSATSU_VERDICTS), []);
+            $prefs[$item['pref']][$item['verdict']][] = $item;
         }
     }
-    foreach ($groups as &$items) {
-        usort($items, static fn(array $a, array $b): int => [$a['order'], $a['slug']] <=> [$b['order'], $b['slug']]);
+    foreach ($prefs as &$groups) {
+        foreach ($groups as &$items) {
+            usort($items, static fn(array $a, array $b): int => [$a['order'], $a['slug']] <=> [$b['order'], $b['slug']]);
+        }
+        unset($items);
+        $groups = array_filter($groups, static fn(array $items): bool => $items !== []);
     }
-    unset($items);
-    return array_filter($groups, static fn(array $items): bool => $items !== []);
+    unset($groups);
+    $codes = array_flip(municipality_prefecture_names());
+    uksort($prefs, static fn(string $a, string $b): int => (int)($codes[$a] ?? 99) <=> (int)($codes[$b] ?? 99));
+    return $prefs;
 }

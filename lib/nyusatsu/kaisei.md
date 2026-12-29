@@ -1,6 +1,7 @@
 ---
 title: 開成町の入札の分析
 place: 開成町
+pref: 神奈川県
 municipality: 14366-kaisei-cho
 verdict: nashi
 date: 2026-12-26

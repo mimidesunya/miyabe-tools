@@ -12,7 +12,10 @@ notes_show_drafts();
 
 $slug = is_string($_GET['slug'] ?? null) ? (string)$_GET['slug'] : '';
 $item = $slug !== '' ? nyusatsu_load($slug) : null;
-$groups = $slug === '' ? nyusatsu_by_verdict() : [];
+$prefs = $slug === '' ? nyusatsu_by_prefecture() : [];
+// 都道府県の見出しの id（#p44 など）。個別ページのパンくずからも使う
+$prefCodes = array_flip(municipality_prefecture_names());
+$prefAnchor = static fn(string $pref): string => isset($prefCodes[$pref]) ? 'p' . $prefCodes[$pref] : '';
 
 if ($slug !== '' && $item === null) {
     http_response_code(404);
@@ -27,14 +30,16 @@ if ($item !== null) {
     $description = 'この自治体の入札の分析は見つかりません。';
     $canonical = '/nyusatsu/';
 } else {
-    $pageTitle = '神奈川県内の自治体の入札の分析｜自治体マップ';
-    $description = '神奈川県と県内の市町村が公開している入札結果を共通の基準で調べ、談合や価格の漏えいが疑われる傾向がないかを自治体ごとにまとめています。';
+    $pageTitle = '自治体の入札の分析｜自治体マップ';
+    $description = '都道府県と市区町村が公開している入札結果を共通の基準で調べ、談合や価格の漏えいが疑われる傾向がないかを自治体ごとにまとめています。';
     $canonical = '/nyusatsu/';
 }
 $hasDraft = ($item !== null && $item['draft']);
-foreach ($groups as $items) {
-    foreach ($items as $entry) {
-        $hasDraft = $hasDraft || $entry['draft'];
+foreach ($prefs as $groups) {
+    foreach ($groups as $items) {
+        foreach ($items as $entry) {
+            $hasDraft = $hasDraft || $entry['draft'];
+        }
     }
 }
 ?><!doctype html>
@@ -55,7 +60,7 @@ foreach ($groups as $items) {
 
     <main id="main" class="docs-page notes-page nyusatsu-page">
 <?php if ($item !== null): ?>
-        <p class="notes-crumb"><a href="/nyusatsu/">入札の分析</a></p>
+        <p class="notes-crumb"><a href="/nyusatsu/">入札の分析</a><?php if ($prefAnchor($item['pref']) !== ''): ?> › <a href="/nyusatsu/#<?php echo $prefAnchor($item['pref']); ?>"><?php echo notes_h($item['pref']); ?></a><?php endif; ?></p>
         <header class="docs-hero">
             <h1><?php echo notes_h($item['title']); ?></h1>
             <p class="notes-meta">
@@ -93,18 +98,36 @@ foreach ($groups as $items) {
         </section>
 <?php else: ?>
         <section class="docs-hero">
-            <h1>神奈川県内の自治体の入札の分析</h1>
+            <h1>自治体の入札の分析</h1>
             <p>
-                神奈川県と県内の市町村が公開している入札結果を収集し、談合や価格の漏えいが疑われる傾向がないかを共通の基準で調べました。
+                都道府県と市区町村が公開している入札結果を収集し、談合や価格の漏えいが疑われる傾向がないかを共通の基準で調べました。
+                自治体名を選ぶと、根拠となる件数や、正常な入札として説明できるかどうかを確認できます。
             </p>
         </section>
 
-        <?php if ($groups === []): ?>
+        <?php if ($prefs === []): ?>
             <p class="notes-empty">まだありません。</p>
+        <?php else: ?>
+        <section class="docs-section">
+            <h2>都道府県別の結果</h2>
+            <div class="notes-body nyusatsu-summary">
+                <table>
+                    <thead><tr><th>都道府県</th><?php foreach (['fushin' => '不審', 'kininaru' => '気になる', 'nashi' => '見つからず', 'tarinai' => '判定なし'] as $label): ?><th><?php echo $label; ?></th><?php endforeach; ?></tr></thead>
+                    <tbody>
+                    <?php foreach ($prefs as $pref => $groups): ?>
+                        <tr><td><a href="#<?php echo $prefAnchor($pref); ?>"><?php echo notes_h($pref); ?></a></td><?php foreach (array_keys(NYUSATSU_VERDICTS) as $verdict): ?><td><?php echo count($groups[$verdict] ?? []); ?></td><?php endforeach; ?></tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <p>数字は自治体の数です。ここにない道府県は、入札結果を収集しています。</p>
+        </section>
         <?php endif; ?>
-        <?php foreach ($groups as $verdict => $items): ?>
-            <section class="docs-section">
-                <h2><span class="nyusatsu-verdict is-<?php echo notes_h($verdict); ?>"><?php echo notes_h(NYUSATSU_VERDICTS[$verdict]); ?></span> <span class="nyusatsu-count"><?php echo count($items); ?>自治体</span></h2>
+        <?php foreach ($prefs as $pref => $groups): ?>
+            <section class="docs-section" id="<?php echo $prefAnchor($pref); ?>">
+                <h2><?php echo notes_h($pref); ?></h2>
+                <?php foreach ($groups as $verdict => $items): ?>
+                <h3><span class="nyusatsu-verdict is-<?php echo notes_h($verdict); ?>"><?php echo notes_h(NYUSATSU_VERDICTS[$verdict]); ?></span> <span class="nyusatsu-count"><?php echo count($items); ?>自治体</span></h3>
                 <?php if ($verdict === 'fushin' || $verdict === 'kininaru'): ?>
                     <ul class="notes-list">
                         <?php foreach ($items as $entry): ?>
@@ -127,6 +150,7 @@ foreach ($groups as $items) {
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>
+                <?php endforeach; ?>
             </section>
         <?php endforeach; ?>
 
@@ -135,18 +159,20 @@ foreach ($groups as $items) {
             <p>競争が成立している入札では、各社は他社の金額を知らずに入札額を決めます。その場合に起こりにくい次の傾向を、すべての自治体で同じ方法で集計しました。</p>
             <ul>
                 <li><strong>落札した1社だけが予定価格以下で、他社はすべて超える。</strong>予定価格は、自治体が決める契約金額の上限です。落札する会社が事前に決まっていて、他社が意図的に高い金額で応札すると、この結果になります。</li>
-                <li><strong>同じ2社だけが何度も同じ金額で応札する。</strong>個別に積算していれば、1円まで同じになることはほとんどありません。計算で求められる最低制限価格での一致は除きました。</li>
+                <li><strong>落札した1社だけが、予定価格の一定の割合以下で応札する。</strong>予定価格が事前に公表される自治体では、予定価格を超える応札はほとんどありません。そこで、予定価格の90%から100%までの9段階を境目として、境目以下で応札したのが1社だけの入札を数えました（神奈川県以外）。各社のふだんの金額の傾向は差し引いています。</li>
+                <li><strong>同じ2社だけが何度も同じ金額で応札する。</strong>個別に積算していれば、1円まで同じになることはほとんどありません。計算で求められる最低制限価格での一致は除きました。最低制限価格を公開していない自治体では除けないため、その旨を記載しています。</li>
                 <li><strong>再度入札でも1位が毎回同じ。</strong>全社が予定価格を超えると、その場で再度入札を行います。1位と2位の差が小さければ、通常は順位が入れ替わることがあります。</li>
                 <li><strong>最低制限価格と1円まで同じ応札が続く。</strong>下回ると失格になる金額を、事前に知っていた疑いがあります。</li>
                 <li><strong>毎年行われる業務で、参加する会社はいつも同じなのに、業務ごとに落札する会社が決まっている。</strong>会社同士で業務を分け合うと、この結果になります。前年の受注者は業務内容を把握していて有利なため、同じ会社が続くだけでは不審とみなしません。</li>
-                <li><strong>落札額が、公表前の予定価格とほぼ同額。</strong>落札した会社だけが上限額を知っていた疑いがあります。</li>
+                <li><strong>毎年行われる業務で、1位の会社だけが翌年も入れ替わらない。</strong>1位と2位の差が小さい業務では、翌年に順位が入れ替わることがあります。2位と3位は入れ替わるのに1位だけが変わらない場合、落札する会社が決まっている可能性があります（神奈川県以外）。</li>
+                <li><strong>落札額が、公表前の予定価格とほぼ同額。</strong>落札した会社だけが上限額を知っていた疑いがあります（神奈川県のみ）。</li>
             </ul>
         </section>
 
         <section class="docs-section">
             <h2>「偶然に起こる確率」の意味</h2>
             <p>各社が個別に入札額を決めていると仮定した場合に、同程度に偏った結果が出る確率です。<strong>「談合ではない確率」ではありません。</strong>確率がほぼ0%でも、談合以外の理由（予定価格の根拠となる見積もりを提出した会社が落札している場合など）で起きていることがあります。そのため、不審な点ごとに「正常な入札として説明できるか」を記載しています。</p>
-            <p>確率は、会社に有利になるよう大きめに計算しています。調べる組が多いほど、偶然に偏った組も含まれやすくなるため、調べた組の数を掛けて補正した値を掲載しています。</p>
+            <p>確率は、会社に有利になるよう大きめに計算しています。同じ日に行われた入札は互いに似やすいため、1件にまとめて計算しました。調べる組が多いほど、偶然に偏った組も含まれやすくなるため、調べた組の数を掛けて補正した値を掲載しています。</p>
         </section>
 
         <section class="docs-section">
@@ -162,11 +188,16 @@ foreach ($groups as $items) {
         <section class="docs-section">
             <h2>使用したデータ</h2>
             <p>
-                <a href="https://nyusatsu.e-kanagawa.lg.jp/" target="_blank" rel="noopener">かながわ電子入札共同システム</a>、横浜市・川崎市の入札情報サイト、逗子市・愛川町・真鶴町・山北町が公開している入札結果のPDFを使いました。
-                結果のページに各社の入札額が掲載されていない入札は、添付された入札調書のPDFから読み取りました。画像だけのPDFは読み取れていません。
-                随意契約（入札をしない契約）と、企画の審査で選ぶ契約は除いています。水道企業団以外の一部事務組合や広域連合の入札は調査していません。
-                掲載期間は自治体によって異なり、小規模な町では1〜2年分しかない場合があります。予定価格を公開していない自治体では、調べられない項目があります。
+                各都県の電子入札システムや入札情報サービスなどで公開されている入札結果を使いました。
+                神奈川県では、<a href="https://nyusatsu.e-kanagawa.lg.jp/" target="_blank" rel="noopener">かながわ電子入札共同システム</a>、横浜市・川崎市の入札情報サイト、逗子市・愛川町・真鶴町・山北町が公開しているPDFを使っています。
+                随意契約（入札をしない契約）と、企画の審査で選ぶ契約は除いています。一部事務組合や広域連合の入札は、一部を除いて調査していません。
+                掲載期間は自治体によって異なり、1〜2年分しかない場合があります。
             </p>
+            <p>次の自治体は、公開されている項目が足りないため調べていません。</p>
+            <ul>
+                <li><strong>東京都内の区市町村</strong>：電子調達サービスの入札結果に、落札した会社の金額しか掲載されていない</li>
+                <li><strong>茨城県と県内の市町村</strong>：入札結果に、予定価格も最低制限価格も掲載されていない</li>
+            </ul>
         </section>
 <?php endif; ?>
     </main>

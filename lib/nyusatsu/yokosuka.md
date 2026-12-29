@@ -1,6 +1,7 @@
 ---
 title: 横須賀市の入札の分析
 place: 横須賀市
+pref: 神奈川県
 municipality: 14201-yokosuka-shi
 verdict: fushin
 date: 2026-12-26

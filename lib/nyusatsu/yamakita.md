@@ -1,6 +1,7 @@
 ---
 title: 山北町の入札の分析
 place: 山北町
+pref: 神奈川県
 municipality: 14364-yamakita-cho
 verdict: nashi
 date: 2026-12-26

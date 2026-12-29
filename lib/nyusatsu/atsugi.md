@@ -1,6 +1,7 @@
 ---
 title: 厚木市の入札の分析
 place: 厚木市
+pref: 神奈川県
 municipality: 14212-atsugi-shi
 verdict: nashi
 date: 2026-12-26

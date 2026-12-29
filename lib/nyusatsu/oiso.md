@@ -1,6 +1,7 @@
 ---
 title: 大磯町の入札の分析
 place: 大磯町
+pref: 神奈川県
 municipality: 14341-oiso-cho
 verdict: nashi
 date: 2026-12-26

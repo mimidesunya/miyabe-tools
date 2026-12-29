@@ -1,6 +1,7 @@
 ---
 title: 寒川町の入札の分析
 place: 寒川町
+pref: 神奈川県
 municipality: 14321-samukawa-cho
 verdict: nashi
 date: 2026-12-26

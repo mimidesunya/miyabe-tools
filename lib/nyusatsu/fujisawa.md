@@ -1,6 +1,7 @@
 ---
 title: 藤沢市の入札の分析
 place: 藤沢市
+pref: 神奈川県
 municipality: 14205-fujisawa-shi
 verdict: fushin
 date: 2026-12-26

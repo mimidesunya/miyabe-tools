@@ -1,6 +1,7 @@
 ---
 title: 葉山町の入札の分析
 place: 葉山町
+pref: 神奈川県
 municipality: 14301-hayama-cho
 verdict: nashi
 date: 2026-12-26

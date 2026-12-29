@@ -1,6 +1,7 @@
 ---
 title: 相模原市の入札の分析
 place: 相模原市
+pref: 神奈川県
 municipality: 14150-sagamihara-shi
 verdict: kininaru
 date: 2026-12-26

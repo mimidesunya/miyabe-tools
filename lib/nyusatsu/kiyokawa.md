@@ -1,6 +1,7 @@
 ---
 title: 清川村の入札の分析
 place: 清川村
+pref: 神奈川県
 municipality: 14402-kiyokawa-mura
 verdict: tarinai
 date: 2026-12-26

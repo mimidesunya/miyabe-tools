@@ -1,6 +1,7 @@
 ---
 title: 綾瀬市の入札の分析
 place: 綾瀬市
+pref: 神奈川県
 municipality: 14218-ayase-shi
 verdict: nashi
 date: 2026-12-26

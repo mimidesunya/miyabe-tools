@@ -1,6 +1,7 @@
 ---
 title: 神奈川県の入札の分析
 place: 神奈川県
+pref: 神奈川県
 municipality: 14000-kanagawa-ken
 verdict: kininaru
 date: 2026-12-26

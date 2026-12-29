@@ -1,6 +1,7 @@
 ---
 title: 海老名市の入札の分析
 place: 海老名市
+pref: 神奈川県
 municipality: 14215-ebina-shi
 verdict: nashi
 date: 2026-12-26

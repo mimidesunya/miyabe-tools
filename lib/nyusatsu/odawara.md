@@ -1,6 +1,7 @@
 ---
 title: 小田原市の入札の分析
 place: 小田原市
+pref: 神奈川県
 municipality: 14206-odawara-shi
 verdict: fushin
 date: 2026-12-26

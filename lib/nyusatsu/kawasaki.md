@@ -1,6 +1,7 @@
 ---
 title: 川崎市の入札の分析
 place: 川崎市
+pref: 神奈川県
 municipality: 14130-kawasaki-shi
 verdict: fushin
 date: 2026-12-26

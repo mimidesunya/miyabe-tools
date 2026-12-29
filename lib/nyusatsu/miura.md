@@ -1,6 +1,7 @@
 ---
 title: 三浦市の入札の分析
 place: 三浦市
+pref: 神奈川県
 municipality: 14210-miura-shi
 verdict: nashi
 date: 2026-12-26

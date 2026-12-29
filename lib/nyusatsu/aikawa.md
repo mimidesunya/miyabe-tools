@@ -1,6 +1,7 @@
 ---
 title: 愛川町の入札の分析
 place: 愛川町
+pref: 神奈川県
 municipality: 14401-aikawa-cho
 verdict: nashi
 date: 2026-12-26

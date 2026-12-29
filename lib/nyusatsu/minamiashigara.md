@@ -1,6 +1,7 @@
 ---
 title: 南足柄市の入札の分析
 place: 南足柄市
+pref: 神奈川県
 municipality: 14217-minamiashigara-shi
 verdict: nashi
 date: 2026-12-26

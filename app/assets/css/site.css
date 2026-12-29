@@ -1233,6 +1233,21 @@ mark {
     border-bottom: 0;
 }
 
+/* 一覧の都道府県別の表。2 列目からは自治体の数 */
+.nyusatsu-summary td:not(:first-child),
+.nyusatsu-summary th:not(:first-child) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .nyusatsu-summary th,
+    .nyusatsu-summary td {
+        padding-inline: 6px;
+        font-size: 0.875rem;
+    }
+}
+
 .nyusatsu-chips {
     display: flex;
     flex-wrap: wrap;

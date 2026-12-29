@@ -1,6 +1,7 @@
 ---
 title: 湯河原町の入札の分析
 place: 湯河原町
+pref: 神奈川県
 municipality: 14384-yugawara-cho
 verdict: kininaru
 date: 2026-12-26

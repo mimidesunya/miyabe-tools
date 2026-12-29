@@ -1,6 +1,7 @@
 ---
 title: 中井町の入札の分析
 place: 中井町
+pref: 神奈川県
 municipality: 14361-nakai-cho
 verdict: nashi
 date: 2026-12-26

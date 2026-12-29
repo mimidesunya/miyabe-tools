@@ -1,6 +1,7 @@
 ---
 title: 横浜市の入札の分析
 place: 横浜市
+pref: 神奈川県
 municipality: 14100-yokohama-shi
 verdict: fushin
 date: 2026-12-26

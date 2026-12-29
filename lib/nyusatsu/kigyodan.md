@@ -1,6 +1,7 @@
 ---
 title: 神奈川県内広域水道企業団の入札の分析
 place: 神奈川県内広域水道企業団
+pref: 神奈川県
 municipality: 
 verdict: nashi
 date: 2026-12-26
