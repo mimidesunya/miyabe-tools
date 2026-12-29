@@ -42,7 +42,7 @@ $homeExamples = [
     <title>自治体マップ｜全国の会議録・例規集を横断検索</title>
     <?php echo site_render_page_meta(
         '自治体マップ｜全国の会議録・例規集を横断検索',
-        '全国の自治体が公開している議会の会議録と例規集（条例・規則）を、まとめて検索できます。ClaudeやChatGPTなどのAIからもMCP経由で利用できます。自治体ごとの収集状況を地図で確認でき、検索結果には原典へのリンクを付けています。無料・登録不要。',
+        '全国の自治体が公開している議会の会議録と例規集（条例・規則）を、まとめて検索できます。ChatGPTやClaudeなどのAIからも利用できます。自治体ごとの収集状況を地図で確認でき、検索結果には原典へのリンクを付けています。無料・登録不要。',
         '/'
     ); ?>
     <?php echo site_render_favicon_links(); ?>
@@ -52,7 +52,7 @@ $homeExamples = [
         "@type": "WebSite",
         "name": "自治体マップ",
         "url": "https://tools.miya.be/",
-        "description": "全国の自治体の会議録・例規集を横断検索できるサイト。MCPによるAI連携と、公開状況の地図表示に対応",
+        "description": "全国の自治体の会議録・例規集を横断検索できるサイト。ChatGPTやClaudeなどのAIからの利用と、公開状況の地図表示に対応",
         "potentialAction": {
             "@type": "SearchAction",
             "target": {
@@ -312,7 +312,7 @@ $homeExamples = [
     <section class="section more-ways" aria-label="その他の調べ方">
         <div class="more-way">
             <h2>AIに調べてもらう</h2>
-            <p>Claude や ChatGPT にこのサイトを接続すると、「〇〇市議会での空き家に関する議論を調べて」のように質問できます。</p>
+            <p>ChatGPT ではプラグイン、Claude などではコネクタを追加すると、「〇〇市議会での空き家に関する議論を調べて」のように質問できます。</p>
             <a class="button-quiet" href="/api-guide/">接続方法を見る</a>
         </div>
         <div class="more-way">

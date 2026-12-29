@@ -29,12 +29,12 @@ function api_guide_h(?string $value): string
             <h1>自治体マップをAIに接続する方法</h1>
             <p>
                 文書を探すだけであれば、このサイトの<a href="/search/">「検索」</a>をそのまま利用できます。
-                AIに検索や要約を任せる場合は、以下のアドレスをAIサービスに登録します。
+                AIに検索や要約を任せる場合は、ChatGPTではプラグインを追加し、Claudeなどでは以下のアドレスを登録します。
             </p>
             <pre><code>https://tools.miya.be/mcp</code></pre>
             <p class="docs-note">
                 自治体マップへの登録やAPIキーは不要ですが、利用中のAIの契約プランや、
-                会社・学校の管理者設定によっては登録できません。
+                会社・学校の管理者設定によっては利用できません。
             </p>
         </section>
 
@@ -70,7 +70,7 @@ function api_guide_h(?string $value): string
                 本サイトの検索機能をChatGPTから利用できます。
             </p>
             <ol class="docs-steps">
-                <li>ChatGPTにログインし、<a href="https://chatgpt.com/plugins/plugin_asdk_app_6a87dc6e89ac8191893ae7d252ab7678" target="_blank" rel="noopener">プラグインのページ</a>を開きます。</li>
+                <li>ChatGPTにログインし、<a href="<?php echo SITE_CHATGPT_PLUGIN_URL; ?>" target="_blank" rel="noopener">プラグインのページ</a>を開きます。ChatGPTの「プラグイン」の画面で「自治体」と検索しても表示されます。</li>
                 <li><strong>接続ボタン</strong>（英語の画面では「Connect」）を押し、画面の案内に従って接続します。インストールのボタン（「Install plugin」）が表示された場合は、先にインストールします。</li>
                 <li>チャットの入力欄に <code>@</code> を入力してプラグインを選び、「川崎市議会での空き家に関する議論を調べて」のように質問します。</li>
             </ol>
@@ -78,7 +78,8 @@ function api_guide_h(?string $value): string
                 プラグインの一覧は、契約プランにかかわらず利用できます（2026年12月時点のOpenAIの説明による）。
                 利用できるプラグインは、地域や組織の設定によって異なる場合があります。
                 Business・Enterprise・Eduで接続できない場合は、組織の管理者に確認してください。
-                公開時点のプラグインには、予算書・決算書などの財政資料と、国連関係の資料の検索は含まれていません。
+                プラグインで検索できるのは、会議録、例規集、事務事業評価、自治体のお知らせ、議会中継、行政文書です。
+                予算書・決算書などの財政資料と、国連の人権文書の検索にはまだ対応していません（2026年12月29日現在）。
                 <a href="https://help.openai.com/en/articles/20001256" target="_blank" rel="noopener">プラグインに関する公式説明</a>
             </p>
 
@@ -156,6 +157,18 @@ function api_guide_h(?string $value): string
                 <div>
                     <h3>行政文書</h3>
                     <p>情報公開請求などで入手した国と自治体の文書を、地域・分野・年別の一覧や全文検索で探せます。</p>
+                </div>
+                <div>
+                    <h3>議会中継</h3>
+                    <p>川崎市議会の中継の書き起こしと要約を検索できます。</p>
+                </div>
+                <div>
+                    <h3>予算書・決算書など</h3>
+                    <p>予算書・決算書、監査結果、審査会の答申、政務活動費の資料を検索できます。ChatGPTのプラグインは未対応です。</p>
+                </div>
+                <div>
+                    <h3>国連の人権文書</h3>
+                    <p>日本に関する条約機関の勧告などを検索できます。ChatGPTのプラグインは未対応です。</p>
                 </div>
             </div>
             <p>

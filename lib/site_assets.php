@@ -276,6 +276,9 @@ function site_render_footer(): string
         . '</footer>';
 }
 
+// 2026-12-29 に公開した ChatGPT のプラグインのページ
+const SITE_CHATGPT_PLUGIN_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6a87dc6e89ac8191893ae7d252ab7678';
+
 // ChatGPTのプラグイン名がサイト名と異なるため、審査や利用者が同一サービスだと
 // 確認できるよう、規約・プライバシー・サポートの各ページで名称の対応を明示する。
 //
@@ -293,7 +296,7 @@ function site_render_service_identity(): string
         . '                宮部龍彦（Tatsuhiko Miyabe）が運営しています。' . "\n"
         . '                三川ミミ（<a href="https://x.com/mimidesunya" target="_blank" rel="noopener">@mimidesunya</a>）・宮部たつひこの名前でも活動しており、いずれも同一人物です。' . "\n"
         . '                本サイトの検索機能をChatGPTから利用するためのプラグイン' . "\n"
-        . '                「日本自治体会議録例規集横断調査」も、同じ運営者による同一のサービスです。' . "\n"
+        . '                「<a href="' . SITE_CHATGPT_PLUGIN_URL . '" target="_blank" rel="noopener">日本自治体会議録例規集横断調査</a>」（開発者名の表示は「龍彦 宮部」）も、同じ運営者による同一のサービスです。' . "\n"
         . '                プラグインは本サイトのMCPサーバー（<code>https://tools.miya.be/mcp</code>）に接続しており、' . "\n"
         . '                本ページの内容はプラグインの利用にもそのまま適用されます。' . "\n"
         . '            </p>' . "\n"

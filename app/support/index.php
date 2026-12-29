@@ -65,7 +65,7 @@ function support_h(?string $value): string
                 <li>対象の自治体名と文書の種類（会議録か例規集か）</li>
                 <li>期待した結果と、実際の結果</li>
                 <li>発生日時</li>
-                <li>AIから利用している場合は、使用したツール名（search_minutes、search_reiki、get_municipal_document）</li>
+                <li>AIから利用している場合は、AIの名前（ChatGPT、Claudeなど）と接続方法（プラグイン、コネクタなど）、AIに入力した質問</li>
             </ul>
         </section>
 
@@ -103,9 +103,15 @@ function support_h(?string $value): string
                 取得元の権利者の方は、上記の窓口へご連絡ください。
                 対象の文書のURLを添えていただければ、内容を確認のうえ対応します。
             </p>
-            <h3>AI（MCP）からの利用方法を知りたい</h3>
+            <h3>ChatGPTから利用したい</h3>
             <p>
-                接続手順は<a href="/api-guide/">AIで調べる</a>のページにまとめています。
+                <a href="<?php echo SITE_CHATGPT_PLUGIN_URL; ?>" target="_blank" rel="noopener">プラグイン「日本自治体会議録例規集横断調査」</a>を追加すると利用できます。
+                手順は<a href="/api-guide/">AIで調べる</a>のページにまとめています。
+                会社や学校の契約で追加できない場合は、組織の管理者に確認してください。
+            </p>
+            <h3>ChatGPT以外のAIから利用したい</h3>
+            <p>
+                ClaudeなどのAIへの接続手順も、<a href="/api-guide/">AIで調べる</a>のページにまとめています。
                 MCPサーバーのエンドポイントは <code>https://tools.miya.be/mcp</code> で、認証は不要です。
             </p>
             <h3>大量のデータを取得したい</h3>

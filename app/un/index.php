@@ -542,7 +542,7 @@ if ($notFound) {
             <li>日本語訳は、内閣府とこども家庭庁が公開している政府の仮訳がある文書に限り掲載しています。外務省の仮訳は掲載していません。</li>
             <li>画像のみの PDF（テキストのないもの）は、タイトルと国連のサイトへのリンクのみを掲載しています。</li>
             <li>特別報告者が政府に送付した書簡（通報）は、検索サイトが自動取得を制限しているため収集していません。</li>
-            <li>AI（ChatGPT・Claude など）からは、MCP のツール search_un_documents・list_un_documents・get_un_document で検索できます（<a href="/api-guide/">AIで調べる</a>）。</li>
+            <li>Claude などの AI からは、MCP のツール search_un_documents・list_un_documents・get_un_document で検索できます。ChatGPT のプラグインは、国連の資料の検索にまだ対応していません（<a href="/api-guide/">AIで調べる</a>）。</li>
         </ul>
     </section>
 <?php endif; ?>
