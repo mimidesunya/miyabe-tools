@@ -59,7 +59,7 @@ function api_guide_h(?string $value): string
             <ol class="docs-steps">
                 <li>ChatGPTにログインし、<a href="<?php echo SITE_CHATGPT_PLUGIN_URL; ?>" target="_blank" rel="noopener">プラグインのページ</a>を開きます。ChatGPTの「プラグイン」の画面で「自治体」と検索しても表示されます。</li>
                 <li><strong>接続ボタン</strong>（英語の画面では「Connect」）を押し、画面の案内に従って接続します。インストールのボタン（「Install plugin」）が表示された場合は、先にインストールします。</li>
-                <li>チャットの入力欄に <code>@</code> を入力してプラグインを選び、「川崎市議会での空き家に関する議論を調べて」のように質問します。</li>
+                <li>チャットの入力欄に <code>@日本</code> と入力し、候補に表示される「日本自治体会議録例規集横断調査」を選びます。続けて「川崎市議会での空き家に関する議論を調べて」のように質問します。</li>
             </ol>
             <p class="docs-note">
                 プラグインの一覧は、契約プランにかかわらず利用できます（2026年12月時点のOpenAIの説明による）。
