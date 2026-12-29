@@ -66,8 +66,26 @@ function api_guide_h(?string $value): string
         <section class="docs-section">
             <h2>ChatGPTに接続する</h2>
             <p>
-                ChatGPTでMCPサーバーを追加できるのは、<strong>Business・Enterprise・Edu</strong>プランのみです。
-                Free・Go・Plus・Proでは追加できません（2026年12月時点のOpenAIの説明による）。
+                ChatGPTのプラグイン「日本自治体会議録例規集横断調査」を2026年12月29日に公開しました。
+                本サイトの検索機能をChatGPTから利用できます。
+            </p>
+            <ol class="docs-steps">
+                <li>ChatGPTにログインし、<a href="https://chatgpt.com/plugins/plugin_asdk_app_6a87dc6e89ac8191893ae7d252ab7678" target="_blank" rel="noopener">プラグインのページ</a>を開きます。</li>
+                <li><strong>接続ボタン</strong>（英語の画面では「Connect」）を押し、画面の案内に従って接続します。インストールのボタン（「Install plugin」）が表示された場合は、先にインストールします。</li>
+                <li>チャットの入力欄に <code>@</code> を入力してプラグインを選び、「川崎市議会での空き家に関する議論を調べて」のように質問します。</li>
+            </ol>
+            <p class="docs-note">
+                プラグインの一覧は、契約プランにかかわらず利用できます（2026年12月時点のOpenAIの説明による）。
+                利用できるプラグインは、地域や組織の設定によって異なる場合があります。
+                Business・Enterprise・Eduで接続できない場合は、組織の管理者に確認してください。
+                公開時点のプラグインには、予算書・決算書などの財政資料と、国連関係の資料の検索は含まれていません。
+                <a href="https://help.openai.com/en/articles/20001256" target="_blank" rel="noopener">プラグインに関する公式説明</a>
+            </p>
+
+            <h3>MCPサーバーとして追加する（Business・Enterprise・Edu）</h3>
+            <p>
+                Business・Enterprise・Eduプランでは、プラグインの代わりに、本サイトのMCPサーバーを直接追加することもできます。
+                直接追加した場合は、すべての検索機能を利用できます。
                 設定にはパソコンのブラウザが必要で、スマートフォンのアプリからは設定できません。
             </p>
             <ol class="docs-steps">
@@ -81,11 +99,7 @@ function api_guide_h(?string $value): string
                 他のメンバーに追加を許可することもできます。メニューが表示されない場合は、組織の管理者に確認してください。
             </p>
             <p>
-                <strong>Free・Go・Plus・Proをお使いの方へ：</strong>
-                OpenAIのプラグインディレクトリへ「日本自治体会議録例規集横断調査」という名称で掲載を申請していますが、
-                2026年12月14日時点で審査中です。掲載されるまでは、これらのプランのChatGPTからは利用できません。
                 以前ご案内していた「GPTを作成」の「アクション」は、OpenAIがGPT（カスタムGPT）の提供を2026年12月11日に終了したため、利用できなくなりました。
-                Claudeは無料版でも接続できます（上記の手順を参照）。
             </p>
             <p>
                 <a href="https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta" target="_blank" rel="noopener">ChatGPTのMCPに関する公式説明</a>
