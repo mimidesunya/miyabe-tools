@@ -120,7 +120,7 @@ foreach ($prefs as $groups) {
                     </tbody>
                 </table>
             </div>
-            <p>数字は自治体の数です。ここにない道府県は、入札結果を収集しています。</p>
+            <p>数字は自治体の数です。<a href="#nai">ページのない市区町村とその理由</a>は、この下にまとめています。ここにない道府県は、入札結果を収集しています。</p>
         </section>
         <?php endif; ?>
         <?php foreach ($prefs as $pref => $groups): ?>
@@ -151,8 +151,33 @@ foreach ($prefs as $groups) {
                     </ul>
                 <?php endif; ?>
                 <?php endforeach; ?>
+                <?php if (isset(NYUSATSU_MISSING[$pref])): ?>
+                <p>ページのない市町村：<?php echo notes_h(implode('、', array_merge(...array_column(NYUSATSU_MISSING[$pref], 'places')))); ?>（<a href="#nai-<?php echo $prefAnchor($pref); ?>">理由</a>）</p>
+                <?php endif; ?>
             </section>
         <?php endforeach; ?>
+
+        <section class="docs-section" id="nai">
+            <h2>ページのない市区町村とその理由</h2>
+            <p>
+                次の市区町村は、都県の共同システムに入札結果がないなどの理由で、調べられていません。
+                各市町村の公式サイトは2026年12月に確認しました。
+                入札結果が公開されているページをご存じの場合は、<a href="/support/">お問い合わせ</a>からお知らせください。
+            </p>
+            <?php foreach (NYUSATSU_MISSING as $pref => $rows): ?>
+            <h3 id="nai-<?php echo $prefAnchor($pref); ?>"><?php echo notes_h($pref); ?></h3>
+            <ul>
+                <?php foreach ($rows as $row): ?>
+                <li><strong><?php echo notes_h(implode('、', $row['places'])); ?></strong>：<?php echo notes_h($row['reason']); ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endforeach; ?>
+            <h3>東京都・茨城県</h3>
+            <ul>
+                <li><strong>東京都内の区市町村</strong>：電子調達サービスの入札結果に、落札した会社の金額しか掲載されていない</li>
+                <li><strong>茨城県と県内の市町村</strong>：入札結果に、予定価格も最低制限価格も掲載されていない</li>
+            </ul>
+        </section>
 
         <section class="docs-section" id="shirabekata">
             <h2>調査方法</h2>
@@ -190,14 +215,10 @@ foreach ($prefs as $groups) {
             <p>
                 各都県の電子入札システムや入札情報サービスなどで公開されている入札結果を使いました。
                 神奈川県では、<a href="https://nyusatsu.e-kanagawa.lg.jp/" target="_blank" rel="noopener">かながわ電子入札共同システム</a>、横浜市・川崎市の入札情報サイト、逗子市・愛川町・真鶴町・山北町が公開しているPDFを使っています。
+                千葉県の柏市は、<a href="https://www.city.kashiwa.lg.jp/jigyosha/tender_contract/nyusatsujoho/hyojiyou/kekka.html" target="_blank" rel="noopener">市の入札結果のページ</a>を使っています。
                 随意契約（入札をしない契約）と、企画の審査で選ぶ契約は除いています。一部事務組合や広域連合の入札は、一部を除いて調査していません。
                 掲載期間は自治体によって異なり、1〜2年分しかない場合があります。
             </p>
-            <p>次の自治体は、公開されている項目が足りないため調べていません。</p>
-            <ul>
-                <li><strong>東京都内の区市町村</strong>：電子調達サービスの入札結果に、落札した会社の金額しか掲載されていない</li>
-                <li><strong>茨城県と県内の市町村</strong>：入札結果に、予定価格も最低制限価格も掲載されていない</li>
-            </ul>
         </section>
 <?php endif; ?>
     </main>

@@ -76,4 +76,28 @@ foreach ($real as $verdict => $items) {
 }
 check('頁がある', $slugs !== []);
 
+// ページのない市町村の一覧。ページのある都県は、ページとこの一覧で全市町村がちょうどそろう（東京都は都だけを調べている）
+$master = [];
+foreach (array_slice(file(dirname(__DIR__) . '/data/municipalities/municipality_master.tsv', FILE_IGNORE_NEW_LINES) ?: [], 1) as $line) {
+    $row = explode("\t", $line);
+    if ($row[1] === 'municipality' && str_ends_with($row[3], '000')) {
+        $master[$row[5]][] = $row[7];
+    }
+}
+$pages = [];
+foreach ($real as $items) {
+    foreach ($items as $item) {
+        $pages[$item['pref']][] = $item['place'];
+    }
+}
+foreach ($pages as $pref => $places) {
+    if ($pref === '東京都') {
+        continue;
+    }
+    $missing = array_merge([], ...array_column(NYUSATSU_MISSING[$pref] ?? [], 'places'));
+    check("{$pref}: ページのある市町村を「ページのない市町村」に載せていない", array_intersect($missing, $places) === []);
+    check("{$pref}: 全市町村に、ページか、ページのない理由がある", array_diff($master[$pref], $missing, $places) === [] && array_diff($missing, $master[$pref]) === []);
+}
+check('ページのない都道府県を一覧に載せていない', array_diff(array_keys(NYUSATSU_MISSING), array_keys($pages)) === []);
+
 exit($failures === 0 ? 0 : 1);
