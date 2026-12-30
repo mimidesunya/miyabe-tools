@@ -47,6 +47,9 @@ check('続く行は空白なしでつなぐ', str_contains($html, '<p>一行目�
 check('箇条書きと太字', str_contains($html, '<ul><li>箇条 <strong>太字</strong></li>'));
 check('サイト内のリンクは同じタブで、& はエスケープ', str_contains($html, '<a href="/search/?q=a&amp;b=c">サイト内</a>'));
 check('番号付きは別の並び', str_contains($html, '</ul>') && str_contains($html, '<ol><li>番号</li></ol>'));
+$wide = notes_render_markdown("| 時期 | 自治体 | 内容 |\n|---|---|---|\n| 2026年 | [池田市](/a) | 市が、**指定管理者**の募集を始めた。応募は1団体だけだった。 |");
+check('欄の長い 3 列の表は、スマホで積み重ねる印と列の名前を付ける', str_contains($wide, '<table class="table-stack">') && str_contains($wide, '<td>2026年</td><td class="is-short" data-label="自治体"><span><a href="/a">池田市</a></span></td>') && str_contains($wide, '<td data-label="内容">'));
+check('欄の短い 3 列の表は表のまま', str_contains(notes_render_markdown("| 団体 | 前回 | 今回 |\n|---|---|---|\n| A | 1 | 2 |"), '<table class="table-cols">'));
 check('表は見出しの行を th に', str_contains($html, '<th scope="col">いつ</th>') && str_contains($html, '<td>2026年</td>') && !str_contains($html, '---'));
 check('注記', str_contains($html, '<div class="docs-note">注記</div>'));
 check('HTML はエスケープ', str_contains($html, '&lt;script&gt;') && !str_contains($html, '<script>'));

@@ -116,7 +116,7 @@
 /* 主題・委員会の目次: 名前と数の 2 列 */
 .un-topic-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: 0 24px;
     margin: 0;
     padding: 0;

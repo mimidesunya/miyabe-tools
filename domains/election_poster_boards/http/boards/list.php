@@ -243,6 +243,31 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
             .container { padding: 0 10px; }
             table { font-size: 14px; }
             th, td { padding: 8px 10px; }
+            .header { flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; }
+            .header-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; line-height: 1.8; }
+            .header-links a, .header-links select { margin-left: 0; }
+        }
+
+        .status { white-space: nowrap; }
+        .board-count { margin-right: 15px; color: #666; }
+
+        /* スマホでは列に分けず、掲示場を 1 か所ずつ「番号・状態」「住所」「設置場所」「記録日時」の順に積む */
+        @media (max-width: 600px) {
+            .board-count { margin-right: 0; }
+            select { min-height: 40px; font-size: 16px; }
+            .header-links select { font-size: 16px; }
+            .batch-controls label { margin-left: 0 !important; }
+            table, tbody { display: block; font-size: 15px; }
+            thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+            tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 14px; border-bottom: 1px solid #e5e9ee; }
+            td { padding: 0; border-bottom: 0; line-height: 1.6; }
+            td.board-code { grid-area: 1 / 1; font-weight: 700; }
+            td.board-status { grid-area: 1 / 2; }
+            td.board-address, td.board-place, td.board-updated, td[colspan] { grid-column: 1 / -1; }
+            td.board-address { color: #55606c; font-size: 14px; }
+            td.board-updated { color: #64748b; font-size: 13px; }
+            td.board-updated::before { content: "記録 "; }
+            td.board-updated.is-none { display: none; }
         }
     </style>
 </head>
@@ -254,7 +279,7 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
             <div class="header-meta"><?php echo h($municipalityName . ($ward !== null ? '　' . $ward : '')); ?><?php if ($record !== null): ?>・<?php echo h((string)$record['item']['title']); ?>（グループ「<?php echo h((string)$record['group']['name']); ?>」の記録。グループの参加者のみ閲覧可）<?php endif; ?></div>
         </div>
         <div class="header-links">
-            <span style="color: #666; margin-right: 15px;"><?php echo count($boards); ?> 件</span>
+            <span class="board-count"><?php echo count($boards); ?> 件</span>
             <a href="/">トップ</a>
             <?php $mapQuery = ltrim(($record !== null ? '&r=' . rawurlencode($record['record']) : '') . poster_boards_ward_query($ward), '&'); ?>
             <a href="/boards/<?php echo h($requestSlug); ?>/<?php echo $mapQuery !== '' ? '?' . h($mapQuery) : ''; ?>">地図で表示</a>
@@ -346,10 +371,10 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
                     <?php else: ?>
                         <?php foreach ($boards as $board): ?>
                             <tr>
-                                <td><?php echo h($board['code']); ?></td>
-                                <td><?php echo h($board['address']); ?></td>
-                                <td><?php echo h($board['place']); ?></td>
-                                <td>
+                                <td class="board-code"><?php echo h($board['code']); ?></td>
+                                <td class="board-address"><?php echo h($board['address']); ?></td>
+                                <td class="board-place"><?php echo h($board['place']); ?></td>
+                                <td class="board-status">
                                     <?php if (!empty($board['status'])): ?>
                                         <span class="status status-<?php echo h($board['status']); ?>">
                                             <?php echo h($statusLabels[$board['status']] ?? $board['status']); ?>
@@ -358,7 +383,7 @@ $pageTitle = '掲示場の一覧 - ' . ($record !== null ? (string)$record['item
                                         -
                                     <?php endif; ?>
                                 </td>
-                                <td><?php echo h(!empty($board['updated_at']) ? app_format_tokyo_datetime((string)$board['updated_at']) : '-'); ?></td>
+                                <td class="board-updated<?php echo empty($board['updated_at']) ? ' is-none' : ''; ?>"><?php echo h(!empty($board['updated_at']) ? app_format_tokyo_datetime((string)$board['updated_at']) : '-'); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

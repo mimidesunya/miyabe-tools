@@ -116,6 +116,60 @@
     white-space: nowrap;
 }
 
+/* 決定の表。狭い画面では列に分けず、1 件ずつ積み重ねる（4 列のままだと理由の欄が 1 文字幅になる） */
+@media (max-width: 620px) {
+    .gyosei-decisions,
+    .gyosei-decisions tbody {
+        display: block;
+    }
+
+    .gyosei-decisions thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .gyosei-decisions tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .gyosei-decisions td {
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .gyosei-decisions td:empty {
+        display: none;
+    }
+
+    .gyosei-decisions .nowrap {
+        white-space: normal;
+    }
+
+    .gyosei-decisions .gyosei-decision-result,
+    .gyosei-decisions .gyosei-decision-reason {
+        flex-basis: 100%;
+    }
+
+    .gyosei-decisions .gyosei-decision-result {
+        font-weight: 700;
+    }
+
+    .gyosei-decisions .gyosei-decision-reason::before {
+        content: "不開示の部分";
+        display: block;
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.875rem;
+    }
+}
+
 .gyosei-docs,
 .gyosei-cases,
 .gyosei-pages {
@@ -149,6 +203,7 @@
 }
 
 .gyosei-doc-links a {
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -332,10 +387,23 @@
     font-size: 0.9375rem;
 }
 
+/* 列が 1 文字幅まで縮むと縦書きのようになって読めない。短い欄は折り返さず、長い欄には最低の幅を取り、
+   入りきらない表は横に動かして読む（欄の長さの分け方は lib/gyosei.php の gyosei_render_ocr）。 */
 .ocr-table td {
     padding: 6px 8px;
     border: 1px solid var(--line);
     vertical-align: top;
+    white-space: nowrap;
+}
+
+.ocr-table .ocr-m,
+.ocr-table .ocr-l {
+    white-space: normal;
+    min-width: 6em;
+}
+
+.ocr-table .ocr-l {
+    min-width: 10em;
 }
 
 .gyosei-empty {

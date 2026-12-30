@@ -128,6 +128,15 @@ async function updateCounts() {
 	} catch (_) { /* ignore */ }
 }
 
+// 吹き出しが上の帯と検索欄の裏に隠れないよう、狭い画面では上を空ける。
+// 画面の高さが足りないときは、記録の入力欄が下に切れないほうを優先する。
+function popupTopInset() {
+	const controls = document.getElementById('controls');
+	if (window.innerWidth > 600 || !controls) return 12;
+	const below = Math.round(controls.getBoundingClientRect().bottom) + 8;
+	return Math.max(12, Math.min(below, window.innerHeight - 290));
+}
+
 // Load markers
 function clearMarkers() {
 	markers.forEach(m => map.removeLayer(m));
@@ -212,13 +221,13 @@ function loadAll(skipFitBounds = false) {
 				iconSize: null,
 				iconAnchor: [0, 0]
 			});
-			const maxPopupWidth = Math.min(460, Math.max(320, window.innerWidth - 32));
+			const maxPopupWidth = Math.min(460, window.innerWidth - 44);
 			const marker = L.marker([showLat, showLng], { icon: codeIcon })
 				.addTo(map)
 				.bindPopup(baseHtml, {
 					maxWidth: maxPopupWidth,
 					minWidth: Math.min(320, maxPopupWidth),
-					autoPanPaddingTopLeft: [20, 12],
+					autoPanPaddingTopLeft: [20, popupTopInset()],
 					autoPanPaddingBottomRight: [20, 12]
 				});
 

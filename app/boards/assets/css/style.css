@@ -385,15 +385,27 @@ body {
 }
 
 @media (max-width:600px) {
+  /* 16px 未満の入力欄は、iPhone で押すと画面が拡大される */
   #search-input {
-    font-size: 13px;
-    min-width: 160px;
-    padding: 5px 8px;
+    box-sizing: border-box;
+    width: min(204px, calc(100vw - 152px));
+    min-width: 0;
+    padding: 6px 8px;
   }
 
   #search-btn {
-    font-size: 13px;
-    padding: 5px 10px;
+    font-size: 14px;
+    padding: 7px 10px;
+  }
+
+  /* 吹き出しの字に地図のボタンが重ならないよう、開いている間は隠す */
+  #map:has(.leaflet-popup) .leaflet-top.leaflet-left {
+    visibility: hidden;
+  }
+
+  .leaflet-popup-content input,
+  .leaflet-popup-content select {
+    font-size: 16px;
   }
 }
 

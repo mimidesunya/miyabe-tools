@@ -236,6 +236,13 @@ if (!poster_boards_is_admin($me)) {
     header .links a { color: var(--accent); text-decoration:none; }
     header .links select { padding: 6px 10px; border:1px solid #d1d5db; border-radius:999px; font-size:13px; }
 
+    @media(max-width:600px){
+      header { flex-wrap:wrap; gap:8px 16px; }
+      header .title { white-space:nowrap; }
+      header .links select, .container .bulk-reassign select { min-height:40px; max-width:100%; font-size:16px; }
+      .toolbar a { padding:6px 0; }
+    }
+
     .container { max-width: 1080px; margin: 18px auto; padding: 0 12px; }
     .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; color: var(--muted); }
     .toolbar a { color: var(--accent); text-decoration: none; }
@@ -261,7 +268,8 @@ if (!poster_boards_is_admin($me)) {
     .avatar { width:56px; height:56px; border-radius:50%; background:#eee; flex:0 0 auto; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:22px; color:#999; }
     .avatar img { width:100%; height:100%; object-fit:cover; }
     .card .name { font-weight:700; }
-    .muted { color: var(--muted); font-size: 13px; }
+    .muted { color: var(--muted); font-size: 13px; overflow-wrap:anywhere; }
+    .card > div:last-child { min-width:0; }
     .stats { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:6px; margin-top:8px; }
     .stat { background:#f7fafc; border:1px solid #e6edf5; border-radius:8px; padding:6px 8px; text-align:center; }
     .stat .label { font-size:12px; color:#53657a; }

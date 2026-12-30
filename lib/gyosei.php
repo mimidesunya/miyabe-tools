@@ -324,6 +324,19 @@ function gyosei_bytes_label(int $bytes): string
 }
 
 /**
+ * 表の欄の長さの区分。全角 6 文字までは無印（折り返さない）、20 文字までは ocr-m、それより長ければ ocr-l。
+ * 狭い画面で列が 1 文字幅まで縮まないように、gyosei.css が最低の幅を付ける。
+ */
+function gyosei_ocr_cell_class(string $cell): string
+{
+    $width = 0;
+    foreach (preg_split('/<br\s*\/?>/i', str_replace('**', '', $cell)) ?: [] as $line) {
+        $width = max($width, mb_strwidth(trim($line), 'UTF-8'));
+    }
+    return $width <= 12 ? '' : ($width <= 40 ? ' class="ocr-m"' : ' class="ocr-l"');
+}
+
+/**
  * 文字起こしの Markdown を HTML にする。mimi-ocr の書き方（見出し・表・太字・`### --右` の寄せの印）だけを扱う。
  * 中身はすべてエスケープし、表の中の <br> だけを改行に戻す。
  */
@@ -354,7 +367,7 @@ function gyosei_render_ocr(string $markdown): string
             if (preg_match('/^\s*:?-{2,}:?\s*$/', $cells[0] ?? '') === 1) {
                 continue; // 見出しの下の区切り
             }
-            $rows .= '<tr>' . implode('', array_map(static fn(string $cell): string => '<td>' . $inline($cell) . '</td>', $cells)) . '</tr>';
+            $rows .= '<tr>' . implode('', array_map(static fn(string $cell): string => '<td' . gyosei_ocr_cell_class($cell) . '>' . $inline($cell) . '</td>', $cells)) . '</tr>';
         }
         $out[] = '<div class="table-scroll"><table class="ocr-table">' . $rows . '</table></div>';
         $table = [];

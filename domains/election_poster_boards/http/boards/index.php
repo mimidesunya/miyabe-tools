@@ -131,12 +131,21 @@ if ($ward !== null) {
       line-height: 1.2;
     }
     #gps-btn.active .gps-hint { display: none; }
+    /* 地図の拡大・縮小と種類のボタンが上の帯の裏に隠れないよう、帯の下に置く */
+    #map .leaflet-top.leaflet-left { top: var(--boards-map-buttons-top, 90px); }
+    #map .leaflet-top.leaflet-left .leaflet-control { margin-top: 4px; }
     @media (max-width: 480px) {
       #page-header {
         right: 8px;
       }
       .page-links { flex-wrap: wrap; width: 100%; margin-left: 0; }
       .page-links select { max-width: 100%; flex: 1 1 auto; }
+    }
+    @media (max-width: 600px) {
+      .page-links select { padding: 4px 8px; font-size: 16px; }
+      .page-links a { padding: 7px 11px; font-size: 13px; }
+      .page-links a.kml-link { padding: 7px 9px; color: #667; font-size: 12px; }
+      .gps-hint { font-size: 11px; opacity: 0.8; }
     }
   </style>
 </head>
@@ -184,7 +193,7 @@ if ($ward !== null) {
       <a id="auth-logout" href="/line/logout.php" style="display:none;">ログアウト</a>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
-      <input id="search-input" type="text" placeholder="番号・住所・設置場所で検索" />
+      <input id="search-input" type="text" placeholder="番号・住所・場所で検索" />
       <button id="search-btn">検索</button>
       <button id="help-btn">使い方</button>
     </div>
@@ -277,11 +286,21 @@ if ($ward !== null) {
     function adjust(){
       var h=document.getElementById('page-header');
       var c=document.getElementById('controls');
-      if(h&&c) c.style.top=(h.getBoundingClientRect().bottom+8)+'px';
+      if(!h||!c) return;
+      var bottom=h.getBoundingClientRect().bottom;
+      c.style.top=(bottom+8)+'px';
+      // 狭い画面では検索欄が左端まで来るので、地図のボタンはその下に置く
+      var s=document.getElementById('search-input');
+      if(s&&window.innerWidth<=600) bottom=Math.max(bottom, s.getBoundingClientRect().bottom);
+      document.documentElement.style.setProperty('--boards-map-buttons-top', bottom+'px');
     }
     adjust();
     window.addEventListener('resize',adjust);
-    if(window.ResizeObserver) new ResizeObserver(adjust).observe(document.getElementById('page-header'));
+    if(window.ResizeObserver) {
+      var o=new ResizeObserver(adjust);
+      o.observe(document.getElementById('page-header'));
+      o.observe(document.getElementById('controls'));
+    }
   })();
   </script>
   <script type="module" src="/boards/assets/js/main.js?v=<?php echo $assetVer; ?>"></script>

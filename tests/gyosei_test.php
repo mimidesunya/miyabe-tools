@@ -25,6 +25,7 @@ check('同じ段落の行は改行でつなぐ', str_contains($html, '<p>8川区
 check('見出しは太字の段落', str_contains($html, '<p class="ocr-heading">開示請求承諾通知書</p>'));
 check('表は表にし、区切りの行は出さない', substr_count($html, '<tr>') === 2 && !str_contains($html, ':---'));
 check('表の中の <br> は改行に戻す', str_contains($html, '<td>池上<br>文書</td>'));
+check('短い欄には印を付けない・長い欄には最低の幅の印を付ける', gyosei_ocr_cell_class(' 池上<br>文書 ') === '' && gyosei_ocr_cell_class('市協議会事務所の会議室') === ' class="ocr-m"' && gyosei_ocr_cell_class(str_repeat('長い理由', 6)) === ' class="ocr-l"');
 check('太字', str_contains($html, '<strong>電磁的記録</strong>'));
 check('ほかの HTML はエスケープする', str_contains($html, '&lt;script&gt;') && !str_contains($html, '<script>'));
 

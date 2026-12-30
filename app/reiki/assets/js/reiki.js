@@ -91,6 +91,18 @@ document.addEventListener('DOMContentLoaded', function() {
         checkboxes.forEach((checkbox) => checkbox.addEventListener('change', updateCount));
     });
 
+    // ─── 表の欄に長さの印を付ける（狭い画面での最低の幅は reiki.css） ───
+    // 縦に長く結合した欄は、原本どおり縦に並んでも読めるので広げない。
+    document.querySelectorAll('.law-content td, .law-content th').forEach(cell => {
+        if (cell.colSpan > 1 || cell.rowSpan > 3 || cell.querySelector('table')) return;
+        const blocks = cell.querySelectorAll('p, div, li');
+        const longest = Array.from(blocks.length > 0 ? blocks : [cell])
+            .reduce((max, block) => Math.max(max, block.textContent.trim().length), 0);
+        if (longest >= 2) {
+            cell.classList.add(longest <= 3 ? 'cell-xs' : (longest <= 6 ? 'cell-s' : (longest <= 24 ? 'cell-m' : 'cell-l')));
+        }
+    });
+
     // ─── Collapsible filters on mobile ───
     const isCompactLayout = window.matchMedia('(max-width: 1024px)').matches;
     document.querySelectorAll('.filter-block').forEach(block => {

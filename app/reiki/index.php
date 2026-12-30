@@ -132,7 +132,7 @@ elseif ($isLanding) $layoutClasses .= ' is-landing';
                     <?php echo h((string)$total); ?>件の例規<?php echo $isLanding ? 'があります' : 'が見つかりました'; ?>
                 </div>
                 <div style="font-size:14px; color:#64748b;">
-                    左の一覧から例規を選択すると、本文を表示します。
+                    一覧から例規を選択すると、本文を表示します。
                 </div>
             </div>
         <?php else: ?>

@@ -451,6 +451,11 @@ body.reiki-page {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
     }
+    /* 列が 1 文字幅まで縮まないよう最低の幅を取る（印は reiki.js。入りきらない表は横に動かして読む） */
+    .law-content .cell-xs { white-space: nowrap; }
+    .law-content .cell-s { min-width: 6em; }
+    .law-content .cell-m { min-width: 8em; }
+    .law-content .cell-l { min-width: 11em; }
     .law-content {
         font-size: 15px;
         line-height: 1.8;
@@ -462,6 +467,10 @@ body.reiki-page {
    Small phones (≤400px)
    ═══════════════════════════════════════ */
 @media (max-width: 400px) {
+    /* 自治体の名前が長いときは、選ぶ欄を次の行へ送る */
+    .header { flex-wrap: wrap; }
+    .header-tools { flex: 1 1 190px; min-width: 0; }
+    .municipality-switch { max-width: 100%; }
     .header h1 { font-size: 16px; }
     .content { padding: 6px; }
     .card { padding: 10px; }

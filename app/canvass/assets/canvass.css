@@ -120,6 +120,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
         clip: rect(0 0 0 0);
     }
     .bar button { padding: 6px 9px; }
+    /* 名簿の名前は 2 行まで出す（1 行だと頭の数文字しか読めない） */
+    .bar h1 {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 0.8125rem;
+        line-height: 1.35;
+        white-space: normal;
+    }
 }
 
 /* 地図の操作ボタンを上の帯の下へ下げる（帯の高さは JS が --bar-h に入れる）。 */

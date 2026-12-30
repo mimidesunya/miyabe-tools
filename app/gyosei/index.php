@@ -380,15 +380,15 @@ if ($notFound) {
     <section class="gyosei-section">
         <h2>決定</h2>
         <div class="table-scroll">
-            <table class="gyosei-table">
+            <table class="gyosei-table gyosei-decisions">
                 <thead><tr><th scope="col">日付</th><th scope="col">番号</th><th scope="col">結果</th><th scope="col">不開示の部分</th></tr></thead>
                 <tbody>
 <?php foreach ((array)$case['decisions'] as $decision): ?>
                     <tr>
                         <td class="nowrap"><?php echo gyosei_h(gyosei_date_label((string)($decision['date'] ?? ''))); ?></td>
                         <td class="nowrap"><?php echo gyosei_h((string)($decision['number'] ?? '')); ?></td>
-                        <td class="nowrap"><?php echo gyosei_h((string)($decision['result'] ?? '')); ?></td>
-                        <td><?php echo gyosei_h((string)($decision['withheld_reason'] ?? '')); ?></td>
+                        <td class="nowrap gyosei-decision-result"><?php echo gyosei_h((string)($decision['result'] ?? '')); ?></td>
+                        <td class="gyosei-decision-reason"><?php echo gyosei_h((string)($decision['withheld_reason'] ?? '')); ?></td>
                     </tr>
 <?php endforeach; ?>
                 </tbody>

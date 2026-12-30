@@ -660,9 +660,15 @@ mark {
 
 /* ---- 表 ---- */
 
+/* 横に続きがあるときだけ、その側の端に影を出す（スマホではスクロールバーが見えず、隠れた列に気づけない） */
 .table-scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    background:
+        linear-gradient(90deg, var(--paper) 40%, rgba(255, 255, 255, 0)) left / 32px 100% no-repeat local,
+        linear-gradient(270deg, var(--paper) 40%, rgba(255, 255, 255, 0)) right / 32px 100% no-repeat local,
+        linear-gradient(90deg, rgba(20, 32, 44, 0.22), rgba(20, 32, 44, 0)) left / 12px 100% no-repeat scroll,
+        linear-gradient(270deg, rgba(20, 32, 44, 0.22), rgba(20, 32, 44, 0)) right / 12px 100% no-repeat scroll;
 }
 
 /* ---- 説明のページ（AIで調べる・規約・プライバシー・お問い合わせ） ---- */
@@ -1140,6 +1146,106 @@ mark {
     font-weight: 700;
 }
 
+/* 数字の列が並ぶ表は、列の名前を折り返して幅を取らせない */
+.notes-body .table-cols th {
+    min-width: 5em;
+    white-space: normal;
+}
+
+/* スマホの表。列が 1 文字幅まで縮まないようにする（印の付け方は lib/notes.php の notes_render_table） */
+@media (max-width: 640px) {
+    .notes-body th {
+        min-width: 4em;
+        white-space: normal;
+    }
+
+    .notes-body .table-long-first td:first-child {
+        width: 34%;
+        min-width: 6em;
+        white-space: normal;
+    }
+
+    .notes-body .table-cols th {
+        min-width: 4em;
+    }
+
+    .notes-body .table-cols th,
+    .notes-body .table-cols td {
+        padding-inline: 6px;
+    }
+
+    .notes-body .table-cols td:first-child {
+        min-width: 6em;
+        white-space: normal;
+    }
+
+    /* 欄の長い 3 列以上の表は、1 行ずつ積み重ねる */
+    .notes-body .table-stack,
+    .notes-body .table-stack tbody {
+        display: block;
+    }
+
+    .notes-body .table-stack thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .notes-body .table-stack tr {
+        display: grid;
+        gap: 4px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .notes-body .table-stack tr:first-child {
+        border-top: 1px solid var(--line);
+    }
+
+    .notes-body .table-stack td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border-bottom: 0;
+        white-space: normal;
+    }
+
+    .notes-body .table-stack td:first-child {
+        font-weight: 700;
+    }
+
+    .notes-body .table-stack td:empty {
+        display: none;
+    }
+
+    .notes-body .table-stack td[data-label]:not([data-label=""])::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    .notes-body .table-stack td.is-short {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+    }
+
+    .notes-body .table-stack td.is-short::before {
+        flex: 0 0 9.5em;
+    }
+}
+
+@media (max-width: 340px) {
+    .notes-body td:first-child {
+        min-width: 5.5em;
+        white-space: normal;
+    }
+}
+
 .notes-list {
     list-style: none;
     padding-left: 0 !important;
@@ -1211,21 +1317,14 @@ mark {
     min-width: 7em;
 }
 
-/* 4 列の表は、スマホで右端の列が隠れないよう詰める */
+/* 欄の短い 3 列以上の表は、スマホで右端の列が隠れないよう詰める（欄の長い表は .table-stack で積み重ねる） */
 @media (max-width: 640px) {
-    .nyusatsu-body td:first-child:nth-last-child(4) ~ td {
+    .nyusatsu-body .table-cols td {
         min-width: 0;
     }
 
-    .nyusatsu-body td:first-child:nth-last-child(4) ~ td:last-child {
+    .nyusatsu-body .table-cols td:not(:first-child) {
         white-space: nowrap;
-    }
-
-    .nyusatsu-body th:first-child:nth-last-child(4),
-    .nyusatsu-body th:first-child:nth-last-child(4) ~ th,
-    .nyusatsu-body td:first-child:nth-last-child(4),
-    .nyusatsu-body td:first-child:nth-last-child(4) ~ td {
-        padding-inline: 6px;
     }
 }
 
@@ -1234,6 +1333,16 @@ mark {
 }
 
 /* 一覧の都道府県別の表。2 列目からは自治体の数 */
+@media (max-width: 340px) {
+    .nyusatsu-summary table {
+        table-layout: fixed;
+    }
+
+    .nyusatsu-summary th {
+        white-space: normal;
+    }
+}
+
 .nyusatsu-summary td:not(:first-child),
 .nyusatsu-summary th:not(:first-child) {
     text-align: right;

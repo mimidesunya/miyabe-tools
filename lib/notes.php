@@ -158,6 +158,66 @@ function notes_render_inline(string $text): string
     return preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $html) ?? $html;
 }
 
+/** 表の欄の長さ（半角 1・全角 2）。太字の印とリンク先は数えない。 */
+function notes_cell_width(string $cell): int
+{
+    return mb_strwidth(notes_cell_text($cell), 'UTF-8');
+}
+
+/** 欄の文字だけ（太字の印とリンク先を外す）。 */
+function notes_cell_text(string $cell): string
+{
+    return str_replace('**', '', preg_replace('/\[([^\[\]]+)\]\([^\s()]*\)/u', '$1', $cell) ?? $cell);
+}
+
+/**
+ * 表を HTML にする。狭い画面で列が 1 文字幅まで縮まないよう、列の数と欄の長さで印を付ける（見た目は site.css の .notes-body）。
+ * - table-stack: 3 列以上で欄が長い表。スマホでは列に分けず、1 行ずつ積み重ねる（列の名前は data-label から出す）
+ * - table-cols: 3 列以上で欄が短い表。スマホでも表のまま
+ * - table-long-first: 2 列で、1 列目が長い表。スマホでは 1 列目を折り返す
+ *
+ * @param list<string>|null $head
+ * @param list<list<string>> $rows
+ */
+function notes_render_table(?array $head, array $rows): string
+{
+    $widths = [];
+    foreach ($rows as $cells) {
+        foreach ($cells as $i => $cell) {
+            $widths[$i] = max($widths[$i] ?? 0, notes_cell_width($cell));
+        }
+    }
+    $class = '';
+    if (count($widths) >= 3) {
+        $class = $head !== null && array_sum($widths) > 40 ? 'table-stack' : 'table-cols';
+    } elseif (count($widths) === 2 && $widths[0] > 16) {
+        $class = 'table-long-first';
+    }
+    $html = '<div class="table-scroll"><table' . ($class !== '' ? ' class="' . $class . '"' : '') . '>';
+    if ($head !== null) {
+        $html .= '<thead><tr>' . implode('', array_map(static fn(string $cell): string => '<th scope="col">' . notes_render_inline($cell) . '</th>', $head)) . '</tr></thead>';
+    }
+    $html .= '<tbody>';
+    foreach ($rows as $cells) {
+        $html .= '<tr>';
+        foreach ($cells as $i => $cell) {
+            $attributes = '';
+            $content = notes_render_inline($cell);
+            if ($class === 'table-stack' && $i > 0) {
+                $attributes = ' data-label="' . notes_h(notes_cell_text($head[$i] ?? '')) . '"';
+                if ($widths[$i] <= 30) {
+                    // 列の名前と横に並べるので、太字などで文字が分かれないよう 1 つにまとめる
+                    $attributes = ' class="is-short"' . $attributes;
+                    $content = $content !== '' ? '<span>' . $content . '</span>' : '';
+                }
+            }
+            $html .= '<td' . $attributes . '>' . $content . '</td>';
+        }
+        $html .= '</tr>';
+    }
+    return $html . '</tbody></table></div>';
+}
+
 /**
  * 本文の Markdown を HTML にする。扱うのは次だけ。
  * 「## 」「### 」の見出し、段落（続く行はそのままつなぐ。日本語の文なので空白を挟まない）、
@@ -189,15 +249,7 @@ function notes_render_markdown(string $markdown): string
                 $head = $rows[0];
                 $rows = array_slice($rows, 2);
             }
-            $html = '<div class="table-scroll"><table>';
-            if ($head !== null) {
-                $html .= '<thead><tr>' . implode('', array_map(static fn(string $cell): string => '<th scope="col">' . notes_render_inline($cell) . '</th>', $head)) . '</tr></thead>';
-            }
-            $html .= '<tbody>';
-            foreach ($rows as $cells) {
-                $html .= '<tr>' . implode('', array_map(static fn(string $cell): string => '<td>' . notes_render_inline($cell) . '</td>', $cells)) . '</tr>';
-            }
-            $out[] = $html . '</tbody></table></div>';
+            $out[] = notes_render_table($head, $rows);
             $table = [];
         }
         if ($quote !== []) {
