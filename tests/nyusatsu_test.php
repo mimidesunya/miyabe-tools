@@ -76,11 +76,11 @@ foreach ($real as $verdict => $items) {
 }
 check('頁がある', $slugs !== []);
 
-// ページのない自治体の一覧。ページのある都道府県は、ページとこの一覧で、都道府県と全市町村がちょうどそろう（東京都は都だけを調べている。北方領土の6村は除く）
+// ページのない自治体の一覧。ページのある都道府県は、ページとこの一覧で、都道府県と全市町村がちょうどそろう（東京都は区も数える。北方領土の6村は除く）
 $master = [];
 foreach (array_slice(file(dirname(__DIR__) . '/data/municipalities/municipality_master.tsv', FILE_IGNORE_NEW_LINES) ?: [], 1) as $line) {
     $row = explode("\t", $line);
-    if ($row[1] === 'prefecture' || ($row[1] === 'municipality' && str_ends_with($row[3], '000') && !in_array($row[2], ['01695', '01696', '01697', '01698', '01699', '01700'], true))) {
+    if ($row[1] === 'prefecture' || $row[1] === 'special_ward' || ($row[1] === 'municipality' && str_ends_with($row[3], '000') && !in_array($row[2], ['01695', '01696', '01697', '01698', '01699', '01700'], true))) {
         $master[$row[5]][] = $row[7];
     }
 }
@@ -91,9 +91,6 @@ foreach ($real as $items) {
     }
 }
 foreach ($pages as $pref => $places) {
-    if ($pref === '東京都') {
-        continue;
-    }
     $missing = array_merge([], ...array_column(NYUSATSU_MISSING[$pref] ?? [], 'places'));
     check("{$pref}: ページのある市町村を「ページのない自治体」に載せていない", array_intersect($missing, $places) === []);
     check("{$pref}: 同じ自治体を2回載せていない", count($missing) === count(array_unique($missing)));
