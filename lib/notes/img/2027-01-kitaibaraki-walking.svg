@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400" font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic','Meiryo',sans-serif" role="img">
+<rect width="480" height="400" fill="#ffffff"/>
+<text x="16" y="26" font-size="15" fill="#16202a" font-weight="bold" text-anchor="start">ノルディックウォーキング事業の参加者数（人）</text>
+<line x1="16" y1="262" x2="464" y2="262" stroke="#aab3bc" stroke-width="1"/>
+<path d="M31.0,262 V102.9 q0,-4 4,-4 H61.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="48.0" y="90.9" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">516</text>
+<text x="48.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">平成26</text>
+<path d="M95.0,262 V76.0 q0,-4 4,-4 H125.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="112.0" y="64.0" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">601</text>
+<text x="112.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">27</text>
+<path d="M159.0,262 V163.3 q0,-4 4,-4 H189.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="176.0" y="151.3" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">325</text>
+<text x="176.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">28</text>
+<path d="M223.0,262 V207.2 q0,-4 4,-4 H253.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="240.0" y="195.2" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">186</text>
+<text x="240.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">29</text>
+<path d="M287.0,262 V171.8 q0,-4 4,-4 H317.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="304.0" y="159.8" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">298</text>
+<text x="304.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">30</text>
+<path d="M351.0,262 V175.3 q0,-4 4,-4 H381.0 q4,0 4,4 V262 z" fill="#1c4f9c"/>
+<text x="368.0" y="163.3" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">287</text>
+<text x="368.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">令和元</text>
+<text x="432.0" y="254.0" font-size="14" fill="#16202a" font-weight="bold" text-anchor="middle">0</text>
+<text x="432.0" y="236" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">中止</text>
+<text x="432.0" y="281" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="middle">2</text>
+<text x="464" y="299" font-size="12" fill="#5b6672" font-weight="normal" text-anchor="end">年度</text>
+<rect x="16" y="316" width="448" height="68" rx="6" fill="#f2f4f6" stroke="#5b6672" stroke-width="1.2"/>
+<text x="28" y="338" font-size="12.5" fill="#5b6672" font-weight="normal" text-anchor="start">評価書の「有効性」の判断理由は7年とも同じ</text>
+<text x="28" y="358" font-size="13.5" fill="#16202a" font-weight="bold" text-anchor="start">「年々参加者が増加傾向にあり、</text>
+<text x="28" y="376" font-size="13.5" fill="#16202a" font-weight="bold" text-anchor="start">成果が上がっていると考えられる。」</text>
+</svg>
