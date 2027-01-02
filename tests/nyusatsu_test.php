@@ -42,6 +42,7 @@ check('下書きは開けない', nyusatsu_load('d-shi') === null);
 check('判定の値がおかしい頁は出さない', nyusatsu_load('e-shi') === null);
 check('名前のおかしい頁は出さない', nyusatsu_load('../notes') === null && nyusatsu_load('nai') === null);
 check('件数を数として読む', nyusatsu_load('a-shi')['cases'] === 1200);
+check('都道府県を選ぶと、その都道府県だけを返す', nyusatsu_by_prefecture('神奈川県') === ['神奈川県' => $groups]);
 putenv('MIYABE_NOTES_SHOW_DRAFTS=1');
 check('手元では下書きも出す', nyusatsu_load('d-shi')['draft'] === true);
 array_map('unlink', glob($dir . DIRECTORY_SEPARATOR . '*.md') ?: []);
@@ -50,7 +51,9 @@ putenv('MIYABE_NYUSATSU_DIR');
 
 // 載せている頁
 $real = [];
-foreach (nyusatsu_by_prefecture() as $pref => $groups) {
+$all = nyusatsu_by_prefecture();
+foreach ($all as $pref => $groups) {
+    check("{$pref}: 都道府県のページに、全国をまとめて読んだときと同じ自治体が並ぶ", nyusatsu_by_prefecture($pref) === [$pref => $groups]);
     check("{$pref}: 都道府県の名前が正しい", in_array($pref, municipality_prefecture_names(), true));
     foreach ($groups as $verdict => $items) {
         $real[$verdict] = array_merge($real[$verdict] ?? [], $items);
@@ -75,6 +78,26 @@ foreach ($real as $verdict => $items) {
     }
 }
 check('頁がある', $slugs !== []);
+
+// 都道府県の一覧ページと、全国の入口
+check('都道府県のページの名前が47都道府県ぶんある', array_values(NYUSATSU_PREF_SLUGS) === array_values(municipality_prefecture_names()));
+check('都道府県のページと自治体のページの名前が重ならない', array_intersect(array_keys(NYUSATSU_PREF_SLUGS), array_map(static fn(string $file): string => basename($file, '.md'), glob(nyusatsu_dir() . '/*.md') ?: [])) === []);
+check('地方に分けても都道府県が抜けない', array_merge(...array_values(nyusatsu_prefs_by_region(array_keys($all)))) === array_keys($all));
+$render = static function (string $slug): string {
+    $_GET['slug'] = $slug;
+    ob_start();
+    include dirname(__DIR__) . '/app/nyusatsu/index.php';
+    return (string)ob_get_clean();
+};
+$top = $render('');
+check('入口から全都道府県のページへ行ける', array_filter(array_keys($all), static fn(string $pref): bool => !str_contains($top, 'href="' . nyusatsu_pref_url($pref) . '"')) === []);
+check('入口は150KBより小さい', strlen($top) < 150000);
+$page = $render('kanagawa');
+$expected = array_column(array_merge(...array_values($all['神奈川県'])), 'slug');
+check('都道府県のページに、その都道府県の全自治体へのリンクがある', array_filter($expected, static fn(string $s): bool => !str_contains($page, 'href="/nyusatsu/' . $s . '/"')) === []);
+check('都道府県のページに、ほかの都道府県の自治体を載せない', preg_match('#href="/nyusatsu/\d{5}-#', $page) === 0);
+check('自治体のページから都道府県のページへ戻れる', str_contains($render('kawasaki'), 'href="/nyusatsu/kanagawa/"'));
+unset($_GET['slug']);
 
 // ページのない自治体の一覧。ページのある都道府県は、ページとこの一覧で、都道府県と全市町村がちょうどそろう（東京都は区も数える。北方領土の6村は除く）
 $master = [];

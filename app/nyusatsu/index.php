@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// 入札の分析。/nyusatsu/ は一覧、/nyusatsu/<名前>/ は 1 自治体（nginx が index.php?slug= へ書き換える）。
+// 入札の分析。/nyusatsu/ は全国の入口、/nyusatsu/tokyo/ などは都道府県の一覧、/nyusatsu/<名前>/ は 1 自治体
+// （どちらも nginx が index.php?slug= へ書き換える）。
 // 頁の元は lib/nyusatsu/<名前>.md。決まりは doc/nyusatsu.md。
 
 require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'site_assets.php';
@@ -11,13 +12,26 @@ require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPAR
 notes_show_drafts();
 
 $slug = is_string($_GET['slug'] ?? null) ? (string)$_GET['slug'] : '';
-$item = $slug !== '' ? nyusatsu_load($slug) : null;
-$prefs = $slug === '' ? nyusatsu_by_prefecture() : [];
-// 都道府県の見出しの id（#p44 など）。個別ページのパンくずからも使う
+$prefName = NYUSATSU_PREF_SLUGS[$slug] ?? '';
+$item = $slug !== '' && $prefName === '' ? nyusatsu_load($slug) : null;
+$notFound = $slug !== '' && $prefName === '' && $item === null;
+$prefs = $item === null && !$notFound ? nyusatsu_by_prefecture($prefName) : [];
+// 表の行の id（#p44 など）。都道府県ごとのページに分ける前のリンクが、その都道府県の行で止まるように残す
 $prefCodes = array_flip(municipality_prefecture_names());
-$prefAnchor = static fn(string $pref): string => isset($prefCodes[$pref]) ? 'p' . $prefCodes[$pref] : '';
+$regions = nyusatsu_prefs_by_region($prefName !== '' ? array_values(NYUSATSU_PREF_SLUGS) : array_keys($prefs));
+$prefSummary = '';
+if ($prefName !== '') {
+    $groups = $prefs[$prefName] ?? [];
+    $counts = [];
+    foreach ($groups as $verdict => $items) {
+        $counts[] = '「' . NYUSATSU_VERDICTS[$verdict] . '」が' . count($items);
+    }
+    $prefSummary = $groups === []
+        ? $prefName . '内の自治体の分析は、まだありません。'
+        : $prefName . '内の' . array_sum(array_map('count', $groups)) . '自治体の入札結果を調べました。' . implode('、', $counts) . '自治体です。';
+}
 
-if ($slug !== '' && $item === null) {
+if ($notFound) {
     http_response_code(404);
 }
 
@@ -25,6 +39,10 @@ if ($item !== null) {
     $pageTitle = $item['title'] . '｜自治体マップ';
     $description = $item['summary'] !== '' ? $item['summary'] : $item['title'];
     $canonical = '/nyusatsu/' . $item['slug'] . '/';
+} elseif ($prefName !== '') {
+    $pageTitle = $prefName . '内の自治体の入札の分析｜自治体マップ';
+    $description = $prefSummary . '談合や価格の漏えいが疑われる傾向がないかを、自治体ごとにまとめています。';
+    $canonical = nyusatsu_pref_url($prefName);
 } elseif ($slug !== '') {
     $pageTitle = '見つかりません｜入札の分析｜自治体マップ';
     $description = 'この自治体の入札の分析は見つかりません。';
@@ -49,7 +67,7 @@ foreach ($prefs as $groups) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo notes_h($pageTitle); ?></title>
     <?php echo site_render_page_meta($pageTitle, $description, $canonical); ?>
-    <?php if (($slug !== '' && $item === null) || $hasDraft): ?>
+    <?php if ($notFound || $hasDraft): ?>
     <meta name="robots" content="noindex">
     <?php endif; ?>
     <?php echo site_render_favicon_links(); ?>
@@ -60,7 +78,7 @@ foreach ($prefs as $groups) {
 
     <main id="main" class="docs-page notes-page nyusatsu-page">
 <?php if ($item !== null): ?>
-        <p class="notes-crumb"><a href="/nyusatsu/">入札の分析</a><?php if ($prefAnchor($item['pref']) !== ''): ?> › <a href="/nyusatsu/#<?php echo $prefAnchor($item['pref']); ?>"><?php echo notes_h($item['pref']); ?></a><?php endif; ?></p>
+        <p class="notes-crumb"><a href="/nyusatsu/">入札の分析</a><?php if (nyusatsu_pref_url($item['pref']) !== ''): ?> › <a href="<?php echo nyusatsu_pref_url($item['pref']); ?>"><?php echo notes_h($item['pref']); ?></a><?php endif; ?></p>
         <header class="docs-hero">
             <h1><?php echo notes_h($item['title']); ?></h1>
             <p class="notes-meta">
@@ -91,6 +109,77 @@ foreach ($prefs as $groups) {
                 誤りにお気づきの場合は、<a href="/support/">お問い合わせ</a>からお知らせください。確認のうえ修正します。
             </p>
         </section>
+<?php elseif ($prefName !== ''): ?>
+        <p class="notes-crumb"><a href="/nyusatsu/">入札の分析</a></p>
+        <section class="docs-hero">
+            <h1><?php echo notes_h($prefName); ?>内の自治体の入札の分析</h1>
+            <p>
+                <?php echo notes_h($prefSummary); ?>
+                自治体名を選ぶと、根拠となる件数や、正常な入札として説明できるかどうかを確認できます。
+            </p>
+        </section>
+
+        <?php foreach ($prefs[$prefName] ?? [] as $verdict => $items): ?>
+        <section class="docs-section" id="<?php echo notes_h($verdict); ?>">
+            <h2><span class="nyusatsu-verdict is-<?php echo notes_h($verdict); ?>"><?php echo notes_h(NYUSATSU_VERDICTS[$verdict]); ?></span> <span class="nyusatsu-count"><?php echo count($items); ?>自治体</span></h2>
+            <?php if ($verdict === 'fushin' || $verdict === 'kininaru'): ?>
+            <ul class="notes-list">
+                <?php foreach ($items as $entry): ?>
+                <li>
+                    <a href="/nyusatsu/<?php echo notes_h($entry['slug']); ?>/"><?php echo notes_h($entry['place']); ?></a>
+                    <p><?php echo notes_h($entry['summary']); ?></p>
+                    <?php if ($entry['chance'] !== ''): ?>
+                    <p class="notes-meta">
+                        <span>偶然に起こる確率：<strong><?php echo notes_h($entry['chance']); ?></strong></span>
+                        <span>正常な入札として説明できるか：<?php echo notes_h($entry['normal']); ?></span>
+                    </p>
+                    <?php endif; ?>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php else: ?>
+            <ul class="nyusatsu-chips">
+                <?php foreach ($items as $entry): ?>
+                <li><a href="/nyusatsu/<?php echo notes_h($entry['slug']); ?>/"><?php echo notes_h($entry['place']); ?></a><?php if ($entry['cases'] > 0): ?> <span><?php echo number_format($entry['cases']); ?>件</span><?php endif; ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </section>
+        <?php endforeach; ?>
+
+        <?php if (isset(NYUSATSU_MISSING[$prefName])): ?>
+        <section class="docs-section" id="nai">
+            <h2>ページのない自治体 <span class="nyusatsu-count"><?php echo count(array_merge(...array_column(NYUSATSU_MISSING[$prefName], 'places'))); ?>自治体</span></h2>
+            <ul>
+                <?php foreach (NYUSATSU_MISSING[$prefName] as $row): ?>
+                <li><strong><?php echo notes_h($row['reason']); ?></strong>：<?php echo notes_h(implode('、', $row['places'])); ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <p>入札結果が公開されているページをご存じの場合は、<a href="/support/">お問い合わせ</a>からお知らせください。</p>
+        </section>
+        <?php endif; ?>
+
+        <section class="docs-section notes-about">
+            <h2>読むときの注意</h2>
+            <p>
+                公開されている入札結果だけを使った分析です。不審な点があっても、談合や不正があったと断定するものではありません。
+                不審な点が見つからなくても、談合がなかった証明にはなりません。
+                <a href="/nyusatsu/#shirabekata">調査方法と判定の基準</a>は、全国の一覧ページで説明しています。
+            </p>
+        </section>
+
+        <nav class="docs-section" aria-label="ほかの都道府県">
+            <h2>ほかの都道府県</h2>
+            <?php foreach ($regions as $region => $regionPrefs): ?>
+            <?php if (!in_array($prefName, $regionPrefs, true)) { continue; } ?>
+            <ul class="nyusatsu-chips">
+                <?php foreach (array_diff($regionPrefs, [$prefName]) as $pref): ?>
+                <li><a href="<?php echo nyusatsu_pref_url($pref); ?>"><?php echo notes_h($pref); ?></a></li>
+                <?php endforeach; ?>
+                <li><a href="/nyusatsu/#ichiran">全国の都道府県</a></li>
+            </ul>
+            <?php endforeach; ?>
+        </nav>
 <?php elseif ($slug !== ''): ?>
         <section class="docs-hero">
             <h1>見つかりません</h1>
@@ -101,75 +190,63 @@ foreach ($prefs as $groups) {
             <h1>自治体の入札の分析</h1>
             <p>
                 都道府県と市区町村が公開している入札結果を収集し、談合や価格の漏えいが疑われる傾向がないかを共通の基準で調べました。
-                自治体名を選ぶと、根拠となる件数や、正常な入札として説明できるかどうかを確認できます。
+                不審な点がある自治体については、根拠となる件数や、正常な入札として説明できるかどうかも掲載しています。
             </p>
         </section>
 
         <?php if ($prefs === []): ?>
             <p class="notes-empty">まだありません。</p>
         <?php else: ?>
-        <section class="docs-section">
-            <h2>都道府県別の結果</h2>
+        <section class="docs-section" id="ichiran">
+            <h2>都道府県から探す</h2>
+            <p>都道府県名を選ぶと、都道府県と市区町村の結果を一覧できます。数字は自治体の数です。</p>
+            <ul class="nyusatsu-chips nyusatsu-regions" aria-label="地方">
+                <?php foreach (array_keys($regions) as $i => $region): ?>
+                    <li><a href="#chiho-<?php echo $i + 1; ?>"><?php echo notes_h($region); ?></a></li>
+                <?php endforeach; ?>
+            </ul>
             <div class="notes-body nyusatsu-summary">
                 <table>
-                    <thead><tr><th>都道府県</th><?php foreach (['fushin' => '不審', 'kininaru' => '気になる', 'nashi' => '見つからず', 'tarinai' => '判定なし'] as $label): ?><th><?php echo $label; ?></th><?php endforeach; ?></tr></thead>
-                    <tbody>
-                    <?php foreach ($prefs as $pref => $groups): ?>
-                        <tr><td><a href="#<?php echo $prefAnchor($pref); ?>"><?php echo notes_h($pref); ?></a></td><?php foreach (array_keys(NYUSATSU_VERDICTS) as $verdict): ?><td><?php echo count($groups[$verdict] ?? []); ?></td><?php endforeach; ?></tr>
-                    <?php endforeach; ?>
+                    <thead><tr><th>都道府県</th><?php foreach (NYUSATSU_VERDICT_SHORT as $label): ?><th><?php echo $label; ?></th><?php endforeach; ?></tr></thead>
+                    <?php foreach (array_keys($regions) as $i => $region): ?>
+                    <tbody id="chiho-<?php echo $i + 1; ?>">
+                        <?php if (count($regions[$region]) > 1): ?>
+                        <tr class="nyusatsu-region"><th scope="rowgroup"><?php echo notes_h($region); ?></th><?php foreach (array_keys(NYUSATSU_VERDICTS) as $verdict): ?><td><?php echo array_sum(array_map(static fn(string $pref): int => count($prefs[$pref][$verdict] ?? []), $regions[$region])); ?></td><?php endforeach; ?></tr>
+                        <?php endif; ?>
+                        <?php foreach ($regions[$region] as $pref): ?>
+                        <tr id="p<?php echo $prefCodes[$pref]; ?>"><td><a href="<?php echo nyusatsu_pref_url($pref); ?>"><?php echo notes_h($pref); ?></a></td><?php foreach (array_keys(NYUSATSU_VERDICTS) as $verdict): ?><td><?php echo count($prefs[$pref][$verdict] ?? []); ?></td><?php endforeach; ?></tr>
+                        <?php endforeach; ?>
                     </tbody>
+                    <?php endforeach; ?>
                 </table>
             </div>
-            <p>数字は自治体の数です。<a href="#nai">ページのない自治体</a>とその理由は、都道府県ごとの一覧の最後にまとめています。</p>
-        </section>
-        <?php endif; ?>
-        <?php foreach ($prefs as $pref => $groups): ?>
-            <section class="docs-section" id="<?php echo $prefAnchor($pref); ?>">
-                <h2><?php echo notes_h($pref); ?></h2>
-                <?php foreach ($groups as $verdict => $items): ?>
-                <h3><span class="nyusatsu-verdict is-<?php echo notes_h($verdict); ?>"><?php echo notes_h(NYUSATSU_VERDICTS[$verdict]); ?></span> <span class="nyusatsu-count"><?php echo count($items); ?>自治体</span></h3>
-                <?php if ($verdict === 'fushin' || $verdict === 'kininaru'): ?>
-                    <ul class="notes-list">
-                        <?php foreach ($items as $entry): ?>
-                            <li>
-                                <a href="/nyusatsu/<?php echo notes_h($entry['slug']); ?>/"><?php echo notes_h($entry['place']); ?></a>
-                                <p><?php echo notes_h($entry['summary']); ?></p>
-                                <?php if ($entry['chance'] !== ''): ?>
-                                    <p class="notes-meta">
-                                        <span>偶然に起こる確率：<strong><?php echo notes_h($entry['chance']); ?></strong></span>
-                                        <span>正常な入札として説明できるか：<?php echo notes_h($entry['normal']); ?></span>
-                                    </p>
-                                <?php endif; ?>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php else: ?>
-                    <ul class="nyusatsu-chips">
-                        <?php foreach ($items as $entry): ?>
-                            <li><a href="/nyusatsu/<?php echo notes_h($entry['slug']); ?>/"><?php echo notes_h($entry['place']); ?></a><?php if ($entry['cases'] > 0): ?> <span><?php echo number_format($entry['cases']); ?>件</span><?php endif; ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-                <?php endforeach; ?>
-                <?php if (isset(NYUSATSU_MISSING[$pref])): ?>
-                <details class="docs-details">
-                    <summary>ページのない自治体とその理由（<?php echo count(array_merge(...array_column(NYUSATSU_MISSING[$pref], 'places'))); ?>）</summary>
-                    <div class="docs-details-body">
-                        <ul>
-                            <?php foreach (NYUSATSU_MISSING[$pref] as $row): ?>
-                            <li><strong><?php echo notes_h($row['reason']); ?></strong>：<?php echo notes_h(implode('、', $row['places'])); ?></li>
+            <?php foreach (['fushin', 'kininaru'] as $verdict): ?>
+            <?php $total = array_sum(array_map(static fn(array $groups): int => count($groups[$verdict] ?? []), $prefs)); ?>
+            <?php if ($total === 0) { continue; } ?>
+            <details class="docs-details">
+                <summary>全国の「<?php echo notes_h(NYUSATSU_VERDICTS[$verdict]); ?>」の自治体（<?php echo $total; ?>）</summary>
+                <div class="docs-details-body">
+                    <?php foreach ($prefs as $pref => $groups): ?>
+                    <?php if (!isset($groups[$verdict])) { continue; } ?>
+                    <div class="nyusatsu-zenkoku">
+                        <strong><?php echo notes_h($pref); ?></strong>
+                        <ul class="nyusatsu-chips">
+                            <?php foreach ($groups[$verdict] as $entry): ?>
+                            <li><a href="/nyusatsu/<?php echo notes_h($entry['slug']); ?>/"><?php echo notes_h($entry['place']); ?></a></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
-                </details>
-                <?php endif; ?>
-            </section>
-        <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </div>
+            </details>
+            <?php endforeach; ?>
+        </section>
+        <?php endif; ?>
 
         <section class="docs-section" id="nai">
             <h2>まだ調べられていない自治体</h2>
             <p>
-                ページのない自治体は、都道府県ごとの一覧の最後に、理由と一緒にまとめています。
+                ページのない自治体とその理由は、都道府県ごとのページの最後にまとめています。
                 各自治体の公式サイトは、2026年12月にプログラムで確認しました。見落としがあるかもしれません。
                 入札結果が公開されているページをご存じの場合は、<a href="/support/">お問い合わせ</a>からお知らせください。
             </p>
